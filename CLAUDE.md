@@ -75,6 +75,7 @@ Known limits: this does not stop data leaving through navigation, and meta-tag C
 - Savings: a Saving category kind and a Savings account kind, shown as saved under Remaining on Typical month
 - Typical month's Remaining broken down into saved, one-offs, uncategorised, ignored and not accounted for
 - Open one-offs, uncategorised and ignored on Typical month to see the buckets and transactions behind them.
+- Copy Typical month's Regular spending (category and per month) for pasting into a spreadsheet
 - Plain JSON backup and restore
 - Delete loaded data, to start afresh
 - Clear categorisation: remove every decision about transactions, keeping accounts, categories and imported transactions
