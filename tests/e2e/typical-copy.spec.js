@@ -71,7 +71,9 @@ test('comparing a month clears the message and still copies the typical figures'
   await page.getByLabel('Compare with').selectOption('2026-10');
   await expect(status()).toHaveText('');
   const rows = await fromTable();
+  await page.evaluate(() => navigator.clipboard.writeText('old')); // the last test copied the same figures
   await button().click();
+  await expect(status()).toHaveText(/^Copied/);
   expect((await clipboard()).split('\n')).toEqual(['Category\tPer month', ...rows]);
   await page.getByLabel('Compare with').selectOption('');
 });
@@ -82,4 +84,25 @@ test('axe passes with the message showing, and 320px has no horizontal scroll', 
   await expectNoAxeViolations(page);
   await page.setViewportSize({ width: 320, height: 640 });
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
+});
+
+test('Copied goes after five seconds from the last copy, but a failure stays', async () => {
+  await page.clock.install();
+  await button().click();
+  await expect(status()).toHaveText(/^Copied/);
+  await page.clock.runFor(3000);
+  await button().click();
+  await expect(status()).toHaveText(/^Copied/);
+  await page.clock.runFor(4000); // 7 seconds after the first copy, 4 after the second
+  await expect(status()).toHaveText(/^Copied/);
+  await page.clock.runFor(1000);
+  await expect(status()).toHaveText('');
+
+  await button().click();
+  await expect(status()).toHaveText(/^Copied/);
+  await page.evaluate(() => Object.defineProperty(navigator, 'clipboard', { configurable: true, value: undefined }));
+  await button().click();
+  await expect(status()).toHaveText(FAILED);
+  await page.clock.runFor(10000);
+  await expect(status()).toHaveText(FAILED);
 });

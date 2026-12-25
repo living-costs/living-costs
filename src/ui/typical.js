@@ -154,7 +154,7 @@ export function render(root, app) {
   };
   const tables = [
     rowsTable('typical-living', 'Regular spending', tm.spend, money, onOpen, onTick, cmp?.month,
-      copyControls(tm.spend, tm.currency)),
+      copyControls(tm.spend, tm.currency, app.tuning.copiedMessageSeconds)),
     rowsTable('typical-income', 'Income', tm.income, money, onOpen, onTick, cmp?.month),
     rowsTable('typical-contributions', 'Contributions', tm.contribution, money, onOpen, onTick, cmp?.month),
     rowsTable('typical-savings', 'Savings', tm.saving, money, onOpen, onTick, cmp?.month),
@@ -372,21 +372,28 @@ function typeText(r, money) {
 }
 
 /**
- * "Copy for a spreadsheet", and a status that says how the last copy went until the next redraw.
+ * "Copy for a spreadsheet", and a status that says how the last copy went. "Copied" goes after
+ * `seconds`; a failure stays until the next copy or redraw.
  * Nothing when there is nothing to copy.
  * @param {Row[]} rows
  * @param {string} currency
+ * @param {number} seconds
  * @returns {HTMLElement|null}
  */
-function copyControls(rows, currency) {
+function copyControls(rows, currency, seconds) {
   const { text, count } = spreadsheetText(rows, currency);
   if (count === 0) return null;
   const status = h('p', { role: 'status' });
+  /** @type {ReturnType<typeof setTimeout>|undefined} */
+  let hide;
   const copy = async () => {
+    clearTimeout(hide);
     status.textContent = ''; // so a repeated message is announced again
     try {
       await navigator.clipboard.writeText(text);
       status.textContent = `Copied ${plural(count, 'category', 'categories')}.`;
+      clearTimeout(hide); // a second quick click may have finished first
+      hide = setTimeout(() => { status.textContent = ''; }, seconds * 1000);
     } catch {
       status.textContent = "Couldn't copy. Your browser blocked access to the clipboard.";
     }

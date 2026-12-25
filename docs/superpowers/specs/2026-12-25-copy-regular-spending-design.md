@@ -30,7 +30,7 @@ Groceries    412.50
 - **Comparing a month:** still copies the typical figure, headed "Per month". Rows that exist only because of the compared month are left out.
 - **Ticks** have no effect.
 - **Names:** tabs and line breaks become spaces. A name starting with `=`, `+`, `-` or `@` gets a leading `'`, so a spreadsheet reads it as text, not a formula. Amounts are never changed this way. A name starting with `"` is wrapped in quotes with its own quotes doubled, so it can't swallow the rows after it (added while planning).
-- **Feedback:** a status message says "Copied 14 categories.", or "Couldn't copy. Your browser blocked access to the clipboard." It is announced to screen readers, focus stays on the button, and the next redraw clears it.
+- **Feedback:** a status message says "Copied 14 categories.", or "Couldn't copy. Your browser blocked access to the clipboard." It is announced to screen readers, and focus stays on the button. "Copied" goes after five seconds (`copiedMessageSeconds` in `src/tuning.js`; the owner's request). A failure stays until the next copy. A redraw clears either.
 - **No rows to copy:** no button.
 
 ## Non-goals

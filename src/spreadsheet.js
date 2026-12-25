@@ -5,7 +5,7 @@ import { currencyExponent, decimalString } from './money.js';
 import { cmp, compareNames } from './order.js';
 
 /**
- * A name as one spreadsheet cell, always read as text. Tabs and line breaks would split it, a
+ * A name as one spreadsheet cell, never a formula. Tabs and line breaks would split it, a
  * leading =, +, - or @ would make it a formula, and a leading " would open a quoted cell that
  * runs on into the rows below.
  * @param {string} name

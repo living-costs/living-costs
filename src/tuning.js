@@ -16,4 +16,5 @@ export default {
   repeatingMinCount: 3,       // "Repeating amounts": same amount at least N times
   firstTenKeys: true,         // number-key shortcuts on the categorise card
   transactionsShown: 200,     // transaction lists: show at most the first N results
+  copiedMessageSeconds: 5,    // typical month: how long "Copied" shows after copying for a spreadsheet
 };
