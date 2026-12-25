@@ -29,7 +29,7 @@ Groceries    412.50
 - **Amounts:** plain decimals with the currency's own number of places, no symbol or thousands separator. A net refund is negative.
 - **Comparing a month:** still copies the typical figure, headed "Per month". Rows that exist only because of the compared month are left out.
 - **Ticks** have no effect.
-- **Names:** tabs and line breaks become spaces. A name starting with `=`, `+`, `-` or `@` gets a leading `'`, so a spreadsheet reads it as text, not a formula. Amounts are never changed this way.
+- **Names:** tabs and line breaks become spaces. A name starting with `=`, `+`, `-` or `@` gets a leading `'`, so a spreadsheet reads it as text, not a formula. Amounts are never changed this way. A name starting with `"` is wrapped in quotes with its own quotes doubled, so it can't swallow the rows after it (added while planning).
 - **Feedback:** a status message says "Copied 14 categories.", or "Couldn't copy. Your browser blocked access to the clipboard." It is announced to screen readers, focus stays on the button, and the next redraw clears it.
 - **No rows to copy:** no button.
 
