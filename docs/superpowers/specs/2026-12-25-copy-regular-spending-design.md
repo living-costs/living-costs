@@ -8,11 +8,10 @@ Success: click one button, click a cell in the sheet, paste, and the categories 
 
 ## What it does
 
-A **Copy for a spreadsheet** button sits under the Regular spending heading on Typical month:
+A **Copy for a spreadsheet** button sits alongside the Regular spending heading on Typical month, on the same line (the owner's choice). The status message follows it. On a narrow screen they wrap below the heading:
 
 ```
-Regular spending
-[Copy for a spreadsheet]  Copied 14 categories.
+Regular spending  [Copy for a spreadsheet]  Copied 14 categories.
    Category      Type       Per month   Per year
 ```
 
