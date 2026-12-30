@@ -8,6 +8,7 @@
 /** @import {MonthRange} from '../coverage.js' */
 /** @import {CategoryDetail, BucketLine} from '../typical.js' */
 import { h } from '../dom.js';
+import { shownName } from '../bucket-name.js';
 import { categoryDetail } from '../typical.js';
 import { setBucketStopped, stoppedDateFor } from '../buckets.js';
 import { formatMoney } from '../money.js';
@@ -126,7 +127,7 @@ export function renderCategoryView(screen, app, categoryId, onBack, range = null
   /** @param {number} minor */
   const money = (minor) => formatMoney(minor, detail.currency);
   const accountNames = new Map(state.accounts.map((a) => [a.id, a.name]));
-  const bucketNames = new Map(state.buckets.map((b) => [b.id, b.displayName]));
+  const bucketNames = new Map(state.buckets.map((b) => [b.id, shownName(b, app.tuning.keepCapitals)]));
   const several = detail.accounts.length > 1;
   const listKey = `category:${categoryId}`;
 

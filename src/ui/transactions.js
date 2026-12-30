@@ -5,6 +5,7 @@
 /** @import {App} from '../main.js' */
 /** @import {Transaction} from '../types.js' */
 import { h } from '../dom.js';
+import { shownName } from '../bucket-name.js';
 import { buildContext, resolve } from '../resolve.js';
 import { searchTransactions } from '../search.js';
 import { sortedCategories } from '../categories.js';
@@ -112,7 +113,7 @@ export function renderTransactionList(root, app, filters) {
       }) : null,
       fixed ? null : field('Bucket', h('select', { 'data-focus-key': `${p}-bucket`, onChange: set('bucketId') },
         h('option', { value: '', selected: v.bucketId === '' }, 'All buckets'),
-        ...buckets.map((b) => h('option', { value: b.id, selected: b.id === v.bucketId }, b.displayName)))),
+        ...buckets.map((b) => h('option', { value: b.id, selected: b.id === v.bucketId }, shownName(b, app.tuning.keepCapitals))))),
       field('From', h('input', { type: 'date', value: v.from, 'data-focus-key': `${p}-from`, onInput: set('from') })),
       field('To', h('input', { type: 'date', value: v.to, 'data-focus-key': `${p}-to`, onInput: set('to') }))),
     countEl,

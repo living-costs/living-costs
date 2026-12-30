@@ -92,8 +92,8 @@ test('the bucket lines add up to the figure', async () => {
   const adds = await bucketColumn('Adds per month');
   expect(adds.length).toBeGreaterThan(0);
   expect(adds.reduce((s, t) => s + minor(t), 0)).toBe(250000);
-  await expect(bucketRow('EXAMPLE EMPLOYER LTD SALARY')).toContainText('£2,500.00');
-  await expect(bucketRow('EXAMPLE EMPLOYER LTD SALARY')).toContainText('25/10/2026');
+  await expect(bucketRow('Example Employer LTD Salary')).toContainText('£2,500.00');
+  await expect(bucketRow('Example Employer LTD Salary')).toContainText('25/10/2026');
   await expect(page.getByText('Mark a charge Stopped only if it has ended and nothing replaced it.', { exact: false })).toBeVisible();
   await back().click();
 });
@@ -233,7 +233,7 @@ test('a bucket name filters the list and toggles off', async () => {
   // Two accounts: the Account column is shown.
   await expect(bucketTable().getByRole('columnheader', { name: 'Account' })).toBeVisible();
   const all = await listRows().count();
-  const spotify = bucketRow('SPOTIFY').getByRole('button', { name: 'SPOTIFY', exact: true });
+  const spotify = bucketRow('Spotify').getByRole('button', { name: 'Spotify', exact: true });
   await expect(spotify).toHaveAttribute('aria-pressed', 'false');
   await spotify.click();
   await expect(spotify).toHaveAttribute('aria-pressed', 'true');
@@ -248,18 +248,18 @@ test('a bucket name filters the list and toggles off', async () => {
 test('Stopped lowers the figure here and on Typical month, and unticking restores it', async () => {
   await expect(explanationLine())
     .toHaveText("Spending · Fixed · £89.97 a month: each charge's latest amount, as often as it was charged in its account's months.");
-  const adds = minor(await bucketRow('SPOTIFY').locator('td').nth(4).textContent() ?? '');
+  const adds = minor(await bucketRow('Spotify').locator('td').nth(4).textContent() ?? '');
   expect(adds).toBe(1199);
   const lowered = pounds(8997 - adds);
 
   // Two accounts: the tick's name says which account's row it is.
-  const stopped = page.getByRole('checkbox', { name: 'Stopped: SPOTIFY, Credit card', exact: true });
+  const stopped = page.getByRole('checkbox', { name: 'Stopped: Spotify, Credit card', exact: true });
   await stopped.check();
   await expect.poll(async () => (await readStore(page, 'buckets')).find((b) => b.displayName === 'SPOTIFY')?.stoppedAfter)
     .toBe('2026-10-02');
   await expect(explanationLine()).toContainText(`Spending · Fixed · ${lowered} a month`);
-  await expect(bucketRow('SPOTIFY')).toHaveClass(/stopped/);
-  await expect(bucketRow('SPOTIFY').locator('td').nth(4)).toHaveText('£0.00');
+  await expect(bucketRow('Spotify')).toHaveClass(/stopped/);
+  await expect(bucketRow('Spotify').locator('td').nth(4)).toHaveText('£0.00');
   await expect(stopped).toBeChecked();
   await expect(stopped).toBeFocused();
   // A muted Stopped row still has enough contrast.
@@ -273,7 +273,7 @@ test('Stopped lowers the figure here and on Typical month, and unticking restore
   await expect.poll(async () => (await readStore(page, 'buckets')).find((b) => b.displayName === 'SPOTIFY')?.stoppedAfter)
     .toBeUndefined();
   await expect(explanationLine()).toContainText('Spending · Fixed · £89.97 a month');
-  await expect(bucketRow('SPOTIFY')).not.toHaveClass(/stopped/);
+  await expect(bucketRow('Spotify')).not.toHaveClass(/stopped/);
   await back().click();
   await expect(row('Regular spending', 'Subscriptions').getByRole('cell').nth(1)).toHaveText('£89.97');
 });

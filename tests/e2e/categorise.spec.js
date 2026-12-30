@@ -1,6 +1,6 @@
 import { test, expect } from '@playwright/test';
 import {
-  expectNoAxeViolations, trackCspViolations, importFiles, skipToCard, cardHeading, readStore, navButton, expectBesideHeading,
+  expectNoAxeViolations, trackCspViolations, importFiles, skipToCard, cardHeading, readStore, navButton, expectBesideHeading, shown,
 } from './helpers.js';
 
 const BANK_A = { new: { name: 'Bank A current', kind: 'bank' }, mapping: 'bankA' };
@@ -55,7 +55,7 @@ test('category buttons describe their kind and type', async ({ page }) => {
 
 test('largest first', async ({ page }) => {
   await openCategorise(page);
-  await expect(cardHeading(page)).toHaveText(SALARY);
+  await expect(cardHeading(page)).toHaveText(shown(SALARY));
   await expect(summary(page)).toHaveText('£30,000.00 over 12 months · 12 transactions · about £2,500.00 a month');
   await expect(progressLine(page)).toHaveText(/^£0\.00 of £[\d,]+\.\d\d categorised \(0%\) · \d+ buckets left$/);
   await expect(navButton(page, 'Categorise')).toHaveAccessibleName('Categorise (at 0%)');
@@ -71,7 +71,7 @@ test('number key assigns', async ({ page }) => {
   const before = await progressLine(page).textContent();
   await card(page).focus();
   await page.keyboard.press('1');
-  await expect(cardHeading(page)).not.toHaveText(SALARY);
+  await expect(cardHeading(page)).not.toHaveText(shown(SALARY));
   await expect(progressLine(page)).toHaveText(/^£30,000\.00 of /);
   const after = await progressLine(page).textContent();
   expect(bucketsLeft(after)).toBe(bucketsLeft(before) - 1);
@@ -87,10 +87,10 @@ test('focus stays in the card after a number key', async ({ page }) => {
   await openCategorise(page);
   await card(page).focus();
   await page.keyboard.press('1');
-  await expect(cardHeading(page)).toHaveText('ACME LETTINGS');
+  await expect(cardHeading(page)).toHaveText('Acme Lettings');
   await expect(card(page)).toBeFocused();
   await page.keyboard.press('1');
-  await expect(cardHeading(page)).not.toHaveText('ACME LETTINGS');
+  await expect(cardHeading(page)).not.toHaveText('Acme Lettings');
   const acme = (await readStore(page, 'buckets')).find((b) => b.displayName === 'ACME LETTINGS');
   expect(acme.categoryId).toBeTruthy();
 });
@@ -103,7 +103,7 @@ test('focus stays in the card after a number key', async ({ page }) => {
 async function pressTwoOnCard(page) {
   await card(page).focus();
   await page.keyboard.press('2');
-  await expect(cardHeading(page)).not.toHaveText(SALARY);
+  await expect(cardHeading(page)).not.toHaveText(shown(SALARY));
   const salary = (await readStore(page, 'buckets')).find((b) => b.displayName === SALARY);
   return (await readStore(page, 'categories')).find((c) => c.id === salary.categoryId)?.name;
 }
@@ -129,7 +129,7 @@ test('busy guard: a second click while saving is ignored', async ({ page }) => {
   await openCategorise(page);
   // Two clicks in one task, so the second always lands while the first save is in flight.
   await card(page).getByRole('button', { name: '1 Coffee shops' }).evaluate((b) => { b.click(); b.click(); });
-  await expect(cardHeading(page)).toHaveText('ACME LETTINGS');
+  await expect(cardHeading(page)).toHaveText('Acme Lettings');
   expect((await readStore(page, 'buckets')).filter((b) => b.categoryId).map((b) => b.displayName)).toEqual([SALARY]);
 
   await skipToCard(page, 'PAYPAL PAYMENT');
@@ -152,10 +152,10 @@ test('category buttons, Skip for now and Stop here', async ({ page }) => {
   const [sb, tb] = [await skip.boundingBox(), await stop.boundingBox()];
   expect(tb?.x).toBeGreaterThan((sb?.x ?? 0) + (sb?.width ?? 0));
   await page.getByRole('button', { name: 'Skip for now' }).click();
-  await expect(cardHeading(page)).toHaveText('ACME LETTINGS');
+  await expect(cardHeading(page)).toHaveText('Acme Lettings');
   await card(page).getByRole('button', { name: /Housing/ }).click();
-  await expect(cardHeading(page)).not.toHaveText('ACME LETTINGS');
-  await expect(cardHeading(page)).not.toHaveText(SALARY);
+  await expect(cardHeading(page)).not.toHaveText('Acme Lettings');
+  await expect(cardHeading(page)).not.toHaveText(shown(SALARY));
   await page.getByRole('button', { name: 'Stop here' }).click();
   await expect(screenHeading(page)).toHaveText('Typical month');
 });
@@ -166,11 +166,11 @@ test('new category from the card, and keys typed into its form do nothing', asyn
   const name = card(page).getByLabel('Name', { exact: true });
   await expect(name).toBeFocused();
   await name.pressSequentially('Wages 1');
-  await expect(cardHeading(page)).toHaveText(SALARY);
+  await expect(cardHeading(page)).toHaveText(shown(SALARY));
   await card(page).getByLabel('Kind', { exact: true }).selectOption({ label: 'Income' });
   await card(page).getByLabel('Budget type', { exact: true }).selectOption({ label: 'Fixed' });
   await card(page).getByRole('button', { name: 'Add and use' }).click();
-  await expect(cardHeading(page)).toHaveText('ACME LETTINGS');
+  await expect(cardHeading(page)).toHaveText('Acme Lettings');
   const categories = await readStore(page, 'categories');
   const wages = categories.find((c) => c.name === 'Wages 1');
   expect(wages).toMatchObject({ kind: 'income', budgetType: 'fixed' });
@@ -187,7 +187,7 @@ test('amount rule', async ({ page }) => {
   await card(page).getByLabel('Bucket name').fill('Google One storage');
   await card(page).getByRole('button', { name: 'Make bucket' }).click();
 
-  await expect(cardHeading(page)).toHaveText('PAYPAL PAYMENT');
+  await expect(cardHeading(page)).toHaveText('Paypal Payment');
   const flagged = section(page, 'Flagged');
   await expect(flagged.getByRole('listitem')).toHaveCount(1);
   await expect(flagged.getByRole('listitem')).toContainText('20/10/2026');
@@ -275,7 +275,7 @@ test('each month: press a month, move a row out, see the figures change and the 
   await expect(big.locator('.source')).toHaveText('override');
   expect(txnCount(await summary(page).textContent())).toBe(txnCount(before ?? '') - 1);
   await expect(summary(page)).not.toHaveText(before ?? '');
-  await expect(cardHeading(page)).toHaveText('TESCO STORES');
+  await expect(cardHeading(page)).toHaveText('Tesco Stores');
 
   await select.selectOption({ label: "Use bucket's category (none)" });
   await expect(june).toHaveText('Jun 2026£960.30, unusual');
@@ -288,7 +288,7 @@ test('each month: press a month, move a row out, see the figures change and the 
   // The next card starts with no month pressed.
   await june.click();
   await page.getByRole('button', { name: 'Skip for now' }).click();
-  await expect(cardHeading(page)).not.toHaveText('TESCO STORES');
+  await expect(cardHeading(page)).not.toHaveText('Tesco Stores');
   await expect(card(page).locator('.month-cells button[aria-pressed="true"]')).toHaveCount(0);
 });
 
@@ -301,10 +301,10 @@ test('merge from related', async ({ page }) => {
   const count = txnCount(await summary(page).textContent());
   const related = section(page, 'Looks related');
   await expect(related.getByRole('listitem')).toHaveCount(1);
-  await expect(related.getByRole('listitem')).toContainText('TESCO STORE');
+  await expect(related.getByRole('listitem')).toContainText('Tesco Store');
   await related.getByRole('button', { name: 'Merge into this' }).click();
   await expect(related).toHaveCount(0);
-  await expect(cardHeading(page)).toHaveText('TESCO STORES');
+  await expect(cardHeading(page)).toHaveText('Tesco Stores');
   expect(txnCount(await summary(page).textContent())).toBe(count + 1);
   const tesco = (await readStore(page, 'buckets')).filter((b) => b.keys.some((k) => k.startsWith('TESCO')));
   expect(tesco).toHaveLength(1);

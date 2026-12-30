@@ -135,15 +135,15 @@ test('placeholder', async ({ page }) => {
   await expect(page.getByLabel('Repayment bucket')).toBeFocused();
   await expectNoAxeViolations(page);
 
-  await page.getByLabel('Repayment bucket').selectOption({ label: 'OTHER CARD PLC' });
+  await page.getByLabel('Repayment bucket').selectOption({ label: 'Other Card PLC' });
   await page.getByLabel('Card name').fill('  Other Card  ');
   await page.getByRole('button', { name: 'Add card' }).click();
   await expect(cards.getByRole('status')).toHaveText('Added Other Card.');
   const row = cards.getByRole('row').filter({ has: page.getByRole('rowheader', { name: 'Other Card', exact: true }) });
-  await expect(row).toContainText('OTHER CARD PLC');
+  await expect(row).toContainText('Other Card PLC');
   await expect(row).toContainText('GBP');
   // The bucket is linked now, so it is not offered again.
-  await expect(page.getByLabel('Repayment bucket').getByRole('option', { name: 'OTHER CARD PLC' })).toHaveCount(0);
+  await expect(page.getByLabel('Repayment bucket').getByRole('option', { name: 'Other Card PLC' })).toHaveCount(0);
   await expectNoAxeViolations(page);
 
   const accounts = await readStore(page, 'accounts');

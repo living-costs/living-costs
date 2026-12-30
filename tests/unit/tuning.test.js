@@ -6,7 +6,7 @@ const KEYS = [
   'windowMonths', 'unusualMonthPercent', 'variableRange', 'transactionMatchDays',
   'coverageGapDays', 'unusualMultiple', 'unusualMinMajor', 'relatedMinWordLength',
   'relatedStopWords', 'relatedMaxShown', 'repeatingMinCount', 'firstTenKeys', 'transactionsShown',
-  'copiedMessageSeconds', 'statementCheckDay', 'statementEndDays', 'statementRecentEnds',
+  'copiedMessageSeconds', 'keepCapitals', 'statementCheckDay', 'statementEndDays', 'statementRecentEnds',
 ];
 
 const isInt = (v) => Number.isInteger(v);
@@ -62,4 +62,10 @@ test('statementCheckDay is a day every month has, and two statementEndDays never
 
 test('statementRecentEnds is an integer of at least 3, so one odd end can be outvoted', () => {
   assert.ok(isInt(tuning.statementRecentEnds) && tuning.statementRecentEnds >= 3);
+});
+
+test('keepCapitals is a list of single words in capitals', () => {
+  assert.ok(Array.isArray(tuning.keepCapitals));
+  for (const word of tuning.keepCapitals) assert.match(word, /^\S+$/);
+  for (const word of tuning.keepCapitals) assert.equal(word, word.toUpperCase());
 });

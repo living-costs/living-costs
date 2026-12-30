@@ -8,6 +8,7 @@
 /** @import {CategoryContents, ContentsBucket} from '../explore.js' */
 /** @import {PressedMonth} from './month-grid.js' */
 import { h } from '../dom.js';
+import { shownName } from '../bucket-name.js';
 import { categoryContents } from '../explore.js';
 import { isBudgeted } from '../categories.js';
 import { formatMoney } from '../money.js';
@@ -206,7 +207,7 @@ export function renderExplorer(screen, app, o) {
  */
 function bucketSection(app, contents, money, key, categoryColumn) {
   const chosen = listView(key).bucketId;
-  const names = new Map(app.store.state.buckets.map((b) => [b.id, b.displayName]));
+  const names = new Map(app.store.state.buckets.map((b) => [b.id, shownName(b, app.tuning.keepCapitals)]));
   const categoryNames = new Map(app.store.state.categories.map((c) => [c.id, c.name]));
   const totals = contents.currency !== null;
   /** @param {ContentsBucket} b */

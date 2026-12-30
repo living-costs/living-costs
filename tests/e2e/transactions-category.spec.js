@@ -50,8 +50,8 @@ test('Uncategorised shows only uncategorised rows; a kind narrows the Bucket opt
   expect(new Set(sources)).toEqual(new Set(['uncategorised']));
 
   await categorySelect().selectOption({ label: 'By kind: Income' });
-  await expect(bucketSelect().locator('option', { hasText: 'EXAMPLE EMPLOYER LTD SALARY' })).toHaveCount(1);
-  await expect(bucketSelect().locator('option', { hasText: 'TESCO STORES' })).toHaveCount(0);
+  await expect(bucketSelect().locator('option', { hasText: 'Example Employer LTD Salary' })).toHaveCount(1);
+  await expect(bucketSelect().locator('option', { hasText: 'Tesco Stores' })).toHaveCount(0);
 });
 
 test('By kind: Ignore lists a bucket set to Ignore', async () => {
@@ -60,7 +60,7 @@ test('By kind: Ignore lists a bucket set to Ignore', async () => {
   await openScreen(page, 'Transactions');
   await categorySelect().selectOption({ label: 'By kind: Ignore' });
   await expect(rows().first()).toBeVisible();
-  await expect(bucketSelect().locator('option', { hasText: 'GAMESHOP' })).toHaveCount(1);
+  await expect(bucketSelect().locator('option', { hasText: 'Gameshop' })).toHaveCount(1);
   await expect(rows().first()).toContainText('GAMESHOP');
   await openScreen(page, 'Buckets');
   await setBucketCategory(page, 'GAMESHOP', 'Entertainment');
@@ -70,8 +70,8 @@ test('By kind: Ignore lists a bucket set to Ignore', async () => {
 
 test('a bucket that falls out of the chosen group is cleared', async () => {
   await categorySelect().selectOption({ label: 'All categories' });
-  await bucketSelect().selectOption({ label: 'TESCO STORES' });
-  await expect(bucketSelect().locator('option:checked')).toHaveText('TESCO STORES');
+  await bucketSelect().selectOption({ label: 'Tesco Stores' });
+  await expect(bucketSelect().locator('option:checked')).toHaveText('Tesco Stores');
   await categorySelect().selectOption({ label: 'By kind: Income' });
   await expect(bucketSelect().locator('option:checked')).toHaveText('All buckets');
 });
@@ -91,8 +91,8 @@ test('the choice survives leaving the screen', async () => {
 
 test('an opened bucket and an opened view have no Category select', async () => {
   await openScreen(page, 'Buckets');
-  await page.getByRole('button', { name: 'TESCO STORES', exact: true }).click();
-  await expect(page.getByRole('heading', { name: 'TESCO STORES', level: 3 })).toBeVisible();
+  await page.getByRole('button', { name: 'Tesco Stores', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'Tesco Stores', level: 3 })).toBeVisible();
   await expect(page.getByLabel('Search transactions')).toBeVisible();
   await expect(categorySelect()).toHaveCount(0);
 

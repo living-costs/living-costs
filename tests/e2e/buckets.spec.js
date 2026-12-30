@@ -60,7 +60,7 @@ test.afterEach(async ({ page }) => {
 test('category choices are in name order, with (none) last', async ({ page }) => {
   const names = (await readStore(page, 'categories')).map((c) => c.name)
     .sort((a, b) => a.localeCompare(b, 'en-GB', { sensitivity: 'base' }));
-  await expect(category(page, 'MARKET STALL').locator('option')).toHaveText([...names, '(none)']);
+  await expect(category(page, 'Market Stall').locator('option')).toHaveText([...names, '(none)']);
 });
 
 test('filter and search', async ({ page }) => {
@@ -81,26 +81,29 @@ test('filter and search', async ({ page }) => {
   await search(page).pressSequentially('amazon');
   await expect(search(page)).toBeFocused();
   await expect(search(page)).toHaveValue('amazon');
-  await expect(nameButton(page, 'AMAZON.CO.UK')).toBeVisible();
+  await expect(nameButton(page, 'Amazon.co.uk')).toBeVisible();
   await expect(page.getByRole('table').getByRole('row')).toHaveCount(2);
+  // As the statement has it, too.
+  await search(page).fill('AMAZON');
+  await expect(nameButton(page, 'Amazon.co.uk')).toBeVisible();
 
   // All is pressed by default. Show Uncategorised hides categorised buckets.
   await expect(show(page, 'All')).toHaveAttribute('aria-pressed', 'true');
   await search(page).fill('');
-  await category(page, 'MARKET STALL').selectOption({ label: 'Groceries' });
-  await expect(category(page, 'MARKET STALL').locator('option:checked')).toHaveText('Groceries');
+  await category(page, 'Market Stall').selectOption({ label: 'Groceries' });
+  await expect(category(page, 'Market Stall').locator('option:checked')).toHaveText('Groceries');
   await show(page, 'Uncategorised').click();
-  await expect(nameButton(page, 'MARKET STALL')).toHaveCount(0);
-  await expect(nameButton(page, 'FARM SHOP')).toBeVisible();
+  await expect(nameButton(page, 'Market Stall')).toHaveCount(0);
+  await expect(nameButton(page, 'Farm Shop')).toBeVisible();
   await expect(page.getByRole('table').getByRole('row')).toHaveCount(buckets.length);
   await expect(show(page, 'Uncategorised')).toHaveAttribute('aria-pressed', 'true');
   await expect(show(page, 'All')).toHaveAttribute('aria-pressed', 'false');
   await expectNoAxeViolations(page);
 
   // Categorising a row that the filter then hides moves focus to a neighbouring row's select.
-  await category(page, 'FARM SHOP').focus();
-  await category(page, 'FARM SHOP').selectOption({ label: 'Groceries' });
-  await expect(nameButton(page, 'FARM SHOP')).toHaveCount(0);
+  await category(page, 'Farm Shop').focus();
+  await category(page, 'Farm Shop').selectOption({ label: 'Groceries' });
+  await expect(nameButton(page, 'Farm Shop')).toHaveCount(0);
   await expect(page.locator('#screen select:focus')).toHaveAttribute('aria-label', /^Category for /);
 
   // The search and filter survive leaving the screen.
@@ -133,24 +136,24 @@ test('sorting', async ({ page }) => {
 });
 
 test('changing a category saves it and keeps focus', async ({ page }) => {
-  const select = category(page, 'FARM SHOP');
+  const select = category(page, 'Farm Shop');
   await select.focus();
   await select.selectOption({ label: 'Groceries' });
-  await expect(category(page, 'FARM SHOP').locator('option:checked')).toHaveText('Groceries');
-  await expect(category(page, 'FARM SHOP')).toBeFocused();
+  await expect(category(page, 'Farm Shop').locator('option:checked')).toHaveText('Groceries');
+  await expect(category(page, 'Farm Shop')).toBeFocused();
   const groceries = (await readStore(page, 'categories')).find((c) => c.name === 'Groceries');
   const farm = () => readStore(page, 'buckets').then((bs) => bs.find((b) => b.displayName === 'FARM SHOP'));
   expect((await farm()).categoryId).toBe(groceries.id);
 
-  await category(page, 'FARM SHOP').selectOption({ label: '(none)' });
-  await expect(category(page, 'FARM SHOP').locator('option:checked')).toHaveText('(none)');
-  await expect(category(page, 'FARM SHOP')).toBeFocused();
+  await category(page, 'Farm Shop').selectOption({ label: '(none)' });
+  await expect(category(page, 'Farm Shop').locator('option:checked')).toHaveText('(none)');
+  await expect(category(page, 'Farm Shop')).toBeFocused();
   await expect.poll(async () => 'categoryId' in (await farm())).toBe(false);
 });
 
 test('two quick category changes save the second', async ({ page }) => {
   // As Chrome's type-ahead can: a second change while the first is still saving.
-  await category(page, 'FARM SHOP').evaluate((el) => {
+  await category(page, 'Farm Shop').evaluate((el) => {
     const select = /** @type {HTMLSelectElement} */ (el);
     for (const label of ['Groceries', 'Eating out']) {
       select.value = [...select.options].find((o) => o.text === label)?.value ?? '';
@@ -160,20 +163,20 @@ test('two quick category changes save the second', async ({ page }) => {
   const eating = (await readStore(page, 'categories')).find((c) => c.name === 'Eating out');
   const farm = () => readStore(page, 'buckets').then((bs) => bs.find((b) => b.displayName === 'FARM SHOP'));
   await expect.poll(async () => (await farm()).categoryId).toBe(eating.id);
-  await expect(category(page, 'FARM SHOP').locator('option:checked')).toHaveText('Eating out');
+  await expect(category(page, 'Farm Shop').locator('option:checked')).toHaveText('Eating out');
 });
 
 test('merge', async ({ page }) => {
   const merge = page.getByRole('button', { name: 'Merge selected…' });
   await expect(merge).toBeDisabled();
-  const before = minor(await total(page, 'MARKET STALL').textContent()) + minor(await total(page, 'FARM SHOP').textContent());
+  const before = minor(await total(page, 'Market Stall').textContent()) + minor(await total(page, 'Farm Shop').textContent());
   expect(before).not.toBe(0);
-  await category(page, 'MARKET STALL').selectOption({ label: 'Groceries' });
-  await expect(category(page, 'MARKET STALL').locator('option:checked')).toHaveText('Groceries');
+  await category(page, 'Market Stall').selectOption({ label: 'Groceries' });
+  await expect(category(page, 'Market Stall').locator('option:checked')).toHaveText('Groceries');
 
-  await page.getByLabel('Select MARKET STALL').check();
+  await page.getByLabel('Select Market Stall').check();
   await expect(merge).toBeDisabled();
-  await page.getByLabel('Select FARM SHOP').check();
+  await page.getByLabel('Select Farm Shop').check();
   await expect(merge).toBeEnabled();
   await merge.click();
 
@@ -192,17 +195,17 @@ test('merge', async ({ page }) => {
   await expect(merge).toBeFocused();
   await merge.click();
 
-  await names.getByRole('radio', { name: 'FARM SHOP' }).check();
+  await names.getByRole('radio', { name: 'Farm Shop' }).check();
   await cat.selectOption({ label: 'Groceries' });
   await dialog.getByRole('button', { name: 'Merge', exact: true }).click();
   await expect(dialog).toHaveCount(0);
 
-  await expect(nameButton(page, 'MARKET STALL')).toHaveCount(0);
-  await expect(row(page, 'FARM SHOP')).toHaveCount(1);
-  await expect(total(page, 'FARM SHOP')).toHaveText(pounds(before));
-  await expect(category(page, 'FARM SHOP').locator('option:checked')).toHaveText('Groceries');
+  await expect(nameButton(page, 'Market Stall')).toHaveCount(0);
+  await expect(row(page, 'Farm Shop')).toHaveCount(1);
+  await expect(total(page, 'Farm Shop')).toHaveText(pounds(before));
+  await expect(category(page, 'Farm Shop').locator('option:checked')).toHaveText('Groceries');
   await expect(merge).toBeDisabled();
-  await expect(nameButton(page, 'FARM SHOP')).toBeFocused();
+  await expect(nameButton(page, 'Farm Shop')).toBeFocused();
 
   const buckets = await readStore(page, 'buckets');
   const groceries = (await readStore(page, 'categories')).find((c) => c.name === 'Groceries');
@@ -214,9 +217,9 @@ test('merge', async ({ page }) => {
 });
 
 test('drill in', async ({ page }) => {
-  await nameButton(page, 'AMAZON.CO.UK').click();
-  await expect(page.getByRole('heading', { name: 'AMAZON.CO.UK', level: 3 })).toBeFocused();
-  await expectBesideHeading(page.getByRole('heading', { name: 'AMAZON.CO.UK', level: 3 }),
+  await nameButton(page, 'Amazon.co.uk').click();
+  await expect(page.getByRole('heading', { name: 'Amazon.co.uk', level: 3 })).toBeFocused();
+  await expectBesideHeading(page.getByRole('heading', { name: 'Amazon.co.uk', level: 3 }),
     page.getByRole('button', { name: 'Back to buckets' }));
   // The bucket is fixed, so there is no Bucket filter.
   await expect(page.getByLabel('Bucket', { exact: true })).toHaveCount(0);
@@ -232,27 +235,27 @@ test('drill in', async ({ page }) => {
   const countsAs = page.getByLabel('Counts as for AMAZON.CO.UK*115GL077M on 24/09/2026');
   await countsAs.focus();
   await countsAs.selectOption({ label: 'Gifts' });
-  await expect(page.getByRole('heading', { name: 'AMAZON.CO.UK', level: 3 })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Amazon.co.uk', level: 3 })).toBeVisible();
   await expect(page.getByRole('row').nth(1).locator('.source')).toHaveText('override');
   await expect(countsAs).toBeFocused();
   await expect(txnSearch).toHaveValue('24/09');
 
   await page.getByRole('button', { name: 'Back to buckets' }).click();
   await expect(search(page)).toBeVisible();
-  await expect(nameButton(page, 'AMAZON.CO.UK')).toBeFocused();
+  await expect(nameButton(page, 'Amazon.co.uk')).toBeFocused();
 });
 
 test('the Buckets nav button returns to the list', async ({ page }) => {
   const nav = page.getByRole('navigation', { name: 'Main' });
-  const drilled = page.getByRole('heading', { name: 'AMAZON.CO.UK', level: 3 });
-  await nameButton(page, 'AMAZON.CO.UK').click();
+  const drilled = page.getByRole('heading', { name: 'Amazon.co.uk', level: 3 });
+  await nameButton(page, 'Amazon.co.uk').click();
   await expect(drilled).toBeVisible();
   await nav.getByRole('button', { name: 'Buckets' }).click();
   await expect(drilled).toHaveCount(0);
   await expect(search(page)).toBeVisible();
 
   // Leaving the screen and coming back also lands on the list.
-  await nameButton(page, 'AMAZON.CO.UK').click();
+  await nameButton(page, 'Amazon.co.uk').click();
   await expect(drilled).toBeVisible();
   await nav.getByRole('button', { name: 'Accounts' }).click();
   await openBuckets(page);
@@ -264,14 +267,14 @@ test('the Buckets nav button returns to the list', async ({ page }) => {
 const onSubviewEntry = (page) => page.evaluate(() => history.state?.livingCostsSubview === true);
 
 test('browser back closes the bucket, as Back to buckets does', async ({ page }) => {
-  const drilled = page.getByRole('heading', { name: 'AMAZON.CO.UK', level: 3 });
+  const drilled = page.getByRole('heading', { name: 'Amazon.co.uk', level: 3 });
   const url = page.url();
-  await nameButton(page, 'AMAZON.CO.UK').click();
+  await nameButton(page, 'Amazon.co.uk').click();
   await expect(drilled).toBeFocused();
   expect(await onSubviewEntry(page)).toBe(true);
   await page.goBack();
   await expect(drilled).toHaveCount(0);
-  await expect(nameButton(page, 'AMAZON.CO.UK')).toBeFocused();
+  await expect(nameButton(page, 'Amazon.co.uk')).toBeFocused();
   expect(page.url()).toBe(url);
   expect(await onSubviewEntry(page)).toBe(false);
 
@@ -282,20 +285,20 @@ test('browser back closes the bucket, as Back to buckets does', async ({ page })
   await expect(search(page)).toBeVisible();
 
   // Back to buckets goes through history too, so opening and closing again does not grow it.
-  await nameButton(page, 'AMAZON.CO.UK').click();
+  await nameButton(page, 'Amazon.co.uk').click();
   await page.getByRole('button', { name: 'Back to buckets' }).click();
-  await expect(nameButton(page, 'AMAZON.CO.UK')).toBeFocused();
+  await expect(nameButton(page, 'Amazon.co.uk')).toBeFocused();
   const length = await page.evaluate(() => history.length);
-  await nameButton(page, 'AMAZON.CO.UK').click();
+  await nameButton(page, 'Amazon.co.uk').click();
   await page.getByRole('button', { name: 'Back to buckets' }).click();
-  await expect(nameButton(page, 'AMAZON.CO.UK')).toBeFocused();
+  await expect(nameButton(page, 'Amazon.co.uk')).toBeFocused();
   expect(await page.evaluate(() => history.length)).toBe(length);
   expect(await onSubviewEntry(page)).toBe(false);
 });
 
 test('leaving a bucket through the nav removes its history entry', async ({ page }) => {
-  const drilled = page.getByRole('heading', { name: 'AMAZON.CO.UK', level: 3 });
-  await nameButton(page, 'AMAZON.CO.UK').click();
+  const drilled = page.getByRole('heading', { name: 'Amazon.co.uk', level: 3 });
+  await nameButton(page, 'Amazon.co.uk').click();
   await expect(drilled).toBeVisible();
   await page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: 'Accounts' }).click();
   await expect(screenHeading(page)).toHaveText('Accounts');
@@ -305,8 +308,8 @@ test('leaving a bucket through the nav removes its history entry', async ({ page
 });
 
 test('a reload with a bucket open leaves no entry behind', async ({ page }) => {
-  await nameButton(page, 'AMAZON.CO.UK').click();
-  await expect(page.getByRole('heading', { name: 'AMAZON.CO.UK', level: 3 })).toBeVisible();
+  await nameButton(page, 'Amazon.co.uk').click();
+  await expect(page.getByRole('heading', { name: 'Amazon.co.uk', level: 3 })).toBeVisible();
   await page.reload();
   await expect(screenHeading(page)).toBeVisible();
   await expect.poll(() => onSubviewEntry(page)).toBe(false);
@@ -330,17 +333,17 @@ test('a bucket with several currencies is never added across them', async ({ pag
   await page.reload();
   await openBuckets(page);
 
-  await expect(total(page, 'FARM SHOP')).toHaveText('Several currencies');
+  await expect(total(page, 'Farm Shop')).toHaveText('Several currencies');
   // After every single-currency bucket, in either direction.
   const names = page.getByRole('table').getByRole('rowheader');
-  await expect(names.last()).toHaveText('FARM SHOP');
+  await expect(names.last()).toHaveText('Farm Shop');
   await page.getByRole('columnheader', { name: 'Total' }).getByRole('button').click();
   await expect(page.getByRole('columnheader', { name: 'Total' })).toHaveAttribute('aria-sort', 'ascending');
-  await expect(names.last()).toHaveText('FARM SHOP');
+  await expect(names.last()).toHaveText('Farm Shop');
 
   // Not the default name to keep, although its rows add up to more.
-  await page.getByLabel('Select FARM SHOP').check();
-  await page.getByLabel('Select MARKET STALL').check();
+  await page.getByLabel('Select Farm Shop').check();
+  await page.getByLabel('Select Market Stall').check();
   await page.getByRole('button', { name: 'Merge selected…' }).click();
-  await expect(mergeDialog(page).getByRole('radio', { name: 'MARKET STALL' })).toBeChecked();
+  await expect(mergeDialog(page).getByRole('radio', { name: 'Market Stall' })).toBeChecked();
 });

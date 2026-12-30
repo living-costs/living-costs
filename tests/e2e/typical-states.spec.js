@@ -24,7 +24,7 @@ function writeCsv(testInfo, name, lines) {
 }
 
 /** One made-up row per month: a purchase on the 10th, `months` as MM/YYYY. Savings columns. */
-const savingsRows = (months) => months.map((m, i) => `10/${m},null,MADE UP SHOP,-${20 + i}.00,${1000 - i}.00`);
+const savingsRows = (months) => months.map((m, i) => `10/${m},null,Made Up Shop,-${20 + i}.00,${1000 - i}.00`);
 /** The same for the Bank B columns (money out). */
 const bankBRows = (months) => months.map((m, i) => `12/${m},MADE UP GROCER,Card,,${30 + i}.00,${900 - i}.00`);
 
@@ -118,14 +118,14 @@ test('a Stopped mark is cleared by a newer charge on import, and the Stopped box
 
   await openScreen(page, 'Typical month');
   await page.getByRole('button', { name: 'Subscriptions', exact: true }).click();
-  const stopped = page.getByRole('checkbox', { name: 'Stopped: MADE UP SHOP', exact: true });
+  const stopped = page.getByRole('checkbox', { name: 'Stopped: Made Up Shop', exact: true });
   await stopped.check();
   await expect.poll(async () => (await readStore(page, 'buckets')).find((b) => b.displayName === 'MADE UP SHOP')?.stoppedAfter)
     .toBe('2026-03-10');
   await expect(page.locator('#category-explanation')).toContainText('Spending · Fixed · £0.00 a month');
 
   await importFiles(page, { files: [april], account: { existing: 'Main' }, covers: ['01/04/2026', '30/04/2026'] });
-  await expect(page.getByText('MADE UP SHOP was marked Stopped and has charged again, so it counts again.', { exact: true }))
+  await expect(page.getByText('Made Up Shop was marked Stopped and has charged again, so it counts again.', { exact: true }))
     .toBeVisible();
   await openScreen(page, 'Typical month');
   await page.getByRole('button', { name: 'Subscriptions', exact: true }).click();

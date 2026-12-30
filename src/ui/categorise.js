@@ -8,6 +8,7 @@
 /** @import {PressedMonth} from './month-grid.js' */
 /** @typedef {ReturnType<typeof bucketMonths>} BucketMonths */
 import { h } from '../dom.js';
+import { shownName } from '../bucket-name.js';
 import { bucketCounts, cardQueue, progress, percentDone, monthlyFigure, bucketMonths } from '../progress.js';
 import { relatedBuckets, unusualTransactions, repeatingAmounts } from '../insights.js';
 import { createAmountRule, resolveFlag } from '../rules.js';
@@ -188,7 +189,7 @@ function card(app, bucket, counts) {
   /** @type {(HTMLElement|null)[]} */
   const children = [
     h('div', { class: 'view-heading' },
-      h('h3', { id: 'card-heading' }, bucket.displayName),
+      h('h3', { id: 'card-heading' }, shownName(bucket, app.tuning.keepCapitals)),
       h('div', { class: 'heading-actions' },
         h('button', {
           type: 'button', class: 'secondary', 'data-focus-key': 'skip',
@@ -374,7 +375,7 @@ function related(app, bucket, counts, save) {
     const count = counts.get(other.id);
     const currency = count ? soleCurrency(count.txns) : null;
     const category = state.categories.find((c) => c.id === other.categoryId)?.name ?? 'Uncategorised';
-    const text = [other.displayName, count && currency ? formatMoney(count.absTotal, currency) : '', category]
+    const text = [shownName(other, app.tuning.keepCapitals), count && currency ? formatMoney(count.absTotal, currency) : '', category]
       .filter(Boolean).join(' · ');
     return h('li', null,
       h('span', { id }, text),
@@ -562,9 +563,9 @@ function flagged(app, all, save) {
   return part('card-flagged', 'Flagged', list.map((t) => {
     const id = `flagged-${t.id}`;
     const rule = state.rules.find((r) => r.id === t.flaggedRuleId);
-    const target = rule ? state.buckets.find((b) => b.id === rule.bucketId)?.displayName : undefined;
+    const target = rule && state.buckets.find((b) => b.id === rule.bucketId);
     const had = rule && rule.expected.count > 1 ? `${rule.expected.count} payments` : 'a payment';
-    const reason = `Matched ${target ?? 'an amount rule'}, but it already had ${had} this ${rule?.expected.period ?? 'month'}.`;
+    const reason = `Matched ${target ? shownName(target, app.tuning.keepCapitals) : 'an amount rule'}, but it already had ${had} this ${rule?.expected.period ?? 'month'}.`;
     return h('li', null,
       h('div', { id },
         h('span', null, `${formatDate(t.date)} · `, h('span', { class: 'raw' }, t.rawText), ` · ${absMoney(t)}`),
