@@ -180,8 +180,34 @@ test('a short window does not pin the summary', async () => {
   await page.setViewportSize({ width: 1280, height: 800 });
 });
 
+test('the summary is pinned in any window it fits in', async () => {
+  await page.setViewportSize({ width: 1280, height: 600 });
+  expect((await box(panel())).height).toBeLessThan(600);
+  await scrollPastSpending();
+  expect((await box(panel())).y).toBeGreaterThanOrEqual(0);
+  await page.setViewportSize({ width: 1280, height: 800 });
+});
+
+test('ticking keeps the explanation open and the card where it was scrolled', async () => {
+  await page.setViewportSize({ width: 1280, height: 580 });
+  const why = page.getByText('The gap between a typical month', { exact: false });
+  await page.getByText("What is 'not accounted for'?", { exact: true }).click();
+  await panel().evaluate((el) => { el.scrollTop = 1000; });
+  const before = await panel().evaluate((el) => el.scrollTop);
+  expect(before).toBeGreaterThan(0);
+  await page.getByRole('checkbox', { name: 'Tick Groceries', exact: true }).check();
+  await expect(why).toBeVisible();
+  expect(await panel().evaluate((el) => el.scrollTop)).toBe(before);
+  await page.getByRole('checkbox', { name: 'Tick Groceries', exact: true }).uncheck();
+  await page.getByText("What is 'not accounted for'?", { exact: true }).click();
+  await expect(why).toBeHidden();
+  await page.setViewportSize({ width: 1280, height: 800 });
+});
+
 test('comparing puts the summary above the tables', async () => {
   await page.getByLabel('Compare with').selectOption('2026-10');
+  // Remaining stands out in the table as it does in the card.
+  await expect(page.locator('table.summary-compare tr.rule td').first()).toHaveCSS('font-weight', '600');
   const b = await box(panel());
   expect(b.y + b.height).toBeLessThan((await box(page.locator('#typical-living'))).y);
   await page.getByLabel('Compare with').selectOption('');

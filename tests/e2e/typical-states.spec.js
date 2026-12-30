@@ -64,6 +64,8 @@ test('fewer complete months than the window, and a stale account', async ({ page
   await openScreen(page, 'Typical month');
 
   await expect(page.locator('#typical-window')).toHaveText('3 complete months');
+  await expect(page.getByLabel('From', { exact: true })).toHaveValue('2026-01');
+  await expect(page.getByLabel('to', { exact: true })).toHaveValue('2026-03');
   await expect(page.getByText('Only 3 complete months so far. Yearly figures are scaled to 12 months.', { exact: true }))
     .toBeVisible();
   await expect(page.getByText("Joint has no statements after 28/02/2026. Its spending there isn't included.", { exact: true }))

@@ -33,6 +33,8 @@ const ui = {
   compare: null,
   /** @type {Set<string>} the categories ticked, whose total the summary adds as its last line */
   ticked: new Set(),
+  /** whether "What is 'not accounted for'?" is folded out */
+  whyOpen: false,
 };
 
 /**
@@ -144,7 +146,11 @@ export function render(root, app) {
   /** @param {string} id @param {boolean} on */
   const onTick = (id, on) => {
     if (on) ui.ticked.add(id); else ui.ticked.delete(id);
+    // The redraw makes a new card, so put its own scroll back.
+    const scrolled = document.querySelector('.summary-panel')?.scrollTop ?? 0;
     app.rerender();
+    const panel = document.querySelector('.summary-panel');
+    if (panel) panel.scrollTop = scrolled;
   };
   const tables = [
     rowsTable('typical-living', 'Regular spending', tm.spend, money, onOpen, onTick, cmp?.month,
@@ -359,7 +365,10 @@ function summaryList(tm, money, ticked, onOpenPart) {
       h('dd', { class: 'ticked' }, ...(any ? [money(tickedTypical)] : none())));
   }
   return h('div', { class: 'summary-panel' }, h('p', { class: 'summary-cap' }, 'Per month'), body, which,
-    h('details', null, h('summary', null, "What is 'not accounted for'?"), help(UNACCOUNTED_HELP)));
+    h('details', {
+      open: ui.whyOpen,
+      onToggle: (/** @type {Event} */ e) => { ui.whyOpen = /** @type {HTMLDetailsElement} */ (e.target).open; },
+    }, h('summary', null, "What is 'not accounted for'?"), help(UNACCOUNTED_HELP)));
 }
 
 /**

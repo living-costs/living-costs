@@ -333,9 +333,6 @@ table.buckets .suggestion { display: flex; flex-wrap: wrap; align-items: center;
 
 /* Typical month */
 hgroup p { margin: 0 0 0.5rem; }
-/* The summary card: the screen's main figures. Remaining sits under a solid rule with its parts
-   below it; Ticked is a second total, set apart by a gap and a dashed accent rule. Each row is
-   one of two sizes: the main lines, Remaining and Ticked included, and the smaller sub lines. */
 /* The summary beside the tables, or above them when there's no room or a month is compared. */
 .typical-layout { display: grid; gap: 1.25rem 1.5rem; }
 .typical-layout > * { min-width: 0; }
@@ -351,9 +348,12 @@ hgroup p { margin: 0 0 0.5rem; }
 }
 /* It stays in view while the tables scroll. Taller than the window, it scrolls within itself, but
    in a short window that would leave a slit, so there it scrolls away with the page. */
-@media (min-width: 60rem) and (min-height: 44rem) {
+@media (min-width: 60rem) and (min-height: 36rem) {
   .typical-layout:not(.comparing) > .summary-panel { position: sticky; top: 1rem; max-height: calc(100vh - 2rem); overflow-y: auto; }
 }
+/* The summary card: the screen's main figures. Remaining sits under a solid rule with its parts
+   below it; Ticked is a second total, set apart by a gap and a dashed accent rule. Remaining is
+   the largest line, and the parts are smaller than the main lines. */
 .summary-cap { margin: 0 0 0.5rem; font-size: 0.95rem; font-weight: 600; }
 /* Takes the card's width without widening it, so a long list of names wraps. */
 .ticked-which { width: 0; min-width: 100%; margin: 0.25rem 0 0; font-size: 0.9rem; color: var(--muted); }
@@ -377,8 +377,10 @@ table.typical td.num { font-variant-numeric: tabular-nums; }
 table.typical td, table.typical th { vertical-align: middle; }
 table.typical input.select { display: block; width: 1.125rem; height: 1.125rem; min-height: 0; margin: 0; }
 table.typical td.bar-cell { min-width: 8rem; }
-/* Once its columns have their widths, a table fills its card. */
-table.typical.aligned { width: 100%; }
+/* Once its columns have their widths, a table fills its card. A card too narrow for them scrolls:
+   squeezed instead, each table would give way by a different amount and stop lining up. */
+table.typical.aligned { width: 100%; min-width: max-content; }
+table.typical tbody th { font-weight: 600; }
 .bars { display: grid; gap: 2px; }
 .bars .bar { height: 0.75rem; }
 .bar.month { background: transparent; border: 2px solid var(--bar); }
@@ -389,7 +391,7 @@ table.typical.aligned { width: 100%; }
 table.summary-compare { margin: 0; border-collapse: collapse; }
 table.summary-compare th, table.summary-compare td { padding: 0.125rem 0 0.125rem 2rem; border: 0; background: none; text-align: left; font-weight: 600; }
 table.summary-compare td.num, table.summary-compare th.num { text-align: right; font-variant-numeric: tabular-nums; }
-table.summary-compare td.num { font-weight: normal; }
+table.summary-compare tr:not(.rule) td.num { font-weight: normal; }
 table.summary-compare thead th { font-size: 0.85rem; color: var(--muted); }
 table.summary-compare th[scope=row] { padding-left: 0; }
 table.summary-compare tr.sub :is(th, td) { font-weight: normal; font-size: 1rem; color: var(--muted); }
@@ -397,7 +399,7 @@ table.summary-compare tr.sub th { padding-left: 1rem; }
 /* Baseline, so each figure lines up with the first line of its label. */
 table.summary-compare :is(th, td) { vertical-align: baseline; }
 table.summary-compare tr:is(.rule, .ticked) :is(th, td) { padding-top: 0.4rem; }
-table.summary-compare tr.rule :is(th, td) { border-top: 2px solid var(--ink); font-size: 1.35rem; }
+table.summary-compare tr.rule :is(th, td) { border-top: 2px solid var(--ink); font-size: 1.35rem; font-weight: 600; }
 /* The gap before Ticked is the row above's bottom padding, since a row's own padding sits inside its rule. */
 table.summary-compare tr:has(+ tr.ticked) :is(th, td) { padding-bottom: 1.25rem; }
 table.summary-compare tr.ticked :is(th, td) { border-top: 2px dashed var(--accent); color: var(--accent); }

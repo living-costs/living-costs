@@ -92,6 +92,18 @@ test('columns line up across the three tables', async () => {
   expect(lefts[2]).toEqual(lefts[0]);
 });
 
+test('columns still line up when the cards are narrower than the tables', async () => {
+  await page.setViewportSize({ width: 960, height: 800 });
+  await page.reload();
+  const lefts = await columnLefts();
+  expect(lefts[1]).toEqual(lefts[0]);
+  expect(lefts[2]).toEqual(lefts[0]);
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.reload();
+  await tick('Groceries').check();
+  await tick('Housing (rent or mortgage)').check();
+});
+
 test('ticks survive opening a category', async () => {
   await table('Regular spending').getByRole('button', { name: 'Groceries', exact: true }).click();
   await page.getByRole('button', { name: 'Back to Typical month', exact: true }).click();

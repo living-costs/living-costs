@@ -48,6 +48,8 @@ test('a Savings table follows Contributions, with the account as plain text', as
   expect(names.indexOf('Savings')).toBe(names.indexOf('Contributions') + 1);
   await expect(savingsRow().getByRole('rowheader', { name: /^Bank A savings/ })).toBeVisible();
   await expect(savingsRow().getByRole('button')).toHaveCount(0);
+  // Plain, but no heavier than the names that open.
+  await expect(savingsRow().getByRole('rowheader')).toHaveCSS('font-weight', '600');
   const perMonth = await savingsRow().getByRole('cell').nth(1).textContent();
   expect(minor(perMonth ?? '')).not.toBe(0);
 });
