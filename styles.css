@@ -219,6 +219,9 @@ input[type="file"]:not(:disabled)::file-selector-button { cursor: pointer; }
 /* Help: fixed text that explains a screen or control. Quieter than text about the user's data. */
 .help { color: var(--muted); font-size: 0.93rem; }
 .help-group { margin: 1rem 0; }
+.help-group > p { margin: 0 0 0.25rem; }
+/* Under a title, it belongs to the title. */
+.titlebar + .help-group { margin-top: -0.75rem; }
 .field .help { margin: 0.25rem 0 0; }
 /* A checkbox's hint lines up with its label text: the box's width plus the gap. */
 .field > .choice + .help { margin-left: 2rem; }
@@ -283,8 +286,16 @@ tbody tr:hover > * { background: var(--soft); }
 .scroll th, .scroll td { white-space: nowrap; overflow-wrap: normal; }
 
 /* Categories */
+table.categories { width: 100%; margin: 0; }
+table.categories td, table.categories tr:not(.group) > th { vertical-align: middle; }
+/* Bold names open. A category with nothing in it doesn't. */
+table.categories tbody th { font-weight: 400; }
+table.categories .group > th { font-weight: 600; padding-top: 1.25rem; color: var(--muted); font-size: 0.875rem; }
+table.categories tbody:nth-child(2) .group > th { padding-top: 0.5rem; }
+table.categories tbody .group:hover > * { background: none; }
+.row > .actions { flex-basis: 100%; }
 .row-actions { display: flex; flex-wrap: wrap; gap: 0.5rem; }
-.inline-form .name-input { width: 14rem; }
+.inline-form .name-input { width: 14rem; margin-bottom: 0.5rem; }
 .inline-form .error { white-space: normal; }
 /* Help panels: two side by side when there is room, stacked when not. */
 .guides { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(20rem, 100%), 1fr)); gap: 1rem; max-width: 64rem; margin-top: 0.75rem; }
@@ -556,7 +567,8 @@ tr.stopped { opacity: .75; }
 .titlebar > * { margin-block: 0; }
 /* One line of filters above a list. */
 .toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 0.75rem 1rem; margin-bottom: 1rem; }
-.toolbar input.search { width: 17.5rem; }
+.toolbar input.search { width: 18.5rem; }
+.view-heading + .toolbar { margin-top: 1rem; }
 .toolbar select { width: 12rem; }
 /* A date's label is beside it, so all the filters share a line. */
 .toolbar .field:has(input[type="date"]) { display: flex; align-items: center; gap: 0.5rem; }

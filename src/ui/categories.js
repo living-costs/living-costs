@@ -1,5 +1,5 @@
-// Categories screen: a table of categories (kind and budget type change in place), inline rename,
-// delete with reassignment when the category is in use, and a New category form. A category with
+// Categories screen: a table of categories by kind (kind and budget type change in place), inline
+// rename, delete with reassignment when the category is in use, and a New category form. A category with
 // something in it opens by its name into the explorer (category-explorer.js) in place of the table.
 
 /** @import {App} from '../main.js' */
@@ -10,7 +10,7 @@ import {
   KIND_LABELS, BUDGET_LABELS, focusKey, keyed, plural, valueOf, field, help, options, selectBox, emptyDraft, categoryForm,
 } from './form.js';
 import {
-  isBudgeted, updateCategory, deleteCategory, orderedCategories, sortedCategories, categoryUseCount,
+  KINDS, isBudgeted, updateCategory, deleteCategory, orderedCategories, sortedCategories, categoryUseCount,
 } from '../categories.js';
 import { openableCategoryIds } from '../explore.js';
 import { renderCategoryExplorer, reset as resetExplorer, openKey } from './category-explorer.js';
@@ -21,8 +21,10 @@ import { showing, back } from './subview.js';
  * and any error to show. It survives redraws caused by store changes.
  */
 const ui = {
+  newOpen: false,
   draft: emptyDraft(),
   createError: '',
+  guideOpen: false,
   /** @type {string|null} */
   renameId: null,
   renameValue: '',
@@ -42,6 +44,8 @@ const ui = {
  */
 export function reset() {
   ui.openId = null;
+  ui.newOpen = false;
+  ui.createError = '';
   resetExplorer();
 }
 
@@ -87,13 +91,22 @@ export function render(root, app) {
   if (ui.deleteId && !list.some((c) => c.id === ui.deleteId)) ui.deleteId = null;
   const deleting = list.find((c) => c.id === ui.deleteId);
 
-  root.append(
+  root.append(h('div', { class: 'titlebar' },
     h('h2', { tabindex: '-1' }, 'Categories'),
-    guide(app));
+    h('button', {
+      type: 'button', class: ui.newOpen ? 'secondary' : null, 'data-focus-key': 'new-open', 'aria-expanded': ui.newOpen ? 'true' : 'false',
+      onClick: () => {
+        if (ui.newOpen) return closeNew(app);
+        ui.newOpen = true;
+        app.rerender();
+        focusKey('new-name');
+      },
+    }, 'New category…')));
+  if (ui.newOpen) root.append(newForm(app));
+  root.append(h('div', { class: 'help-group' }, help('Open a category to see what is in it.'), guide(app)));
   if (ui.rowError) root.append(h('p', { class: 'error', role: 'alert' }, ui.rowError));
   root.append(table(app, list));
   if (deleting) root.append(deletePanel(app, deleting, sortedCategories(app.store.state)));
-  root.append(newForm(app));
 }
 
 /**
@@ -111,29 +124,31 @@ function guidePanel(id, title, qualifier, rows) {
 }
 
 /**
- * The screen's help: one line, then what each kind and budget type means, all under one help
- * bar. The two panels sit side by side when there is room. Thresholds come from tuning, so the text stays true when the owner changes them.
+ * What each kind and budget type means, folded until asked for. Thresholds come from tuning, so
+ * the text stays true when the owner changes them.
  * @param {App} app
  * @returns {HTMLElement}
  */
 function guide(app) {
   const { variableRange: [lo, hi] } = app.tuning;
-  return h('div', { class: 'help-group' },
-    help('Kind decides how a category counts. Budget type decides how it shows in your typical month. Open a category to see what is in it.'),
-    h('div', { class: 'guides' }, guidePanel('kinds-heading', 'Kinds', null, [
-      [KIND_LABELS.spend, 'Day-to-day spending, part of Regular spending. Refunds reduce it.'],
-      [KIND_LABELS.income, 'Salary and other earnings. Remaining is income minus your share of regular spending.'],
-      [KIND_LABELS.contribution, 'Money someone else pays in towards shared costs. It reduces your share of regular spending and is not income.'],
-      [KIND_LABELS.saving, 'Money set aside in savings, such as a standing order to a savings account. Shown as saved, part of Remaining, not regular spending. If you import the savings account, choose Savings as its kind on Accounts so transfers to it count.'],
-      [KIND_LABELS.transfer, 'Money moving between your own accounts, and card repayments. Left out of your typical month.'],
-      [KIND_LABELS.ignore, 'Anything else you do not want counted. Kept out of regular spending and income, and shown as ignored under Remaining.'],
-    ]),
-    guidePanel('budget-types-heading', 'Budget types', 'Spend, Income, Contribution and Saving only', [
-      [BUDGET_LABELS.fixed, 'Regular charges such as rent or subscriptions. Uses each charge\'s latest amount, as often as it was charged. Open the category on Typical month to mark a charge Stopped.'],
-      [BUDGET_LABELS.variable, `Costs that change month to month, such as groceries. Uses the median month, with a typical range between percentiles ${lo} and ${hi}.`],
-      [BUDGET_LABELS.annual, 'Irregular or yearly costs, such as insurance. Uses the yearly total divided by 12.'],
-      [BUDGET_LABELS.oneoff, 'Costs you do not expect again. Listed on their own, outside regular spending, and shown as one-offs under Remaining.'],
-    ])));
+  return h('details', {
+    open: ui.guideOpen,
+    onToggle: (/** @type {Event} */ e) => { ui.guideOpen = /** @type {HTMLDetailsElement} */ (e.target).open; },
+  }, h('summary', null, 'What do kind and budget type mean?'),
+  h('div', { class: 'guides' }, guidePanel('kinds-heading', 'Kinds', null, [
+    [KIND_LABELS.spend, 'Part of Regular spending. Refunds reduce it.'],
+    [KIND_LABELS.income, 'Salary and other earnings.'],
+    [KIND_LABELS.contribution, "Money someone else pays towards shared costs. It reduces your share and isn't income."],
+    [KIND_LABELS.saving, 'Money set aside. Shown as saved, under Remaining. If you import the savings account, choose Savings as its kind on Accounts so transfers to it count.'],
+    [KIND_LABELS.transfer, 'Between your own accounts, and card repayments. Not counted.'],
+    [KIND_LABELS.ignore, "Anything else you don't want counted. Shown as ignored, under Remaining."],
+  ]),
+  guidePanel('budget-types-heading', 'Budget types', 'Spend, Income, Contribution and Saving only', [
+    [BUDGET_LABELS.fixed, "Each charge's latest amount, such as rent. Open the category on Typical month to mark a charge Stopped."],
+    [BUDGET_LABELS.variable, `The median month, such as groceries, with a typical range between percentiles ${lo} and ${hi}.`],
+    [BUDGET_LABELS.annual, 'The yearly total divided by 12, such as insurance.'],
+    [BUDGET_LABELS.oneoff, 'Not expected again. Listed separately, outside regular spending.'],
+  ])));
 }
 
 /**
@@ -143,14 +158,19 @@ function guide(app) {
  */
 function table(app, list) {
   const openable = openableCategoryIds(app.store.state);
-  return h('section', { 'aria-labelledby': 'categories-heading' },
-    h('h3', { id: 'categories-heading' }, 'Your categories'),
+  return h('section', { class: 'card', 'aria-labelledby': 'categories-heading' },
+    h('h3', { id: 'categories-heading', class: 'visually-hidden' }, 'Your categories'),
     h('div', { class: 'scroll', tabindex: '0', role: 'region', 'aria-labelledby': 'categories-heading' },
-      h('table', { 'aria-labelledby': 'categories-heading' },
+      h('table', { class: 'categories', 'aria-labelledby': 'categories-heading' },
         h('thead', null, h('tr', null,
           h('th', { scope: 'col' }, 'Name'), h('th', { scope: 'col' }, 'Kind'),
           h('th', { scope: 'col' }, 'Budget type'), h('th', { scope: 'col' }, 'Actions'))),
-        h('tbody', null, ...list.map((c) => row(app, c, openable.has(c.id)))))));
+        ...KINDS.map((kind) => {
+          const inKind = list.filter((c) => c.kind === kind);
+          return inKind.length === 0 ? null : h('tbody', null,
+            h('tr', { class: 'group' }, h('th', { scope: 'rowgroup', colspan: '4' }, KIND_LABELS[kind])),
+            ...inKind.map((c) => row(app, c, openable.has(c.id))));
+        }))));
 }
 
 /**
@@ -313,22 +333,32 @@ function deletePanel(app, c, list) {
 }
 
 /**
+ * Hide the New category form, with focus back on its button. What was typed is kept.
+ * @param {App} app
+ */
+function closeNew(app) {
+  ui.newOpen = false;
+  ui.createError = '';
+  app.rerender();
+  focusKey('new-open');
+}
+
+/**
  * @param {App} app
  * @returns {HTMLElement}
  */
 function newForm(app) {
   const form = categoryForm(app, {
-    draft: ui.draft, error: ui.createError, keyPrefix: 'new', submitLabel: 'Add category',
+    draft: ui.draft, error: ui.createError, keyPrefix: 'new', submitLabel: 'Add category', formProps: { class: 'row' },
+    buttons: [h('button', { type: 'button', class: 'secondary', onClick: () => closeNew(app) }, 'Cancel')],
     setError: (message) => { ui.createError = message; },
-    // Focus stays on Name (the default), ready for the next one.
     save: async (changes) => {
       await app.store.apply(changes);
       ui.draft.name = '';
-      ui.createError = '';
-      app.rerender();
+      closeNew(app);
     },
   });
-  return h('section', { 'aria-labelledby': 'new-category-heading' },
+  return h('section', { class: 'card', 'aria-labelledby': 'new-category-heading' },
     h('h3', { id: 'new-category-heading' }, 'New category'),
     form);
 }

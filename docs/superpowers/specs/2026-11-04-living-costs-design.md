@@ -214,12 +214,13 @@ Each card shows:
 A searchable, sortable list of every bucket. Show narrows it to uncategorised buckets, or to those with a suggested category. This list also covers `CLAUDE.md`'s "simple list of uncategorised items".
 
 - **Uses:** working through the long tail, changing a category later, and merging buckets the card didn't link. For example, `AMAZON.CO.UK` and `AMZNMKTPLACE` share no word.
-- **Merging:** select buckets, choose "Merge selected…", then pick the name and category to keep. Merged keys and rules point to the surviving bucket. Overrides survive.
+- **Merging:** select buckets, choose "Merge…" in the bar that appears, then pick the name and category to keep. Merged keys and rules point to the surviving bucket. Overrides survive.
+- **Suggestions** show in the Category column in place of the dropdown, with Accept, and Choose another, which brings the dropdown back.
 - **Drilling in:** opening a bucket shows its transactions.
 
 ### Transactions and overrides
 
-Any list of transactions has a **Counts as** column. It shows the category and where it came from (bucket, override, split, or transfer), and it can be changed there.
+Any list of transactions has a **Counts as** column. It shows the category, and it can be changed there. A note appears only when the user moved the transaction, with its bucket's category, or split it, and a split shows its parts. Transfers just say Transfer.
 
 - **Move to another category:** a category override for that one transaction. For example, an annual insurance payment inside the Tesco bucket can move to Insurance.
 - **Split:** divides one transaction into parts, each with an amount and a category, and the parts must sum to the total. It's meant for Amazon orders and is available on any transaction.
@@ -241,7 +242,7 @@ To make step 3 quick:
 - **Filters:** a bucket filter and a date range narrow the list.
 - **Nearby dates:** a typed date matches anything within ±`transactionMatchDays` of it, nearest first. Amazon charges per shipment, often a day or two after the order, so the charge may not match the order date. It may not match the order total either, so searching by date within the bucket is the fallback.
 
-Results show date, raw text, amount and Counts as, so the change can be made right there.
+Results show date, raw text with its account, amount and Counts as, so the change can be made right there.
 
 There is no "mark as one-off" action. Something that truly sits outside the typical year, such as a boiler replacement, is moved to a category whose type is One-off.
 
