@@ -198,8 +198,8 @@ button {
   padding: 1.5rem;
   margin: 1.25rem 0;
 }
-.card > :first-child { margin-top: 0; }
-.card > :last-child { margin-bottom: 0; }
+.card > :first-child, .card > .visually-hidden:first-child + * { margin-top: 0; }
+.card > :last-child, .card > form:last-child > [role="status"]:empty { margin-bottom: 0; }
 @media (max-width: 30rem) { .card { padding: 1rem; } }
 
 .banner { background: var(--soft); border-radius: 7px; padding: 0.5rem 1rem; }
@@ -392,6 +392,33 @@ button.pick.suggested:not(:disabled):hover { background: var(--attention); }
 .plain-list > li p { margin: 0.25rem 0; }
 .plain-list .row-actions { margin-top: 0.25rem; }
 .card-form { margin: 0.5rem 0; }
+
+/* Transfers: a pair on a line, from and to either side of the amount. Stacked when narrow. */
+.pairs { margin: 0; padding: 0; list-style: none; }
+.pairs > li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 7rem minmax(0, 1fr) 14.5rem;
+  gap: 0.5rem 1rem;
+  align-items: center;
+  padding: 0.8rem 0;
+  border-top: 1px solid var(--line);
+}
+.pairs > li:last-child { padding-bottom: 0; }
+.pairs .side > * { display: block; }
+.pairs .amount { text-align: center; font-variant-numeric: tabular-nums; }
+.pairs .amount > * { display: block; line-height: 1.3; }
+.pairs .row-actions { justify-content: flex-end; gap: 1rem; }
+@media (max-width: 60rem) {
+  .pairs > li { grid-template-columns: minmax(0, 1fr); }
+  .pairs .amount { text-align: left; }
+  .pairs .amount > strong { display: inline; }
+  .pairs .amount > [aria-hidden] { display: inline-block; margin-left: 0.5rem; rotate: 90deg; }
+  .pairs .row-actions { justify-content: flex-start; }
+}
+/* A few fields and their button on a line. The padding clears the fields' labels. */
+.add-row { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 0 1.5rem; }
+.add-row > .field { min-width: 0; max-width: min(26rem, 100%); }
+@media (min-width: 60rem) { .add-row > button { margin-top: calc(1.5em + 1.1rem); } }
 
 /* Transactions */
 .filters { align-items: flex-start; }

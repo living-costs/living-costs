@@ -322,6 +322,7 @@ export async function setupFixtureApp(page) {
   await expectStoreCount(page, 'batches', 6);
 
   await openScreen(page, 'Transfers');
+  await openSection(page, "Cards you don't import");
   await page.getByLabel('Repayment bucket', { exact: true }).selectOption({ label: 'Other Card PLC' });
   await page.getByLabel('Card name', { exact: true }).fill('Other Card');
   await page.getByRole('button', { name: 'Add card', exact: true }).click();
