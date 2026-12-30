@@ -42,31 +42,31 @@ test('the Category select follows Show and has no Uncategorised option', async (
   await expectNoAxeViolations(page);
 });
 
-test('By type: One-off shows only BIG BOILER CO', async () => {
+test('By type: One-off shows only Big Boiler Co', async () => {
   await categoryFilter().selectOption({ label: 'By type: One-off' });
   await expect(categoryFilter()).toBeFocused();
-  await expect(nameButton('BIG BOILER CO')).toBeVisible();
+  await expect(nameButton('Big Boiler Co')).toBeVisible();
   await expect(page.getByRole('table').getByRole('row')).toHaveCount(2);
 });
 
 test('a category combines with search', async () => {
   await categoryFilter().selectOption({ label: 'Groceries' });
   await search().fill('farm');
-  await expect(nameButton('FARM SHOP')).toBeVisible();
+  await expect(nameButton('Farm Shop')).toBeVisible();
   await expect(page.getByRole('table').getByRole('row')).toHaveCount(2);
   await search().fill('');
 });
 
 test('a change that hides the row hands focus to a neighbour, and can be restored', async () => {
   await categoryFilter().selectOption({ label: 'Groceries' });
-  await rowSelect('FARM SHOP').focus();
-  await rowSelect('FARM SHOP').selectOption({ label: 'Eating out' });
-  await expect(nameButton('FARM SHOP')).toHaveCount(0);
+  await rowSelect('Farm Shop').focus();
+  await rowSelect('Farm Shop').selectOption({ label: 'Eating out' });
+  await expect(nameButton('Farm Shop')).toHaveCount(0);
   await expect(page.locator('#screen select:focus')).toHaveAttribute('aria-label', /^Category for /);
   // Restore.
   await categoryFilter().selectOption({ label: 'Eating out' });
-  await rowSelect('FARM SHOP').selectOption({ label: 'Groceries' });
-  await expect(nameButton('FARM SHOP')).toHaveCount(0);
+  await rowSelect('Farm Shop').selectOption({ label: 'Groceries' });
+  await expect(nameButton('Farm Shop')).toHaveCount(0);
   await categoryFilter().selectOption({ label: 'Groceries' });
-  await expect(nameButton('FARM SHOP')).toBeVisible();
+  await expect(nameButton('Farm Shop')).toBeVisible();
 });

@@ -92,8 +92,8 @@ test('the bucket lines add up to the figure', async () => {
   const adds = await bucketColumn('Adds per month');
   expect(adds.length).toBeGreaterThan(0);
   expect(adds.reduce((s, t) => s + minor(t), 0)).toBe(250000);
-  await expect(bucketRow('EXAMPLE EMPLOYER LTD SALARY')).toContainText('£2,500.00');
-  await expect(bucketRow('EXAMPLE EMPLOYER LTD SALARY')).toContainText('25/10/2026');
+  await expect(bucketRow('Example Employer LTD Salary')).toContainText('£2,500.00');
+  await expect(bucketRow('Example Employer LTD Salary')).toContainText('25/10/2026');
   await expect(page.getByText('Mark a charge Stopped only if it has ended and nothing replaced it.', { exact: false })).toBeVisible();
   await back().click();
 });
@@ -105,7 +105,7 @@ test('Groceries shows one row of month cells per account, with not covered month
   await expect(page.locator('#screen .month-cells')).toHaveCount(2);
   const bankB = page.getByRole('group', { name: /^Bank B joint: / });
   await expect(bankB.locator('.uncovered')).toHaveCount(9);
-  await expect(bankB.locator('.uncovered').first()).toContainText('not covered');
+  await expect(bankB.locator('.uncovered').first()).toContainText('Not covered');
   await expect(bankB.getByRole('button')).toHaveCount(3);
   const bankA = page.getByRole('group', { name: /^Bank A current: / });
   await expect(bankA.locator('.uncovered')).toHaveCount(0);
@@ -122,7 +122,12 @@ test('Groceries shows one row of month cells per account, with not covered month
   // The large June shop makes June unusual, and says so.
   const june = bankA.getByRole('button', { name: /^Jun 2026/ });
   await expect(june).toHaveClass(/unusual/);
-  await expect(june).toContainText(', unusual');
+  await expect(june).toHaveAccessibleName(/, unusual$/);
+  // Both accounts' bars are on one scale.
+  const height = (/** @type {import('@playwright/test').Locator} */ l) => l.locator('.month-bar').evaluate((el) => el.getBoundingClientRect().height);
+  const [a, b] = [bankA, bankB].map((g) => g.getByRole('button', { name: /^Oct 2026/ }));
+  const amount = async (/** @type {import('@playwright/test').Locator} */ l) => minor((await l.locator('.exact').textContent()) ?? '');
+  expect(await height(a) / await height(b)).toBeCloseTo(await amount(a) / await amount(b), 0);
 });
 
 test('month filter combines with search', async () => {
@@ -149,7 +154,7 @@ test('month filter combines with search', async () => {
 
 test('splitting a transaction out updates the month cell, and the split row says which part counts', async () => {
   const june = page.getByRole('group', { name: /^Bank A current: / }).getByRole('button', { name: /^Jun 2026/ });
-  const juneTotal = async () => minor((await june.textContent() ?? '').replace('Jun 2026', '').replace(', unusual', ''));
+  const juneTotal = async () => minor((await june.locator('.visually-hidden').textContent() ?? '').replace('Jun 2026 ', '').replace(', unusual', ''));
   const before = await juneTotal();
   const search = page.getByLabel('Search transactions');
   await search.fill('650.00');
@@ -181,7 +186,7 @@ test('splitting a transaction out updates the month cell, and the split row says
 
 test('moving a row to another category removes it and puts focus on Transactions', async () => {
   const june = page.getByRole('group', { name: /^Bank A current: / }).getByRole('button', { name: /^Jun 2026/ });
-  const juneTotal = async () => minor((await june.textContent() ?? '').replace('Jun 2026', '').replace(', unusual', ''));
+  const juneTotal = async () => minor((await june.locator('.visually-hidden').textContent() ?? '').replace('Jun 2026 ', '').replace(', unusual', ''));
   const before = await juneTotal();
   const all = await listRows().count();
   expect(all).toBeGreaterThan(1);
@@ -233,7 +238,7 @@ test('a bucket name filters the list and toggles off', async () => {
   // Two accounts: the Account column is shown.
   await expect(bucketTable().getByRole('columnheader', { name: 'Account' })).toBeVisible();
   const all = await listRows().count();
-  const spotify = bucketRow('SPOTIFY').getByRole('button', { name: 'SPOTIFY', exact: true });
+  const spotify = bucketRow('Spotify').getByRole('button', { name: 'Spotify', exact: true });
   await expect(spotify).toHaveAttribute('aria-pressed', 'false');
   await spotify.click();
   await expect(spotify).toHaveAttribute('aria-pressed', 'true');
@@ -248,18 +253,18 @@ test('a bucket name filters the list and toggles off', async () => {
 test('Stopped lowers the figure here and on Typical month, and unticking restores it', async () => {
   await expect(explanationLine())
     .toHaveText("Spending · Fixed · £89.97 a month: each charge's latest amount, as often as it was charged in its account's months.");
-  const adds = minor(await bucketRow('SPOTIFY').locator('td').nth(4).textContent() ?? '');
+  const adds = minor(await bucketRow('Spotify').locator('td').nth(4).textContent() ?? '');
   expect(adds).toBe(1199);
   const lowered = pounds(8997 - adds);
 
   // Two accounts: the tick's name says which account's row it is.
-  const stopped = page.getByRole('checkbox', { name: 'Stopped: SPOTIFY, Credit card', exact: true });
+  const stopped = page.getByRole('checkbox', { name: 'Stopped: Spotify, Credit card', exact: true });
   await stopped.check();
   await expect.poll(async () => (await readStore(page, 'buckets')).find((b) => b.displayName === 'SPOTIFY')?.stoppedAfter)
     .toBe('2026-10-02');
   await expect(explanationLine()).toContainText(`Spending · Fixed · ${lowered} a month`);
-  await expect(bucketRow('SPOTIFY')).toHaveClass(/stopped/);
-  await expect(bucketRow('SPOTIFY').locator('td').nth(4)).toHaveText('£0.00');
+  await expect(bucketRow('Spotify')).toHaveClass(/stopped/);
+  await expect(bucketRow('Spotify').locator('td').nth(4)).toHaveText('£0.00');
   await expect(stopped).toBeChecked();
   await expect(stopped).toBeFocused();
   // A muted Stopped row still has enough contrast.
@@ -273,7 +278,7 @@ test('Stopped lowers the figure here and on Typical month, and unticking restore
   await expect.poll(async () => (await readStore(page, 'buckets')).find((b) => b.displayName === 'SPOTIFY')?.stoppedAfter)
     .toBeUndefined();
   await expect(explanationLine()).toContainText('Spending · Fixed · £89.97 a month');
-  await expect(bucketRow('SPOTIFY')).not.toHaveClass(/stopped/);
+  await expect(bucketRow('Spotify')).not.toHaveClass(/stopped/);
   await back().click();
   await expect(row('Regular spending', 'Subscriptions').getByRole('cell').nth(1)).toHaveText('£89.97');
 });

@@ -5,6 +5,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { MAPPINGS } from '../fixtures/mappings.js';
+import { shownName } from '../../src/bucket-name.js';
+import tuning from '../../src/tuning.js';
 
 const AXE_TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'];
 
@@ -228,7 +230,7 @@ export async function skipToCard(page, name) {
   const heading = cardHeading(page);
   for (let i = 0; i < 100; i++) {
     await expect(heading).toBeVisible();
-    if ((await heading.textContent()) === name) return;
+    if ((await heading.textContent()) === shown(name)) return;
     await page.getByRole('button', { name: 'Skip for now' }).click();
   }
   throw new Error(`No card for ${name} after 100 skips`);
@@ -263,15 +265,22 @@ export async function openScreen(page, name) {
 }
 
 /**
+ * How the app shows a bucket still named after its statement text.
+ * @param {string} name the stored name
+ */
+export const shown = (name) => shownName({ displayName: name, keys: [name] }, tuning.keepCapitals);
+
+/**
  * On the Buckets screen, set one bucket's category and wait until it is saved in IndexedDB, so the
- * next change is not dropped as a second save in flight.
+ * next change is not dropped as a second save in flight. `bucketName` is the stored name.
  */
 export async function setBucketCategory(page, bucketName, categoryName) {
   const categoryId = (await readStore(page, 'categories')).find((c) => c.name === categoryName)?.id;
   expect(categoryId, `a category named ${categoryName}`).toBeTruthy();
-  await page.getByRole('combobox', { name: `Category for ${bucketName}`, exact: true }).selectOption({ label: categoryName });
-  await expect.poll(async () => (await readStore(page, 'buckets'))
-    .find((b) => b.displayName === bucketName)?.categoryId).toBe(categoryId);
+  const bucket = async () => (await readStore(page, 'buckets')).find((b) => b.displayName === bucketName);
+  const name = shownName(await bucket(), tuning.keepCapitals);
+  await page.getByRole('combobox', { name: `Category for ${name}`, exact: true }).selectOption({ label: categoryName });
+  await expect.poll(async () => (await bucket())?.categoryId).toBe(categoryId);
 }
 
 /** Wait until a store holds `n` rows. */
@@ -301,7 +310,7 @@ export async function setupFixtureApp(page) {
   await expectStoreCount(page, 'batches', 6);
 
   await openScreen(page, 'Transfers');
-  await page.getByLabel('Repayment bucket', { exact: true }).selectOption({ label: 'OTHER CARD PLC' });
+  await page.getByLabel('Repayment bucket', { exact: true }).selectOption({ label: 'Other Card PLC' });
   await page.getByLabel('Card name', { exact: true }).fill('Other Card');
   await page.getByRole('button', { name: 'Add card', exact: true }).click();
   await expect(page.getByRole('status').filter({ hasText: 'Added Other Card.' })).toBeVisible();
@@ -322,7 +331,7 @@ export async function setupFixtureApp(page) {
     await card.getByLabel('Bucket name').fill(name);
     await card.getByRole('button', { name: 'Make bucket' }).click();
     await expectStoreCount(page, 'rules', ++rules);
-    await expect(cardHeading(page)).toHaveText('PAYPAL PAYMENT');
+    await expect(cardHeading(page)).toHaveText('Paypal Payment');
   }
 
   await openScreen(page, 'Buckets');

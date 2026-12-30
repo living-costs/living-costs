@@ -192,15 +192,18 @@ The result is the bucket key. The normaliser is versioned, and buckets keep up t
 
 ## Categorising
 
+**Bucket names** are shown in ordinary case, "Tesco Stores" for `TESCO STORES`, unless the user typed the name. This is display only: the stored name, search, sorting and backups keep the statement's text. Words with no vowels or with a digit stay in capitals, and `keepCapitals` in `src/tuning.js` lists others. Transactions always show the bank's own text. (The redesign, 2026-12-30.)
+
 ### The categorise card (the main way of working)
 
-The card shows uncategorised buckets **one at a time, largest absolute total first**, so a salary bucket comes up as early as a big spending bucket (Claude's call). Progress at the top is by value: "£X of £Y categorised (Z%)", plus the count of buckets left. It counts debits and credits by absolute value over the typical-month window, excluding confirmed transfers. "Skip for now" and "Stop here" are always available, beside the bucket name.
+The card shows uncategorised buckets **one at a time, largest absolute total first**, so a salary bucket comes up as early as a big spending bucket (Claude's call). Progress at the top is by value: "Z% categorised", a bar, and the count of buckets left. It counts debits and credits by absolute value over the typical-month window, excluding confirmed transfers. "Skip for now" and "Stop here" are always available, beside the bucket name.
 
 Each card shows:
 
 - The bucket name, its total over the window, its transaction count, and an approximate monthly amount.
-- Two or three raw example rows.
-- **Every category as a button**, wrapping as needed, in the same order on every card. Keys 1–9 and 0 cover the first ten, and Tab or click covers the rest. "New category…" sits at the end.
+- **Its months as bars**, labelled in whole pounds, with the exact amount on hover, on focus and for screen readers. Pressing a month lists its transactions with Counts as. All the bucket's accounts share one scale. A month not covered is dashed, an unusual one is outlined and bold, and one where the money went the other way shows its amount over an outlined stub. Opened categories use the same bars.
+- Up to three raw example rows.
+- **What is this for?** Every category as a button, each once, in groups taken from its kind and budget type: Variable, Annual, Fixed and One-off spending, Savings, Income and contributions, and Not counted. Keys 1–9 and 0 cover the first ten categories, which come first in their groups. The rest are by name. A suggestion shows here with Accept, and is highlighted in the list. All the default categories fit in a 1280 × 800 window without scrolling.
 - **Looks related:** up to `relatedMaxShown` other buckets, categorised or not, that share a whole word of at least `relatedMinWordLength` letters with this bucket, each with "Merge into this". This is plain word matching, not fuzzy matching. Common words in `relatedStopWords` are excluded.
 - **Unusual amounts:** transactions above `unusualMultiple` × the bucket's median that are also at least `unusualMinMajor` major currency units. Each offers "Move to another category…" or "It's normal".
 - **Repeating amounts:** shown when a bucket mixes amounts and one exact amount repeats at least `repeatingMinCount` times at a regular interval, for example "£2.99, 12 times, monthly". "Make this its own bucket" creates an amount rule (see below). This is mainly for masked buckets such as `PAYPAL PAYMENT`.

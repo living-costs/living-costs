@@ -10,6 +10,7 @@
 /** @import {Transaction, TransferPair, Changes} from '../types.js' */
 /** @import {Suggestion} from '../transfers.js' */
 import { h } from '../dom.js';
+import { shownName } from '../bucket-name.js';
 import { suggestPairs, decidePair, unpair, markPlaceholder } from '../transfers.js';
 import { combine } from '../changes.js';
 import { formatMoney, currenciesOf } from '../money.js';
@@ -237,7 +238,10 @@ function cardsSection(app) {
         h('th', { scope: 'col' }, 'Card'), h('th', { scope: 'col' }, 'Repayment bucket'), h('th', { scope: 'col' }, 'Currency'))),
       h('tbody', null, ...placeholders.map((a) => h('tr', null,
         h('th', { scope: 'row' }, a.name),
-        h('td', null, a.repaymentBucketIds.map((id) => buckets.get(id)?.displayName ?? 'A bucket that no longer exists').join(', ')),
+        h('td', null, a.repaymentBucketIds.map((id) => {
+          const bucket = buckets.get(id);
+          return bucket ? shownName(bucket, app.tuning.keepCapitals) : 'A bucket that no longer exists';
+        }).join(', ')),
         h('td', null, a.currency))))));
   }
   section.append(addCardForm(app));
@@ -261,7 +265,7 @@ function addCardForm(app) {
     onChange: (/** @type {Event} */ e) => { form.bucketId = valueOf(e); },
   },
   h('option', { value: '', selected: form.bucketId === '' }, 'Choose a bucket'),
-  ...choices.map((b) => h('option', { value: b.id, selected: b.id === form.bucketId }, b.displayName)));
+  ...choices.map((b) => h('option', { value: b.id, selected: b.id === form.bucketId }, shownName(b, app.tuning.keepCapitals))));
   const nameInput = h('input', {
     type: 'text', value: form.cardName, autocomplete: 'off', 'data-focus-key': 'card-name',
     onInput: (/** @type {Event} */ e) => { form.cardName = valueOf(e); },

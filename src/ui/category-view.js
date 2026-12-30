@@ -8,6 +8,7 @@
 /** @import {MonthRange} from '../coverage.js' */
 /** @import {CategoryDetail, BucketLine} from '../typical.js' */
 import { h } from '../dom.js';
+import { shownName } from '../bucket-name.js';
 import { categoryDetail } from '../typical.js';
 import { setBucketStopped, stoppedDateFor } from '../buckets.js';
 import { formatMoney } from '../money.js';
@@ -126,7 +127,7 @@ export function renderCategoryView(screen, app, categoryId, onBack, range = null
   /** @param {number} minor */
   const money = (minor) => formatMoney(minor, detail.currency);
   const accountNames = new Map(state.accounts.map((a) => [a.id, a.name]));
-  const bucketNames = new Map(state.buckets.map((b) => [b.id, b.displayName]));
+  const bucketNames = new Map(state.buckets.map((b) => [b.id, shownName(b, app.tuning.keepCapitals)]));
   const several = detail.accounts.length > 1;
   const listKey = `category:${categoryId}`;
 
@@ -141,7 +142,7 @@ export function renderCategoryView(screen, app, categoryId, onBack, range = null
   root.append(h('section', { 'aria-labelledby': 'category-each-month' },
     h('h4', { id: 'category-each-month' }, 'Each month'),
     monthGrid({
-      prefix: 'category', series: detail.accounts, money, pressed: view.month,
+      prefix: 'category', series: detail.accounts, currency: detail.currency, money, pressed: view.month,
       label: (accountId) => {
         const share = money(shares.get(accountId) ?? 0);
         return `${accountNames.get(accountId) ?? ''}: ${annual ? `${share} a year` : share}`;

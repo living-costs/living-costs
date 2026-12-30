@@ -1,6 +1,6 @@
 import { test, expect } from '@playwright/test';
 import {
-  expectNoAxeViolations, trackCspViolations, importFiles, readStore, openScreen, navButton, setBucketCategory, FIXTURE_ACCOUNTS, skipToCard, cardHeading,
+  expectNoAxeViolations, trackCspViolations, importFiles, readStore, openScreen, navButton, setBucketCategory, FIXTURE_ACCOUNTS, skipToCard, cardHeading, shown,
 } from './helpers.js';
 
 /** The row of a bucket, found by its select's name. */
@@ -33,21 +33,21 @@ test('nav count, Suggested column and Accept', async ({ page }) => {
   await openScreen(page, 'Buckets');
   await expect(page.getByRole('columnheader'))
     .toHaveText(['Select', 'Name', 'Suggested', 'Total', 'Transactions', 'Category']);
-  const tesco = rowOf(page, 'TESCO STORES');
+  const tesco = rowOf(page, 'Tesco Stores');
   // The name is a row header, so Suggested is the second cell after Select.
   const suggestedCell = (row) => row.getByRole('cell').nth(1);
   await expect(suggestedCell(tesco)).toContainText('Groceries');
-  await expect(tesco.getByRole('button', { name: 'Accept Groceries for TESCO STORES' })).toBeVisible();
-  await expect(suggestedCell(rowOf(page, 'PARKING METER'))).toHaveText('');
+  await expect(tesco.getByRole('button', { name: 'Accept Groceries for Tesco Stores' })).toBeVisible();
+  await expect(suggestedCell(rowOf(page, 'Parking Meter'))).toHaveText('');
   await expectNoAxeViolations(page);
 
-  await tesco.getByRole('button', { name: 'Accept Groceries for TESCO STORES' }).click();
+  await tesco.getByRole('button', { name: 'Accept Groceries for Tesco Stores' }).click();
   const groceries = (await readStore(page, 'categories')).find((c) => c.name === 'Groceries').id;
   expect(await categoryOf(page, 'TESCO STORES')).toBe(groceries);
-  await expect(page.getByRole('combobox', { name: 'Category for TESCO STORES', exact: true })).toHaveValue(groceries);
-  await expect(page.getByRole('combobox', { name: 'Category for TESCO STORES', exact: true })).toBeFocused();
+  await expect(page.getByRole('combobox', { name: 'Category for Tesco Stores', exact: true })).toHaveValue(groceries);
+  await expect(page.getByRole('combobox', { name: 'Category for Tesco Stores', exact: true })).toBeFocused();
   await expect(nav).toHaveAccessibleName('Buckets, 4 suggestions');
-  await expect(suggestedCell(rowOf(page, 'TESCO STORES'))).toHaveText('');
+  await expect(suggestedCell(rowOf(page, 'Tesco Stores'))).toHaveText('');
 
   await setBucketCategory(page, 'SPOTIFY', 'Entertainment');
   await expect(nav).toHaveAccessibleName('Buckets, 3 suggestions');
@@ -60,7 +60,7 @@ test('Accept buttons line up after names of different lengths', async ({ page })
   const lefts = await accepts.evaluateAll((els) => els.map((el) => Math.round(el.getBoundingClientRect().left)));
   expect(new Set(lefts).size).toBe(1);
   // The chip still comes first.
-  const cell = rowOf(page, 'TESCO STORES').getByRole('cell').nth(1);
+  const cell = rowOf(page, 'Tesco Stores').getByRole('cell').nth(1);
   await expect(cell).toHaveText(/^Groceries\s*Accept$/);
   if (process.env.SHOT_PATH) await page.getByRole('table').screenshot({ path: process.env.SHOT_PATH });
 });
@@ -71,8 +71,8 @@ const show = (page, name) => page.getByRole('group', { name: 'Show' }).getByRole
 test('quick double Accept with the filter on', async ({ page }) => {
   await openScreen(page, 'Buckets');
   await show(page, 'Uncategorised').click();
-  await page.getByRole('button', { name: 'Accept Shopping for AMAZON.CO.UK' }).click();
-  await page.getByRole('button', { name: 'Accept Transport for TRAINLINE' }).click();
+  await page.getByRole('button', { name: 'Accept Shopping for Amazon.co.uk' }).click();
+  await page.getByRole('button', { name: 'Accept Transport for Trainline' }).click();
   const shopping = (await readStore(page, 'categories')).find((c) => c.name === 'Shopping').id;
   const transport = (await readStore(page, 'categories')).find((c) => c.name === 'Transport').id;
   await expect.poll(() => categoryOf(page, 'AMAZON.CO.UK')).toBe(shopping);
@@ -93,12 +93,12 @@ test('Show Suggested lists only buckets with a suggestion', async ({ page }) => 
   await expect(page.getByRole('table').getByRole('row')).toHaveCount(6);
   await expect(accepts).toHaveCount(5);
   // The suggested category is marked in the table.
-  await expect(rowOf(page, 'TESCO STORES').locator('.suggested-chip')).toHaveText('Groceries');
+  await expect(rowOf(page, 'Tesco Stores').locator('.suggested-chip')).toHaveText('Groceries');
   await expectNoAxeViolations(page);
 
   // Accepting hides the row and hands focus to a neighbour; the count drops.
-  await page.getByRole('button', { name: 'Accept Groceries for TESCO STORES' }).click();
-  await expect(rowOf(page, 'TESCO STORES')).toHaveCount(0);
+  await page.getByRole('button', { name: 'Accept Groceries for Tesco Stores' }).click();
+  await expect(rowOf(page, 'Tesco Stores')).toHaveCount(0);
   await expect(page.locator(':focus')).toHaveAttribute('aria-label', /^Category for /);
   await expect(show(page, 'Suggested')).toHaveAccessibleName('Suggested, 4 suggestions');
 
@@ -110,7 +110,7 @@ test('Show Suggested lists only buckets with a suggestion', async ({ page }) => 
 
   // With none left, Suggested stays pressed, without a count.
   for (const [cat, name] of [['Groceries', 'SAINSBURYS S/MKT'], ['Shopping', 'AMAZON.CO.UK'], ['Transport', 'TRAINLINE']]) {
-    await page.getByRole('button', { name: `Accept ${cat} for ${name}` }).click();
+    await page.getByRole('button', { name: `Accept ${cat} for ${shown(name)}` }).click();
     await expect.poll(() => categoryOf(page, name)).toBeTruthy();
   }
   await expect(page.getByText('No buckets match.')).toBeVisible();
@@ -122,7 +122,7 @@ test('accepting every suggestion clears the highlight', async ({ page }) => {
   await openScreen(page, 'Buckets');
   for (const [cat, name] of [['Groceries', 'TESCO STORES'], ['Groceries', 'SAINSBURYS S/MKT'], ['Shopping', 'AMAZON.CO.UK'],
     ['Subscriptions', 'SPOTIFY'], ['Transport', 'TRAINLINE']]) {
-    await page.getByRole('button', { name: `Accept ${cat} for ${name}` }).click();
+    await page.getByRole('button', { name: `Accept ${cat} for ${shown(name)}` }).click();
     await expect.poll(() => categoryOf(page, name)).toBeTruthy();
   }
   const nav = navButton(page, 'Buckets');
@@ -142,6 +142,20 @@ test('categorise card marks the suggested category', async ({ page }) => {
   await expect(page.locator('#card button', { hasText: 'Suggested' })).toHaveCount(0);
 });
 
+test('a suggestion can be accepted from the question', async ({ page }) => {
+  await openScreen(page, 'Categorise');
+  await skipToCard(page, 'TESCO STORES');
+  const question = page.getByRole('region', { name: 'What is this for?' });
+  await expect(question).toContainText('Looks like Groceries');
+  await question.getByRole('button', { name: 'Accept Groceries', exact: true }).click();
+  const groceries = (await readStore(page, 'categories')).find((c) => c.name === 'Groceries').id;
+  await expect.poll(() => categoryOf(page, 'TESCO STORES')).toBe(groceries);
+  await expect(cardHeading(page)).not.toHaveText('Tesco Stores');
+  await expect(page.locator('#card')).toBeFocused();
+  await skipToCard(page, 'PARKING METER');
+  await expect(page.locator('#card')).not.toContainText('Looks like');
+});
+
 test('Enter on the card accepts the suggestion', async ({ page }) => {
   await openScreen(page, 'Categorise');
   await skipToCard(page, 'TESCO STORES');
@@ -149,7 +163,7 @@ test('Enter on the card accepts the suggestion', async ({ page }) => {
   await page.keyboard.press('Enter');
   const groceries = (await readStore(page, 'categories')).find((c) => c.name === 'Groceries').id;
   await expect.poll(() => categoryOf(page, 'TESCO STORES')).toBe(groceries);
-  await expect(cardHeading(page)).not.toHaveText('TESCO STORES');
+  await expect(cardHeading(page)).not.toHaveText('Tesco Stores');
 });
 
 test('Enter on a button keeps its own meaning', async ({ page }) => {

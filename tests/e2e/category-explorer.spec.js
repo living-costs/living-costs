@@ -64,25 +64,28 @@ test('Big one-offs opens with its summary, 12 months and its bucket', async () =
   await expect(page.locator('#screen h2')).toHaveText('Categories');
   await expect(page.locator('#screen .month-cells')).toHaveCount(1);
   await expect(page.locator('#screen .month-cells button')).toHaveCount(12);
-  await expect(bucketRow('BIG BOILER CO')).toContainText('-£2,400.00');
-  await expect(bucketRow('BIG BOILER CO')).toContainText('20/01/2026');
+  await expect(bucketRow('Big Boiler Co')).toContainText('-£2,400.00');
+  await expect(bucketRow('Big Boiler Co')).toContainText('20/01/2026');
   await expect(listRows()).toHaveCount(1);
   await expectNoAxeViolations(page);
 });
 
 test('pressing a month, then the bucket, narrows the list', async () => {
   const dec = monthButton('Dec 2025');
-  await expect(dec).toContainText('£0.00');
+  await expect(dec).toHaveAccessibleName('Dec 2025 £0.00');
   await dec.click();
   await expect(dec).toHaveAttribute('aria-pressed', 'true');
   await expect(page.getByText('No transactions match.')).toBeVisible();
   const jan = monthButton('Jan 2026');
+  // Spending is a minus amount here, and still draws a bar.
+  await expect(jan).toHaveAccessibleName('Jan 2026 -£2,400.00');
+  expect((await jan.locator('.month-bar').boundingBox())?.height).toBeGreaterThan(20);
   await jan.click();
   await expect(jan).toHaveAttribute('aria-pressed', 'true');
   await expect(listRows()).toHaveCount(1);
   await jan.click();
   await expect(jan).toHaveAttribute('aria-pressed', 'false');
-  const bucket = bucketTable().getByRole('button', { name: 'BIG BOILER CO', exact: true });
+  const bucket = bucketTable().getByRole('button', { name: 'Big Boiler Co', exact: true });
   await bucket.click();
   await expect(bucket).toHaveAttribute('aria-pressed', 'true');
   await expect(listRows()).toHaveCount(1);
@@ -94,7 +97,7 @@ test('Back returns focus to the name; reopening shows no filters', async () => {
   await expect(nameButton('Big one-offs')).toBeFocused();
   await open('Big one-offs');
   await expect(page.locator('#screen .month-cells button[aria-pressed="true"]')).toHaveCount(0);
-  await expect(bucketTable().getByRole('button', { name: 'BIG BOILER CO', exact: true })).toHaveAttribute('aria-pressed', 'false');
+  await expect(bucketTable().getByRole('button', { name: 'Big Boiler Co', exact: true })).toHaveAttribute('aria-pressed', 'false');
   await expect(listRows()).toHaveCount(1);
   await back().click();
 });
@@ -135,7 +138,7 @@ test('moving the last transaction out empties the view, and it shows in Ignore a
   await expect(page.locator('#screen h2')).toBeFocused();
   await open('Ignore');
   await expect(summary()).toHaveText('Ignore · 1 transaction in 1 bucket, £2,400.00 out, Jan 2026.');
-  await expect(bucketRow('BIG BOILER CO')).toContainText('(1 moved here)');
+  await expect(bucketRow('Big Boiler Co')).toContainText('(1 moved here)');
   await back().click();
 });
 
@@ -158,7 +161,7 @@ test('Groceries over two accounts: labelled rows, not covered months, and 320px 
   await expect(page.locator('#screen .month-cells')).toHaveCount(2);
   const bankB = page.getByRole('group', { name: /^Bank B joint: / });
   await expect(bankB.locator('.uncovered')).toHaveCount(9);
-  await expect(bankB.locator('.uncovered').first()).toContainText('not covered');
+  await expect(bankB.locator('.uncovered').first()).toContainText('Not covered');
   await page.setViewportSize({ width: 320, height: 640 });
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
   await expectNoAxeViolations(page);

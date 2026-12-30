@@ -105,6 +105,15 @@ for (const name of SCREENS) {
   });
 }
 
+test('Categorise progress: the percent, a bar of that width and the buckets left, without amounts', async () => {
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await openScreen(page, 'Categorise');
+  const progress = page.locator('#categorise-progress');
+  await expect(progress).toHaveText(/^99% categorised\s*3 buckets left$/);
+  const [rail, bar] = [await progress.locator('.rail').boundingBox(), await progress.locator('.bar').boundingBox()];
+  expect((bar?.width ?? 0) / (rail?.width ?? 1)).toBeCloseTo(0.99, 2);
+});
+
 test('One-offs opened from Typical month: axe, target size and 320px width', async () => {
   await page.setViewportSize({ width: 1280, height: 720 });
   await openScreen(page, 'Typical month');

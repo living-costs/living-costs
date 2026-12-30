@@ -6,6 +6,7 @@
 /** @import {Account, Mapping} from '../types.js' */
 /** @import {PreparedFile, MappedFile, PlannedFile, ImportPlan} from '../import.js' */
 import { h } from '../dom.js';
+import { shownName } from '../bucket-name.js';
 import { checkboxField, focusKey, field, help, plural } from './form.js';
 import { whileSaving } from './saving.js';
 import { ACCOUNT_KIND_LABELS, MAPPED_KINDS } from './accounts.js';
@@ -766,7 +767,7 @@ function onImport(app, scope, focusTo) {
     const rows = batches.reduce((n, b) => n + b.rowCount, 0);
     restart(app, [
       `Imported ${plural(rows, 'row', 'rows')} from ${plural(batches.length, 'file', 'files')} into ${account.name}.`,
-      ...resumed.map((b) => `${b.displayName} was marked Stopped and has charged again, so it counts again.`),
+      ...resumed.map((b) => `${shownName(b, app.tuning.keepCapitals)} was marked Stopped and has charged again, so it counts again.`),
     ]);
   }, focusTo);
 }

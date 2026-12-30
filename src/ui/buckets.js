@@ -11,6 +11,7 @@
 /** @import {App} from '../main.js' */
 /** @import {Bucket, Category, Transaction} from '../types.js' */
 import { h } from '../dom.js';
+import { shownName } from '../bucket-name.js';
 import { countedTransactions } from '../progress.js';
 import { mergeBuckets, setBucketCategory } from '../buckets.js';
 import { sortedCategories } from '../categories.js';
@@ -317,6 +318,7 @@ function hides(app, value) {
  */
 function bucketRow(app, r, cats, shown, i, suggestions) {
   const b = r.bucket;
+  const name = shownName(b, app.tuning.keepCapitals);
   const current = cats.some((c) => c.id === b.categoryId) ? b.categoryId : '';
   /** @param {string} value a category id, or '' for none */
   const choose = (value) => {
@@ -337,7 +339,7 @@ function bucketRow(app, r, cats, shown, i, suggestions) {
     });
   };
   const select = h('select', {
-    'aria-label': `Category for ${b.displayName}`, 'data-focus-key': categoryKey(b.id),
+    'aria-label': `Category for ${name}`, 'data-focus-key': categoryKey(b.id),
     onChange: (/** @type {Event} */ e) => choose(valueOf(e)),
   },
   ...cats.map((c) => h('option', { value: c.id, selected: c.id === current }, c.name)),
@@ -345,7 +347,7 @@ function bucketRow(app, r, cats, shown, i, suggestions) {
   const suggestion = suggestions.get(b.id);
   return h('tr', null,
     h('td', null, h('input', {
-      type: 'checkbox', class: 'select', checked: ui.selected.has(b.id), 'aria-label': `Select ${b.displayName}`,
+      type: 'checkbox', class: 'select', checked: ui.selected.has(b.id), 'aria-label': `Select ${name}`,
       'data-focus-key': `bucket-select-${b.id}`,
       onChange: (/** @type {Event} */ e) => {
         if (/** @type {HTMLInputElement} */ (e.target).checked) ui.selected.add(b.id);
@@ -360,9 +362,9 @@ function bucketRow(app, r, cats, shown, i, suggestions) {
         app.rerender();
         focusKey('bucket-heading');
       },
-    }, b.displayName)),
+    }, name)),
     h('td', null, ...(suggestion ? [h('div', { class: 'suggestion' }, h('span', { class: 'suggested-chip' }, suggestion.name), h('button', {
-      type: 'button', class: 'secondary', 'aria-label': `Accept ${suggestion.name} for ${b.displayName}`,
+      type: 'button', class: 'secondary', 'aria-label': `Accept ${suggestion.name} for ${name}`,
       'data-focus-key': `bucket-accept-${b.id}`, 'data-saves': true,
       onClick: () => {
         // The row's own select keeps focus when it stays; with the filter on, choose() hands it on.
@@ -472,7 +474,7 @@ function mergeDialog(app, d, chosen, cats) {
           'data-focus-key': `merge-name-${r.bucket.id}`,
           onChange: () => { d.survivorId = r.bucket.id; },
         }),
-        h('span', { class: 'raw' }, r.bucket.displayName)))),
+        h('span', { class: 'raw' }, shownName(r.bucket, app.tuning.keepCapitals))))),
     field('Category', h('select', {
       'data-focus-key': 'merge-category',
       onChange: (/** @type {Event} */ e) => { d.categoryId = valueOf(e); },
@@ -494,7 +496,7 @@ function mergeDialog(app, d, chosen, cats) {
  */
 function drillIn(root, app, b) {
   root.append(h('div', { class: 'view-heading' },
-    h('h3', { tabindex: '-1', 'data-focus-key': 'bucket-heading' }, b.displayName),
+    h('h3', { tabindex: '-1', 'data-focus-key': 'bucket-heading' }, shownName(b, app.tuning.keepCapitals)),
     h('button', { type: 'button', class: 'secondary', 'data-focus-key': 'bucket-back', onClick: back }, 'Back to buckets')));
   renderTransactionList(root, app, { bucketId: b.id });
   showing(() => {
