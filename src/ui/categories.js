@@ -178,7 +178,7 @@ function row(app, c, openable) {
 
   return h('tr', null,
     h('th', { scope: 'row' }, ui.renameId === c.id ? renameForm(app, c) : openable ? h('button', {
-      type: 'button', class: 'secondary name', 'data-focus-key': openKey(c.id),
+      type: 'button', class: 'link name', 'data-focus-key': openKey(c.id),
       onClick: () => {
         Object.assign(ui, { openId: c.id, renameId: null, deleteId: null });
         app.rerender();
@@ -189,7 +189,7 @@ function row(app, c, openable) {
     h('td', null, budget),
     h('td', null, h('div', { class: 'row-actions' },
       h('button', {
-        type: 'button', class: 'secondary', 'aria-label': `Rename ${c.name}`, 'data-focus-key': `rename-${c.id}`,
+        type: 'button', class: 'link', 'aria-label': `Rename ${c.name}`, 'data-focus-key': `rename-${c.id}`,
         onClick: () => {
           Object.assign(ui, { renameId: c.id, renameValue: c.name, renameError: '', deleteId: null });
           app.rerender();
@@ -197,7 +197,7 @@ function row(app, c, openable) {
         },
       }, 'Rename'),
       h('button', {
-        type: 'button', class: 'secondary', 'aria-label': `Delete ${c.name}`, 'data-focus-key': `delete-${c.id}`,
+        type: 'button', class: 'link danger', 'aria-label': `Delete ${c.name}`, 'data-focus-key': `delete-${c.id}`,
         onClick: () => {
           Object.assign(ui, { deleteId: c.id, deleteTarget: '', deleteError: '', renameId: null });
           app.rerender();

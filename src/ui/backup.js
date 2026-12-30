@@ -59,14 +59,14 @@ export function render(root, app) {
       + 'Your accounts, categories and imported transactions stay.'),
     h('div', { class: 'actions' },
       h('button', {
-        type: 'button', 'data-saves': true, 'data-focus-key': 'backup-clear',
+        type: 'button', class: 'danger', 'data-saves': true, 'data-focus-key': 'backup-clear',
         onClick: () => clearAll(app, root, heading),
       }, 'Clear categorisation')),
     h('h3', null, 'Delete loaded data'),
     help('This removes everything this app holds in this browser.'),
     h('div', { class: 'actions' },
       h('button', {
-        type: 'button', 'data-saves': true, 'data-focus-key': 'backup-delete',
+        type: 'button', class: 'danger', 'data-saves': true, 'data-focus-key': 'backup-delete',
         onClick: () => deleteAll(app, root, heading),
       }, 'Delete loaded data')),
   );

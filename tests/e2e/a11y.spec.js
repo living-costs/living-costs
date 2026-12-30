@@ -77,11 +77,19 @@ async function keyboardFocusButton(p) {
   });
 }
 
+/** Run a check in Light, then in Dark. @param {() => Promise<void>} check */
+async function inBothThemes(check) {
+  for (const colorScheme of /** @type {const} */ (['light', 'dark'])) {
+    await page.emulateMedia({ colorScheme });
+    await check();
+  }
+}
+
 for (const name of SCREENS) {
   test(`${name}: axe, target size, focus ring and 320px width`, async () => {
     await page.setViewportSize({ width: 1280, height: 720 });
     await openScreen(page, name);
-    await expectNoAxeViolations(page);
+    await inBothThemes(() => expectNoAxeViolations(page));
     expect(await shortTargets(page)).toEqual([]);
 
     expect(await keyboardFocusButton(page)).toEqual({ width: '3px', style: 'solid', focusVisible: true });
@@ -99,7 +107,7 @@ test('One-offs opened from Typical month: axe, target size and 320px width', asy
   await openScreen(page, 'Typical month');
   await page.locator('#screen dl.summary').getByRole('button', { name: 'one-offs', exact: true }).click();
   await expect(page.getByRole('heading', { level: 3, name: 'One-offs', exact: true }).and(page.locator('.category-explorer h3'))).toBeFocused();
-  await expectNoAxeViolations(page);
+  await inBothThemes(() => expectNoAxeViolations(page));
   expect(await shortTargets(page)).toEqual([]);
   await page.setViewportSize({ width: 320, height: 640 });
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);

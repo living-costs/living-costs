@@ -278,7 +278,7 @@ function drawList(app, results, rows, cats, suggestions) {
   const header = (key) => h('th', {
     scope: 'col', class: key === 'name' ? null : 'num', 'aria-sort': ui.sortKey === key ? ui.sortDir : null,
   }, h('button', {
-    type: 'button', class: 'secondary sort', 'data-focus-key': `buckets-sort-${key}`,
+    type: 'button', class: 'link sort', 'data-focus-key': `buckets-sort-${key}`,
     onClick: () => {
       ui.sortDir = ui.sortKey === key ? (ui.sortDir === 'ascending' ? 'descending' : 'ascending') : FIRST_DIR[key];
       ui.sortKey = key;
@@ -354,7 +354,7 @@ function bucketRow(app, r, cats, shown, i, suggestions) {
       },
     })),
     h('th', { scope: 'row' }, h('button', {
-      type: 'button', class: 'secondary name', 'data-focus-key': nameKey(b.id),
+      type: 'button', class: 'link name', 'data-focus-key': nameKey(b.id),
       onClick: () => {
         ui.drillId = b.id;
         app.rerender();

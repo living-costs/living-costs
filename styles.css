@@ -2,25 +2,25 @@
   /* Follows the OS and browser. The footer toggle sets data-theme to force light or dark.
      Each light-dark() pair is (light, dark). */
   color-scheme: light dark;
-  --text: light-dark(#1a1a1a, #e8e8e6);
-  --muted: light-dark(#3b3b3b, #c4c4c0);
-  --bg: light-dark(#f4f4f2, #161616);
-  --surface: light-dark(#ffffff, #222222);
-  --border: light-dark(#595959, #8f8f8a);
-  --accent: light-dark(#0b3d91, #8ab4ff);
-  --accent-contrast: light-dark(#ffffff, #0b1a33);
-  --banner-bg: light-dark(#fff4d6, #4a3b0a);
-  --intro-bg: light-dark(#e8f1fb, #1c2a40);
-  --help-rule: light-dark(#8aa6d6, #4a6aa6);
-  --hairline: light-dark(#d4d4ce, #3a3a38);
-  --focus: light-dark(#0b3d91, #8ab4ff);
-  --error: light-dark(#a4000f, #ff8a8a);
-  --tab-border: light-dark(#8c8c86, #6a6a66);
-  --tab-back: light-dark(#deded8, #2c2c2a);
-  --tab-back-hover: light-dark(#e9e9e4, #383836);
-  --attention-bg: #ffd84d;
-  --attention-text: #1a1a1a;
-  font-family: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --head: light-dark(#3a1c40, #2c1731);
+  --head-ink: #ffffff;
+  --head-line: rgb(255 255 255 / 0.36);
+  --head-label: #d9c3dd;
+  --page: light-dark(#f8f4f8, #18111b);
+  --surface: light-dark(#ffffff, #241a28);
+  --ink: light-dark(#2a1a2d, #f1e9f3);
+  --muted: light-dark(#6a5870, #bba9c0);
+  --line: light-dark(#e7dde9, #3e3043);
+  --control: light-dark(#9a859f, #8d7893);
+  --accent: light-dark(#7b2d80, #dfa6e3);
+  --on-accent: light-dark(#ffffff, #2c0f30);
+  --soft: light-dark(#f4e8f5, #3a2540);
+  --bar: light-dark(#b06bb5, #b57aba);
+  --danger: light-dark(#a3182b, #ff9aa5);
+  /* Yellow means a suggestion is waiting, and nothing else. */
+  --attention: #f4b93a;
+  --attention-ink: #2b1c00;
+  font-family: "Avenir Next", system-ui, -apple-system, "Segoe UI", sans-serif;
 }
 
 :root[data-theme="light"] { color-scheme: light; }
@@ -30,14 +30,16 @@
 
 body {
   margin: 0;
-  background: var(--bg);
-  color: var(--text);
+  background: var(--page);
+  color: var(--ink);
   line-height: 1.5;
 }
 
-header, #notices, main, .site-footer { padding: 0.5rem 1rem; }
+/* Centred, 74rem at most. Padding rather than wrappers, so the header's colour runs edge to edge. */
+header, #notices, main, .site-footer { padding: 0.5rem max(1rem, (100% - 74rem) / 2); }
+main { padding-top: 1.25rem; }
 
-h1 { margin: 0.25rem 0; font-size: 1.5rem; }
+h1 { margin: 0.25rem 0; font-size: 1.5rem; font-weight: 600; letter-spacing: -0.01em; }
 
 /* Header and nav. The nav holds the main tabs first (reading order), then the small groups;
    a subgrid puts the groups on the title row and the tabs along the header's bottom edge. */
@@ -47,9 +49,10 @@ header {
   grid-template-rows: auto auto;
   column-gap: 1.5rem;
   padding-bottom: 0;
-  background: var(--surface);
-  border-bottom: 2px solid var(--accent);
+  background: var(--head);
+  color: var(--head-ink);
 }
+header :focus-visible { outline-color: var(--head-ink); }
 header h1 { grid-area: 1 / 1; align-self: end; position: relative; z-index: 1; }
 header nav {
   grid-area: 1 / 1 / 3 / 3;
@@ -70,68 +73,64 @@ header nav {
 nav button { position: relative; }
 nav button:focus-visible { z-index: 2; }
 
-/* Folder tabs. The tabs behind are darker and shorter, with the header's bottom line in front
-   of them. The current tab is taller, the page colour, and overlaps that line to join the page. */
+/* Folder tabs. The current one is taller and takes the page's colour, so it joins the page. */
 .nav-tabs { align-items: flex-end; }
 .nav-tabs button {
+  /* The space the current tab is taller by, so the header is the same height on every screen. */
+  margin-top: 8px;
   padding: 0.25rem 1.25rem;
-  border: 1px solid var(--tab-border);
-  border-bottom: 0;
-  border-radius: 8px 8px 0 0;
-  background: var(--tab-back);
-  color: var(--accent);
+  border: 0;
+  border-radius: 10px 10px 0 0;
+  background: rgb(255 255 255 / 0.13);
+  color: var(--head-ink);
   min-height: 40px;
-  box-shadow: inset 0 -6px 6px -6px rgb(0 0 0 / 25%);
 }
-.nav-tabs button:hover { background: var(--tab-back-hover); }
-.nav-tabs button[aria-current="page"] {
-  z-index: 1;
-  border: 2px solid var(--accent);
-  border-bottom: 0;
-  margin-bottom: -2px;
-  padding-bottom: calc(0.25rem + 2px);
-  background: var(--bg);
-  min-height: 48px;
-  box-shadow: none;
-  font-weight: bold;
-}
+.nav-tabs button:hover { background: rgb(255 255 255 / 0.2); }
+.nav-tabs button[aria-current="page"] { background: var(--page); color: var(--accent); min-height: 48px; margin-top: 0; font-weight: 600; }
+/* Inside the tab: outside it, the outline would run over the page below. */
+.nav-tabs button:focus-visible { outline-offset: -4px; }
+.nav-tabs button[aria-current="page"]:focus-visible { outline-color: var(--accent); }
 .nav-tabs .pct { font-weight: normal; font-size: 0.875rem; }
 
 .nav-group { display: flex; flex-direction: column; gap: 2px; }
-.nav-group-label { font-size: 0.6875rem; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); }
+.nav-group-label { font-size: 0.75rem; color: var(--muted); }
+header .nav-group-label { color: var(--head-label); }
 .nav-row { display: inline-flex; flex-wrap: wrap; row-gap: 2px; }
 /* Smaller than the 32px used elsewhere: a documented exception, at least 24px (WCAG 2.2 AA). */
 .nav-row button {
   min-height: 30px;
   padding: 0.125rem 0.6rem;
   font-size: 0.8125rem;
-  border: 1px solid var(--accent);
+  border: 1px solid var(--control);
   border-radius: 0;
   background: var(--surface);
-  color: var(--accent);
+  color: var(--ink);
+  font-weight: 500;
 }
+/* The header's own colour, not transparent, so a check can compare a button with its dot. */
+header .nav-row button { border-color: var(--head-line); background: var(--head); color: var(--head-ink); }
 /* Overlap rather than drop the shared border, so a button that wraps to a new line keeps its left edge. */
 .nav-row button + button { margin-left: -1px; }
-.nav-row button:first-child { border-radius: 6px 0 0 6px; }
-.nav-row button:last-child { border-radius: 0 6px 6px 0; }
+.nav-row button:first-child { border-radius: 7px 0 0 7px; }
+.nav-row button:last-child { border-radius: 0 7px 7px 0; }
 /* A narrow window: less padding, so the four-button Explore row fits a 320px screen on a Mac.
    With wider fonts (Linux, larger text) the row wraps instead. */
 @media (max-width: 30rem) {
   .nav-row button { padding-inline: 0.35rem; }
 }
-.nav-row button:hover { background: var(--intro-bg); }
-.nav-row button.attention { background: var(--attention-bg); color: var(--attention-text); }
-.nav-row button[aria-current="page"], .nav-row button[aria-pressed="true"] { background: var(--accent); color: var(--accent-contrast); font-weight: bold; }
+.nav-row button:hover { background: var(--soft); }
+header .nav-row button:hover { background: color-mix(in srgb, var(--head-ink) 14%, var(--head)); }
+.nav-row button[aria-pressed="true"] { background: var(--accent); color: var(--on-accent); font-weight: 600; }
+header .nav-row button:is([aria-current="page"], [aria-pressed="true"]) { background: var(--head-ink); color: var(--head); font-weight: 500; }
 .nav-row .count {
   padding: 0.125rem 0.4rem;
   border-radius: 999px;
   font-size: 0.75rem;
   font-weight: bold;
   line-height: 1;
-  background: var(--attention-text);
-  color: var(--attention-bg);
+  background: var(--attention);
+  color: var(--attention-ink);
 }
-.nav-row button[aria-current="page"] .count { background: var(--attention-bg); color: var(--attention-text); }
 /* Something to do there, such as changes not backed up or statements to import: a dot in the
    corner, over the padding, so no button moves or resizes. */
 .nav-row button.dot::after {
@@ -145,36 +144,40 @@ nav button:focus-visible { z-index: 2; }
   background: currentColor;
 }
 
-:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
+:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
 
 /* 32px: WCAG 2.2 AA asks for 24px, and these are mouse users on macOS (owner's decision). */
 button, select, input, .target { min-height: 32px; }
 
 button {
   background: var(--accent);
-  color: var(--accent-contrast);
+  color: var(--on-accent);
   border: 1px solid var(--accent);
-  border-radius: 4px;
-  padding: 0.125rem 0.75rem;
+  border-radius: 7px;
+  padding: 0.2rem 1rem;
   font: inherit;
+  font-weight: 600;
 }
 
 .card {
   background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: 4px;
-  padding: 1rem;
-  margin: 0.5rem 0;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 1.5rem;
+  margin: 1.25rem 0;
 }
+.card > :first-child { margin-top: 0; }
+.card > :last-child { margin-bottom: 0; }
+@media (max-width: 30rem) { .card { padding: 1rem; } }
 
-.banner { background: var(--banner-bg); border: 1px solid var(--border); padding: 0.5rem 1rem; }
-.intro { background: var(--intro-bg); border: 1px solid var(--border); padding: 0.5rem 1rem; }
+.banner { background: var(--soft); border-radius: 7px; padding: 0.5rem 1rem; }
 .muted { color: var(--muted); }
 
-.bar { display: block; height: 1rem; background: var(--accent); }
+.bar { display: block; height: 0.5rem; border-radius: 99px; background: var(--bar); }
 
-h2 { margin: 0.5rem 0; font-size: 1.25rem; }
-h3 { margin: 1rem 0 0.25rem; font-size: 1.1rem; }
+h2 { margin: 0.5rem 0 1rem; font-size: 1.6rem; font-weight: 600; line-height: 1.25; letter-spacing: -0.01em; }
+h3 { margin: 1.25rem 0 0.5rem; font-size: 1.15rem; font-weight: 600; }
+h4 { margin: 1rem 0 0.25rem; font-size: 0.95rem; font-weight: 600; }
 /* An opened bucket or category: its name, then its Back to button on the same line, with a clear
    gap between them. On a narrow window the button wraps under the name. Typical month's Regular
    spending heading uses it too, for its copy button and status. */
@@ -190,9 +193,17 @@ h3 { margin: 1rem 0 0.25rem; font-size: 1.1rem; }
 .ready li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; column-gap: 1rem; }
 .ready .actions { margin: 0.25rem 0; }
 
-button.secondary { background: var(--surface); color: var(--accent); }
+/* Solid is for the one main action. Outlined for the rest, red for what destroys work, and plain
+   text for names that open something and small row actions. */
+button.secondary { background: var(--surface); border-color: var(--control); color: var(--ink); font-weight: 500; }
+button.danger { background: var(--surface); border-color: var(--danger); color: var(--danger); font-weight: 500; }
+button.link { border-color: transparent; background: none; color: var(--accent); padding-inline: 0; text-align: left; }
+button.link.name { color: var(--ink); }
+button.link.danger { color: var(--danger); }
+button.link:not(:disabled):hover { text-decoration: underline; text-underline-offset: 3px; }
+button:is(.secondary, .danger):not(.link, :disabled, [aria-pressed="true"]):hover { background: var(--soft); }
 button:disabled { opacity: 0.5; cursor: not-allowed; }
-/* A pointer on clickable controls. Buttons look like buttons, so no hover shade is needed. */
+/* A pointer on clickable controls. */
 button:not(:disabled), select:not(:disabled), label.choice,
 input:is([type="checkbox"], [type="radio"], [type="file"]):not(:disabled),
 input[type="file"]:not(:disabled)::file-selector-button { cursor: pointer; }
@@ -201,14 +212,9 @@ input[type="file"]:not(:disabled)::file-selector-button { cursor: pointer; }
 .field { margin: 0.75rem 0; }
 /* The gap clears the focus ring (3px wide, 2px out) so it never touches the label. */
 .field > label { display: block; font-weight: 600; margin-bottom: 0.375rem; }
-/* Help: fixed text that explains a screen or control. Status (text about the user's data) stays plain. */
-.help, .help-group { border-left: 4px solid var(--help-rule); padding: 0.125rem 0 0.125rem 0.75rem; color: var(--muted); }
-/* A help line followed by more help, such as tables, under one bar. */
+/* Help: fixed text that explains a screen or control. Quieter than text about the user's data. */
+.help { color: var(--muted); font-size: 0.93rem; }
 .help-group { margin: 1rem 0; }
-.help-group > .help { border-left: 0; padding-left: 0; }
-.help-group > :first-child { margin-top: 0; }
-.help-group > :last-child { margin-bottom: 0; }
-.help::before { content: "\24D8\00A0" / ""; color: var(--accent); font-weight: 700; }
 .field .help { margin: 0.25rem 0 0; }
 /* A checkbox's hint lines up with its label text: the box's width plus the gap. */
 .field > .choice + .help { margin-left: 2rem; }
@@ -216,10 +222,10 @@ input[type="text"], input[type="search"], input[type="date"], select {
   font: inherit;
   max-width: 100%;
   padding: 0.125rem 0.375rem;
-  border: 1px solid var(--border);
-  border-radius: 4px;
+  border: 1px solid var(--control);
+  border-radius: 7px;
   background: var(--surface);
-  color: var(--text);
+  color: var(--ink);
 }
 /* Chrome's native arrow sits against the border, so draw our own: a small solid triangle, 10px
    wide, from two half-filled squares. No image, so nothing for the CSP or the scanner. */
@@ -227,8 +233,8 @@ select {
   appearance: none;
   padding-right: 1.75rem;
   background-image:
-    linear-gradient(45deg, transparent 50%, var(--text) 50%),
-    linear-gradient(135deg, var(--text) 50%, transparent 50%);
+    linear-gradient(45deg, transparent 50%, var(--ink) 50%),
+    linear-gradient(135deg, var(--ink) 50%, transparent 50%);
   background-repeat: no-repeat;
   background-size: 5px 5px;
   background-position: right 15px top 55%, right 10px top 55%;
@@ -236,24 +242,29 @@ select {
 input[type="text"], input[type="search"] { width: 20rem; }
 input.short, input.date { width: 9rem; }
 input[type="file"] { max-width: 100%; }
-input[aria-invalid="true"] { border: 2px solid var(--error); }
+input[aria-invalid="true"] { border: 2px solid var(--danger); }
 .choice { display: flex; align-items: center; gap: 0.5rem; min-height: 32px; }
 /* A checkbox label inside a field is a row beside its box, so no gap below for a control. */
 .field > label.choice { display: flex; margin-bottom: 0; }
 .choice input { width: 1.5rem; height: 1.5rem; min-height: 0; margin: 0; flex: none; }
-fieldset { border: 1px solid var(--border); border-radius: 4px; margin: 0.75rem 0; padding: 0.5rem 1rem; min-width: 0; }
+fieldset { border: 1px solid var(--control); border-radius: 7px; margin: 0.75rem 0; padding: 0.5rem 1rem; min-width: 0; }
 legend { font-weight: 600; padding: 0 0.25rem; overflow-wrap: anywhere; }
 .row { display: flex; flex-wrap: wrap; gap: 0 1rem; }
 /* A field alone on a line may shrink to the line, so a 20rem input fits a 320px screen. */
 .row > .field { min-width: 0; }
-.error { color: var(--error); font-weight: 600; margin: 0.25rem 0 0; }
-.dropzone { border: 2px dashed var(--border); border-radius: 4px; padding: 2.75rem 1rem; margin: 0.5rem 0; text-align: center; }
-.dropzone.over { background: var(--intro-bg); }
+.error { color: var(--danger); font-weight: 600; margin: 0.25rem 0 0; }
+.dropzone { border: 2px dashed var(--control); border-radius: 7px; padding: 2.75rem 1rem; margin: 0.5rem 0; text-align: center; }
+.dropzone.over { background: var(--soft); }
 
 /* Tables */
 table { border-collapse: collapse; margin: 0.5rem 0; }
 caption { text-align: left; font-weight: 600; }
-th, td { border-bottom: 1px solid var(--border); padding: 0.25rem 0.5rem; text-align: left; vertical-align: top; overflow-wrap: anywhere; }
+th, td { border-bottom: 1px solid var(--line); padding: 0.4rem 0.5rem; text-align: left; vertical-align: baseline; overflow-wrap: anywhere; }
+thead th { color: var(--muted); font-size: 0.8125rem; font-weight: 500; }
+tbody tr:hover > * { background: var(--soft); }
+/* The quieter second line of a cell. */
+.detail { display: block; color: var(--muted); font-size: 0.84rem; font-weight: 400; line-height: 1.35; }
+.num, dd { font-variant-numeric: tabular-nums; }
 .num { text-align: right; }
 .raw { white-space: pre-wrap; overflow-wrap: anywhere; }
 .scroll { overflow-x: auto; max-width: 100%; position: relative; }
@@ -265,21 +276,21 @@ th, td { border-bottom: 1px solid var(--border); padding: 0.25rem 0.5rem; text-a
 .inline-form .error { white-space: normal; }
 /* Help panels: two side by side when there is room, stacked when not. */
 .guides { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(20rem, 100%), 1fr)); gap: 1rem; max-width: 64rem; margin-top: 0.75rem; }
-.guide { background: var(--surface); border: 1px solid var(--hairline); border-radius: 6px; padding: 0.5rem 1rem 0.75rem; }
-.guide h3 { margin: 0 0 0.25rem; font-size: 0.8rem; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--accent); }
+.guide { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 0.5rem 1rem 0.75rem; }
+.guide h3 { margin: 0 0 0.25rem; font-size: 0.95rem; font-weight: 600; }
 .guide .qualifier { font-size: 0.85rem; font-weight: 400; letter-spacing: 0; text-transform: none; color: var(--muted); }
 .guide .qualifier::before { content: "\00A0\00B7\00A0" / " "; }
 .guide dl { margin: 0; }
-.guide dl > div { padding: 0.375rem 0; border-top: 1px solid var(--hairline); }
+.guide dl > div { padding: 0.375rem 0; border-top: 1px solid var(--line); }
 .guide dl > div:first-child { border-top: 0; }
-.guide dt { font-weight: 600; color: var(--text); }
+.guide dt { font-weight: 600; color: var(--ink); }
 .guide dd { margin: 0; font-size: 0.95rem; }
 
 /* Categorise card */
 .category-buttons { display: flex; flex-wrap: wrap; gap: 0.5rem; }
 .category-buttons .key { font-weight: bold; }
 .plain-list { list-style: none; padding: 0; margin: 0.25rem 0; }
-.plain-list > li { padding: 0.25rem 0; border-bottom: 1px solid var(--border); overflow-wrap: anywhere; }
+.plain-list > li { padding: 0.25rem 0; border-bottom: 1px solid var(--line); overflow-wrap: anywhere; }
 .plain-list > li p { margin: 0.25rem 0; }
 .plain-list .row-actions { margin-top: 0.25rem; }
 .card-form { margin: 0.5rem 0; }
@@ -289,11 +300,11 @@ th, td { border-bottom: 1px solid var(--border); padding: 0.25rem 0.5rem; text-a
 .counts-as { display: flex; flex-wrap: wrap; align-items: center; gap: 0.25rem 0.5rem; }
 dialog {
   max-width: min(40rem, calc(100vw - 2rem));
-  border: 1px solid var(--border);
-  border-radius: 4px;
+  border: 1px solid var(--control);
+  border-radius: 7px;
   padding: 1rem;
   background: var(--surface);
-  color: var(--text);
+  color: var(--ink);
 }
 dialog::backdrop { background: rgb(0 0 0 / 0.4); }
 dialog h3 { margin-top: 0; }
@@ -322,22 +333,21 @@ hgroup p { margin: 0 0 0.5rem; }
   margin: 1rem 0;
   padding: 0.75rem 1.5rem 1rem 1.25rem;
   background: var(--surface);
-  border: 1px solid var(--border);
-  border-left: 6px solid var(--accent);
-  border-radius: 6px;
-  font-size: 1.15rem;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  font-size: 1.1rem;
 }
-.summary-cap { margin: 0 0 0.5rem; font-size: 0.8rem; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--accent); }
+.summary-cap { margin: 0 0 0.5rem; font-size: 0.95rem; font-weight: 600; }
 /* Takes the card's width without widening it, so a long list of names wraps. */
 .ticked-which { width: 0; min-width: 100%; margin: 0.25rem 0 0; font-size: 0.9rem; color: var(--muted); }
 /* No column gap: the dd's padding makes it, so the total rules run unbroken across both columns. */
-dl.summary { display: grid; grid-template-columns: auto auto; justify-content: start; gap: 0.2rem 0; margin: 0; }
+dl.summary { display: grid; grid-template-columns: auto auto; justify-content: start; align-items: baseline; gap: 0.2rem 0; margin: 0; }
 dl.summary dt { font-weight: 600; }
 dl.summary dd { margin: 0; padding-left: 2.5rem; text-align: right; font-variant-numeric: tabular-nums; }
 dl.summary .sub { font-weight: normal; font-size: 1rem; color: var(--muted); }
 dl.summary dt.sub { padding-left: 1rem; }
 dl.summary .rule, dl.summary .ticked { margin-top: 0.25rem; padding-top: 0.4rem; }
-dl.summary .rule { border-top: 2px solid var(--text); }
+dl.summary .rule { border-top: 2px solid var(--ink); }
 dl.summary .ticked { margin-top: 1.25rem; border-top: 2px dashed var(--accent); color: var(--accent); }
 /* A narrow window: less padding, so the list fits a 320px screen unscrolled. */
 @media (max-width: 30rem) {
@@ -352,10 +362,9 @@ table.typical td.num { font-variant-numeric: tabular-nums; }
 table.typical td, table.typical th { vertical-align: middle; }
 table.typical input.select { display: block; width: 1.125rem; height: 1.125rem; min-height: 0; margin: 0; }
 table.typical td.bar-cell { width: 8rem; min-width: 8rem; vertical-align: middle; }
-table.typical th button.name { text-align: left; }
 .bars { display: grid; gap: 2px; }
 .bars .bar { height: 0.75rem; }
-.bar.month { background: transparent; border: 2px solid var(--accent); }
+.bar.month { background: transparent; border: 2px solid var(--bar); }
 .bar-key { margin: 0 0 0.25rem; }
 .bar-key .key { display: inline-flex; align-items: center; gap: 0.35rem; margin-right: 1rem; color: var(--muted); }
 .bar-key .bar { display: inline-block; width: 1.5rem; height: 0.75rem; }
@@ -371,7 +380,7 @@ table.summary-compare tr.sub th { padding-left: 1rem; }
 /* Baseline, so each figure lines up with the first line of its label. */
 table.summary-compare :is(th, td) { vertical-align: baseline; }
 table.summary-compare tr:is(.rule, .ticked) :is(th, td) { padding-top: 0.4rem; }
-table.summary-compare tr.rule :is(th, td) { border-top: 2px solid var(--text); }
+table.summary-compare tr.rule :is(th, td) { border-top: 2px solid var(--ink); }
 /* The gap before Ticked is the row above's bottom padding, since a row's own padding sits inside its rule. */
 table.summary-compare tr:has(+ tr.ticked) :is(th, td) { padding-bottom: 1.25rem; }
 table.summary-compare tr.ticked :is(th, td) { border-top: 2px dashed var(--accent); color: var(--accent); }
@@ -379,8 +388,8 @@ table.typical td.same, table.summary-compare td.same { color: var(--muted); }
 table.typical td.change, table.summary-compare td.change { font-weight: 600; }
 
 /* An opened category. A pressed toggle (a month cell or a bucket name) is filled in. */
-button.secondary[aria-pressed="true"] { background: var(--accent); color: var(--accent-contrast); }
-.category-view h4, .category-explorer h4 { margin: 1rem 0 0.25rem; font-size: 1rem; }
+button.secondary[aria-pressed="true"] { background: var(--accent); color: var(--on-accent); }
+button.link[aria-pressed="true"] { background: var(--accent); color: var(--on-accent); padding-inline: 0.5rem; }
 .account-share { margin: 0.5rem 0 0.25rem; font-weight: 600; }
 /* Each month: one grid for all accounts, so a month's cells line up and each column is as wide
    as its widest cell. Too wide for the window, it scrolls sideways like the accounts table. */
@@ -404,7 +413,7 @@ button.secondary[aria-pressed="true"] { background: var(--accent); color: var(--
   line-height: 1.3;
   font-variant-numeric: tabular-nums;
 }
-.month-cells .uncovered { border: 1px dashed var(--border); border-radius: 4px; }
+.month-cells .uncovered { border: 1px dashed var(--control); border-radius: 7px; }
 .month-cells .unusual { font-weight: 700; border-width: 2px; }
 .month-cells .partial { border-style: dotted; }
 .month-cells .part { font-size: 0.875em; }
@@ -423,5 +432,12 @@ tr.stopped { opacity: .75; }
 /* The category suggested from the merchant name, on the Categorise card and in the Buckets table:
    the nav's attention yellow, and on the card a text label too, so it never relies on colour alone.
    The extra pixel underneath lifts the word to the middle of the yellow. */
-.category-buttons .suggested { margin-left: 0.5rem; padding: 0 0.35rem 1px; border: 1px solid var(--attention-text); border-radius: 0.25rem; font-size: 0.8rem; font-weight: bold; background: var(--attention-bg); color: var(--attention-text); }
-.suggested-chip { padding: 0 0.35rem 1px; border-radius: 0.25rem; background: var(--attention-bg); color: var(--attention-text); }
+.category-buttons .suggested { margin-left: 0.5rem; padding: 0 0.35rem 1px; border: 1px solid var(--attention-ink); border-radius: 0.25rem; font-size: 0.8rem; font-weight: bold; background: var(--attention); color: var(--attention-ink); }
+.suggested-chip { padding: 0 0.35rem 1px; border-radius: 0.25rem; background: var(--attention); color: var(--attention-ink); }
+
+/* A screen's title, with extras at the right. */
+.titlebar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.5rem 2rem; margin-bottom: 1.25rem; }
+.titlebar > * { margin-block: 0; }
+/* One line of filters above a list. */
+.toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 0.75rem 1rem; margin-bottom: 1rem; }
+.toolbar .field { margin: 0; }

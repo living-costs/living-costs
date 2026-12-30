@@ -319,7 +319,7 @@ function summaryList(tm, money, ticked, onOpenPart) {
   const name = (line) => {
     const { part } = line;
     return part && line.typical !== null
-      ? h('button', { type: 'button', class: 'secondary name', 'data-focus-key': `typical-part-${part}`, onClick: () => onOpenPart(part) }, line.label)
+      ? h('button', { type: 'button', class: 'link name', 'data-focus-key': `typical-part-${part}`, onClick: () => onOpenPart(part) }, line.label)
       : line.label;
   };
   const which = h('p', { class: 'ticked-which' },
@@ -443,7 +443,7 @@ function rowsTable(id, title, rows, money, onOpen, onTick, month, beside) {
             onChange: (/** @type {Event} */ e) => onTick(r.categoryId, /** @type {HTMLInputElement} */ (e.target).checked),
           })),
           h('th', { scope: 'row' }, r.monthOnly || r.accountId ? r.name : h('button', {
-            type: 'button', class: 'secondary name', 'data-focus-key': openKey(r.categoryId),
+            type: 'button', class: 'link name', 'data-focus-key': openKey(r.categoryId),
             onClick: () => onOpen(r.categoryId),
           }, r.name)),
           h('td', null, typeText(r, money)),
