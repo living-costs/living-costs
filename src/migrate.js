@@ -63,6 +63,12 @@ export const STEPS = [
     to: 4,
     run: (doc) => ({ ...doc }),
   },
+  {
+    // Accounts gained skippedCheck and remindersOff. Missing ones mean not skipped and reminders
+    // on, so nothing changes here.
+    to: 5,
+    run: (doc) => ({ ...doc }),
+  },
 ];
 
 /**

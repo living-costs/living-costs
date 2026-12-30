@@ -159,6 +159,9 @@ function isIsoDate(v) {
   return !Number.isNaN(d.getTime()) && d.toISOString().slice(0, 10) === v;
 }
 
+/** A month as YYYY-MM. @param {unknown} v @returns {v is string} */
+const isMonth = (v) => typeof v === 'string' && /^\d{4}-(?:0[1-9]|1[0-2])$/.test(v);
+
 /** Collects problems, up to MAX_ERRORS. */
 class Problems {
   constructor() {
@@ -245,6 +248,8 @@ function readAccount(o, label, p) {
   const kind = get(o, 'kind');
   const identifier = get(o, 'identifier');
   const repaymentBucketIds = get(o, 'repaymentBucketIds');
+  const skippedCheck = get(o, 'skippedCheck');
+  const remindersOff = get(o, 'remindersOff');
   c.need(isId(id), 'ID');
   c.need(isText(name), 'name');
   c.need(isCurrency(currency), 'currency');
@@ -253,6 +258,8 @@ function readAccount(o, label, p) {
   c.need(mapping !== null, 'column mapping');
   if (has(o, 'identifier')) c.need(isId(identifier), 'account number');
   c.need(isIdList(repaymentBucketIds), 'list of repayment buckets');
+  if (has(o, 'skippedCheck')) c.need(isMonth(skippedCheck), 'skipped reminder');
+  if (has(o, 'remindersOff')) c.need(remindersOff === true, 'reminder setting');
   /** @type {Account} */
   const account = {
     id: isId(id) ? id : '',
@@ -263,6 +270,8 @@ function readAccount(o, label, p) {
   };
   if (mapping) account.mapping = mapping;
   if (isId(identifier)) account.identifier = identifier;
+  if (isMonth(skippedCheck)) account.skippedCheck = skippedCheck;
+  if (remindersOff === true) account.remindersOff = true;
   return account;
 }
 

@@ -6,7 +6,7 @@ const KEYS = [
   'windowMonths', 'unusualMonthPercent', 'variableRange', 'transactionMatchDays',
   'coverageGapDays', 'unusualMultiple', 'unusualMinMajor', 'relatedMinWordLength',
   'relatedStopWords', 'relatedMaxShown', 'repeatingMinCount', 'firstTenKeys', 'transactionsShown',
-  'copiedMessageSeconds',
+  'copiedMessageSeconds', 'statementCheckDay', 'statementEndDays', 'statementRecentEnds',
 ];
 
 const isInt = (v) => Number.isInteger(v);
@@ -53,4 +53,13 @@ test('relatedStopWords are all upper-case strings', () => {
 
 test('firstTenKeys is a boolean', () => {
   assert.equal(typeof tuning.firstTenKeys, 'boolean');
+});
+
+test('statementCheckDay is a day every month has, and two statementEndDays never fill a month', () => {
+  assert.ok(isInt(tuning.statementCheckDay) && tuning.statementCheckDay >= 1 && tuning.statementCheckDay <= 28);
+  assert.ok(isInt(tuning.statementEndDays) && tuning.statementEndDays >= 0 && tuning.statementEndDays <= 13);
+});
+
+test('statementRecentEnds is an integer of at least 3, so one odd end can be outvoted', () => {
+  assert.ok(isInt(tuning.statementRecentEnds) && tuning.statementRecentEnds >= 3);
 });

@@ -18,11 +18,11 @@ import { prepareFiles } from '../../src/import.js';
 /** A small backup that uses every field of every backed-up type, with two batches and three transactions. */
 const base = () => ({
   app: 'living-costs',
-  schemaVersion: 4,
+  schemaVersion: 5,
   exportedAt: '2026-11-04T10:00:00.000Z',
   accounts: [
     {
-      id: 'a1', name: 'Current', currency: 'GBP', kind: 'bank', identifier: '12345678',
+      id: 'a1', name: 'Current', currency: 'GBP', kind: 'bank', identifier: '12345678', skippedCheck: '2026-10',
       mapping: {
         headerSignature: 'date,type,description,amount,account', dateColumn: 'Date', dateFormat: 'DD/MM/YYYY',
         descriptionColumn: 'Description', typeColumn: 'Type', accountIdColumn: 'Account',
@@ -31,7 +31,7 @@ const base = () => ({
       repaymentBucketIds: [],
     },
     {
-      id: 'a2', name: 'Card', currency: 'GBP', kind: 'card',
+      id: 'a2', name: 'Card', currency: 'GBP', kind: 'card', remindersOff: true,
       mapping: {
         headerSignature: 'date,description,out,in', dateColumn: 'Date', dateFormat: 'DD/MM/YYYY',
         descriptionColumn: 'Description', amount: { debit: 'Out', credit: 'In' },
@@ -118,7 +118,7 @@ test('buildBackup holds the work and the transactions, and leaves out local sett
   ]);
   assert.equal(b.app, 'living-costs');
   assert.equal(b.schemaVersion, DATA_VERSION);
-  assert.equal(DATA_VERSION, 4);
+  assert.equal(DATA_VERSION, 5);
   assert.equal(b.exportedAt, NOW.toISOString());
   assert.ok(Array.isArray(b.overrides) && Array.isArray(b.transferPairs));
   assert.equal(b.transferPairs.length, s.transferPairs.size);
@@ -247,7 +247,7 @@ test('restoreChanges writes the backup, keeps helpDismissed, sets the schema ver
   const data = dataOf(base());
   const current = { ...emptyState().settings, helpDismissed: true, lastBackupAt: '2026-10-01T09:00:00.000Z', offeredDefaultIds: ['x'] };
   const c = restoreChanges(data, current);
-  assert.deepEqual(c.put?.settings, [{ id: 'settings', schemaVersion: 4, offeredDefaultIds: ['groceries', 'salary'], helpDismissed: true }]);
+  assert.deepEqual(c.put?.settings, [{ id: 'settings', schemaVersion: 5, offeredDefaultIds: ['groceries', 'salary'], helpDismissed: true }]);
   assert.deepEqual(c.put?.accounts, data.accounts);
   assert.deepEqual(c.put?.buckets, data.buckets);
   assert.deepEqual(c.put?.rules, data.rules);
@@ -294,7 +294,7 @@ test('anything that is not a backup object from this app is rejected without thr
 const NEWER = 'This backup is from a newer version of this app. Reload the page to get the latest version, then try again.';
 
 test('a newer schema version is refused', () => {
-  assert.deepEqual(errorsOf({ ...base(), schemaVersion: 5 }), [NEWER]);
+  assert.deepEqual(errorsOf({ ...base(), schemaVersion: 6 }), [NEWER]);
   assert.deepEqual(errorsOf({ ...base(), schemaVersion: 99 }), [NEWER]);
 });
 
@@ -302,7 +302,7 @@ test('a version 1 backup is upgraded and restores', () => {
   const b = /** @type {any} */ ({ ...base(), schemaVersion: 1 });
   b.rules = [{ ...b.rules[0], normaliserVersion: 1 }];
   const data = dataOf(b);
-  assert.equal(data.schemaVersion, 4);
+  assert.equal(data.schemaVersion, 5);
   assert.equal('normaliserVersion' in data.rules[0], false);
 });
 
@@ -314,7 +314,7 @@ test('a version 2 backup is upgraded: a Transfer category named Savings becomes 
     { id: 'c4', name: 'Savings pot', kind: 'spend', budgetType: 'variable', position: 3 },
   ];
   const data = dataOf(b);
-  assert.equal(data.schemaVersion, 4);
+  assert.equal(data.schemaVersion, 5);
   const c3 = data.categories.find((c) => c.id === 'c3');
   const c4 = data.categories.find((c) => c.id === 'c4');
   assert.equal(c3?.kind, 'saving');
@@ -531,6 +531,19 @@ test('enums, types and shapes are checked field by field', () => {
     'Transfer pair 1 has a missing or invalid status.',
     'The list of offered default categories is missing or not valid.',
   ]);
+});
+
+test('reminder fields are checked', () => {
+  for (const bad of ['2026-13', '2026-1', '2026-10-07', 5, null]) {
+    const b = /** @type {any} */ (base());
+    b.accounts[0].skippedCheck = bad;
+    assert.deepEqual(errorsOf(b), ['Account 1 has a missing or invalid skipped reminder.'], String(bad));
+  }
+  for (const bad of [false, 'yes', null]) {
+    const b = /** @type {any} */ (base());
+    b.accounts[1].remindersOff = bad;
+    assert.deepEqual(errorsOf(b), ['Account 2 has a missing or invalid reminder setting.'], String(bad));
+  }
 });
 
 test('category rules: names are unique and need text, and an override is a move or a split, not both', () => {

@@ -1,13 +1,15 @@
 // Top navigation: the three main screens as tabs, and the other six as two small labelled
 // groups. Transfers and Buckets are highlighted with a count while suggestions remain, and
-// Categorise shows how much is categorised by value. Backup has a dot while there are changes that
-// aren't backed up. All of them are refreshed on every redraw (updateNav).
+// Categorise shows how much is categorised by value. Accounts has a dot while a statement is
+// ready to import, and Backup while there are changes that aren't backed up. All of them are refreshed on every redraw (updateNav).
 
 /** @import {App, ScreenName} from '../main.js' */
 import { h, clear } from '../dom.js';
 import { suggestPairs } from '../transfers.js';
 import { categorisedPercent } from '../progress.js';
 import { bucketSuggestions } from '../suggest.js';
+import { statementsReady } from '../statements.js';
+import { localDay } from '../dates.js';
 import { renderThemePicker } from './theme.js';
 
 /** @typedef {{name: ScreenName, label: string}} NavScreen */
@@ -66,7 +68,7 @@ function themeGroup() {
 
 /**
  * Mark the current screen, and refresh the Transfers and Buckets counts, the Categorise percent and the
- * Backup dot.
+ * Accounts and Backup dots.
  * @param {HTMLElement} root
  * @param {App} app
  * @returns {void}
@@ -82,12 +84,23 @@ export function updateNav(root, app) {
   const percent = categorisedPercent(state, app.tuning);
   categorise.slot.replaceChildren(...(percent === null ? [] : [' ', h('span', { class: 'pct' }, `(at ${percent}%)`)]));
 
-  // The dot itself is drawn by the stylesheet, so it can't change the button's size.
-  const backup = extra(root, 'backup').button;
-  const unbacked = state.settings.unbackedChanges === true;
-  backup.classList.toggle('unbacked', unbacked);
-  if (unbacked) backup.setAttribute('aria-label', 'Backup, changes not backed up');
-  else backup.removeAttribute('aria-label');
+  setDot(extra(root, 'accounts').button, statementsReady(state, app.tuning, localDay(new Date())).length > 0,
+    'Accounts, statements ready to import');
+  setDot(extra(root, 'backup').button, state.settings.unbackedChanges === true, 'Backup, changes not backed up');
+}
+
+/**
+ * Show or hide a nav button's dot, and say what it means in the button's accessible name. The dot
+ * itself is drawn by the stylesheet, so it can't change the button's size.
+ * @param {HTMLElement} button
+ * @param {boolean} on
+ * @param {string} name the accessible name while the dot is on
+ * @returns {void}
+ */
+function setDot(button, on, name) {
+  button.classList.toggle('dot', on);
+  if (on) button.setAttribute('aria-label', name);
+  else button.removeAttribute('aria-label');
 }
 
 /**

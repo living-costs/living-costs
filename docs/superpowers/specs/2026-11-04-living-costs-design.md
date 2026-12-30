@@ -80,7 +80,8 @@ Category resolution for a transaction, first match wins:
 This replaces the starter model in `CLAUDE.md`. The builder may adjust field names.
 
 ```
-Account        { id, name, currency, kind: bank | card | placeholder, mappingId?, repaymentBucketIds[] }
+Account        { id, name, currency, kind: bank | card | placeholder, mappingId?, repaymentBucketIds[],
+                 skippedCheck?, remindersOff? }
 Mapping        { id, headerSignature, dateColumn, dateFormat, descriptionColumn, typeColumn?,
                  accountIdColumn?,
                  amount: { single: column, signFlipped: bool } | { debit: column, credit: column } }
@@ -158,6 +159,9 @@ export default {
   unusualMonthPercent: 25,    // open category: a month this % away from its row's median is marked unusual
   transactionMatchDays: 3,    // transfer pairs and overlapping-row matches: ± days
   coverageGapDays: 21,        // gap between batches in one account still counted as covered
+  statementCheckDay: 7,       // statement reminder: checked on this day of each month (1 to 28)
+  statementEndDays: 5,        // statement reminder: a file ending within N days of the usual day is that statement
+  statementRecentEnds: 6,     // statement reminder: the usual day comes from an account's latest N imports
   unusualMultiple: 5,         // unusual amount: more than N × the bucket median…
   unusualMinMajor: 100,       // …and at least this many major currency units
   relatedMinWordLength: 3,    // "Looks related": shared whole word of at least N letters
@@ -375,7 +379,7 @@ As in `CLAUDE.md`, with these additions:
 
 ## Screens
 
-There's a simple top navigation (owner's design). The three main screens, Help, Typical month and Categorise, are full-size tabs along the bottom of the header. The other six are smaller buttons in two labelled groups on the title row: **Explore** (Buckets, Transactions, Transfers, Categories) and **Set up** (Accounts, Backup). The owner chose the Explore name and moved Categories into it. Only the current screen is highlighted. While transfer suggestions remain, the Transfers button is yellow and shows their count, read as "Transfers, 3 suggestions". While there are changes that aren't backed up, the Backup button has a small dot in its corner, read as "Backup, changes not backed up". It takes up no space, so no button moves. See `2026-12-30-backup-dot-design.md`. The Categorise tab shows the categorised percent from the Categorise screen, as "Categorise (at 56%)". It's hidden whenever that screen hides it. Both are refreshed on every redraw.
+There's a simple top navigation (owner's design). The three main screens, Help, Typical month and Categorise, are full-size tabs along the bottom of the header. The other six are smaller buttons in two labelled groups on the title row: **Explore** (Buckets, Transactions, Transfers, Categories) and **Set up** (Accounts, Backup). The owner chose the Explore name and moved Categories into it. Only the current screen is highlighted. While transfer suggestions remain, the Transfers button is yellow and shows their count, read as "Transfers, 3 suggestions". While there are changes that aren't backed up, the Backup button has a small dot in its corner, read as "Backup, changes not backed up". It takes up no space, so no button moves. See `2026-12-30-backup-dot-design.md`. From the 7th of each month, while an account is missing a statement that should be out, the Accounts button has the same dot, read as "Accounts, statements ready to import". See `2026-12-30-statement-reminder-design.md`. The Categorise tab shows the categorised percent from the Categorise screen, as "Categorise (at 56%)". It's hidden whenever that screen hides it. All of these are refreshed on every redraw.
 
 
 - **Help:** the first panel (owner's request). It's a short, plain page covering:

@@ -11,6 +11,7 @@ import { buildBackup } from '../../../src/backup.js';
 import { setCategoryOverride, setSplit, dismissUnusual } from '../../../src/overrides.js';
 import { resolveFlag } from '../../../src/rules.js';
 import { setBucketStopped, stoppedDateFor } from '../../../src/buckets.js';
+import { skipCheck, setReminders } from '../../../src/accounts.js';
 import { decidePair } from '../../../src/transfers.js';
 import { DATA_VERSION } from '../../../src/version.js';
 
@@ -77,6 +78,13 @@ const sideA = state.transactions.find((t) => t.fingerprint === pair.fingerprintA
 const sideB = state.transactions.find((t) => t.fingerprint === pair.fingerprintB);
 need(sideA !== undefined && sideB !== undefined, 'pair sides not found');
 applyToState(state, decidePair(sideA, sideB, 'rejected'));
+
+// One account that skipped a statement check, and one with its reminders off.
+const bank = state.accounts.find((a) => a.kind === 'bank');
+const card = state.accounts.find((a) => a.kind === 'card');
+need(bank !== undefined && card !== undefined, 'no bank or card account');
+applyToState(state, skipCheck(state, bank.id, '2026-10'));
+applyToState(state, setReminders(state, card.id, false));
 
 const backup = buildBackup(state, new Date('2026-11-04T10:00:00.000Z'));
 const text = JSON.stringify(backup);

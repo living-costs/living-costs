@@ -78,6 +78,7 @@ Known limits: this does not stop data leaving through navigation, and meta-tag C
 - Copy Typical month's Regular spending (category and per month) for pasting into a spreadsheet
 - Plain JSON backup and restore
 - A dot on the Backup button while there are changes that aren't backed up
+- A dot on the Accounts button from the 7th of each month while an account is missing a statement that should be out, with a list on Accounts to import, skip or stop reminding
 - Delete loaded data, to start afresh
 - Clear categorisation: remove every decision about transactions, keeping accounts, categories and imported transactions
 - Upgrade stored data and older backups silently. If an upgrade fails, offer to save a copy or delete and start afresh
@@ -104,7 +105,8 @@ Known limits: this does not stop data leaving through navigation, and meta-tag C
 - Every transaction records its import batch ID.
 
 ```
-Account        { id, name, currency, kind: bank | card | savings | placeholder, mappingId?, repaymentBucketIds[] }
+Account        { id, name, currency, kind: bank | card | savings | placeholder, mappingId?, repaymentBucketIds[],
+                 skippedCheck?, remindersOff? }
 Mapping        { id, headerSignature, dateColumn, dateFormat, descriptionColumn, typeColumn?,
                  accountIdColumn?,
                  amount: { single: column, signFlipped: bool } | { debit: column, credit: column } }

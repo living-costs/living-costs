@@ -1,5 +1,5 @@
-// Accounts screen: the import flow, the accounts-by-month table, and each account with its
-// imported files and Undo. While an import is in progress only the flow is shown, so nothing
+// Accounts screen: accounts with a statement ready to import, the import flow, the
+// accounts-by-month table, and each account with its imported files and Undo. While an import is in progress only the flow is shown, so nothing
 // changes underneath it.
 
 /** @import {App} from '../main.js' */
@@ -7,12 +7,13 @@
 import { h } from '../dom.js';
 import { undoBatches } from '../import.js';
 import { accountsByMonth } from '../coverage.js';
-import { formatDate, formatMonth } from '../dates.js';
+import { formatDate, formatMonth, localDay, monthOf } from '../dates.js';
+import { statementsReady, latestCheck } from '../statements.js';
 import { renderImport, importActive } from './import.js';
 import { whileSaving, isSaving, queueSave } from './saving.js';
 import { cmp } from '../order.js';
 import { help, plural, field, valueOf } from './form.js';
-import { setAccountKind } from '../accounts.js';
+import { setAccountKind, skipCheck, setReminders } from '../accounts.js';
 
 export const ACCOUNT_KIND_LABELS = { bank: 'Bank', card: 'Card', savings: 'Savings', placeholder: 'Card (not imported)' };
 
@@ -28,9 +29,38 @@ export function render(root, app) {
   const section = h('section', { class: 'card', 'aria-labelledby': 'import-heading' },
     h('h3', { id: 'import-heading' }, 'Import statements'));
   renderImport(section, app);
-  root.append(h('h2', { tabindex: '-1' }, 'Accounts'), section);
+  // After renderImport, which can end an import that is out of date.
+  const ready = importActive() ? null : readyList(app);
+  root.append(h('h2', { tabindex: '-1' }, 'Accounts'), ...(ready ? [ready] : []), section);
   if (importActive()) return;
   root.append(byMonth(app), accountList(app));
+}
+
+/**
+ * The accounts whose next statement should be out by now, each with Skip this month and Stop
+ * reminding, or null when there are none.
+ * @param {App} app
+ * @returns {HTMLElement|null}
+ */
+function readyList(app) {
+  const today = localDay(new Date());
+  const ready = statementsReady(app.store.state, app.tuning, today);
+  if (ready.length === 0) return null;
+  const check = monthOf(latestCheck(today, app.tuning.statementCheckDay));
+  const section = h('section', { class: 'card', 'aria-labelledby': 'ready-heading' },
+    h('h3', { id: 'ready-heading' }, 'Ready to import'));
+  section.append(h('ul', { class: 'ready' }, ...ready.map(({ account, coveredTo, nextEnd }) => h('li', null,
+    h('span', null, h('strong', null, account.name), ` covered to ${formatDate(coveredTo)}, next to about ${formatDate(nextEnd)}`),
+    h('div', { class: 'actions' },
+      h('button', {
+        type: 'button', class: 'secondary', 'aria-label': `Skip this month, ${account.name}`, 'data-saves': true,
+        onClick: () => whileSaving(section, () => app.store.apply(skipCheck(app.store.state, account.id, check))),
+      }, 'Skip this month'),
+      h('button', {
+        type: 'button', class: 'secondary', 'aria-label': `Stop reminding, ${account.name}`, 'data-saves': true,
+        onClick: () => whileSaving(section, () => app.store.apply(setReminders(app.store.state, account.id, false))),
+      }, 'Stop reminding'))))));
+  return section;
 }
 
 /**
@@ -99,6 +129,14 @@ function accountCard(app, account, own) {
         });
       },
     }, ...MAPPED_KINDS.map((k) => h('option', { value: k, selected: account.kind === k }, ACCOUNT_KIND_LABELS[k])))));
+  }
+  if (account.remindersOff) {
+    card.append(h('div', { class: 'actions' },
+      h('p', null, 'Reminders are off'),
+      h('button', {
+        type: 'button', class: 'secondary', 'aria-label': `Turn reminders on, ${account.name}`, 'data-saves': true,
+        onClick: () => whileSaving(card, () => app.store.apply(setReminders(app.store.state, account.id, true))),
+      }, 'Turn reminders on')));
   }
   if (own.length === 0) {
     card.append(h('p', null, 'No statements imported.'));
