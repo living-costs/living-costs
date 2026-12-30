@@ -7,7 +7,7 @@
 import { h } from '../dom.js';
 import { whileSaving } from './saving.js';
 import {
-  KIND_LABELS, BUDGET_LABELS, focusKey, keyed, plural, valueOf, field, help, options, emptyDraft, categoryForm,
+  KIND_LABELS, BUDGET_LABELS, focusKey, keyed, plural, valueOf, field, help, options, selectBox, emptyDraft, categoryForm,
 } from './form.js';
 import {
   isBudgeted, updateCategory, deleteCategory, orderedCategories, sortedCategories, categoryUseCount,
@@ -160,7 +160,7 @@ function table(app, list) {
  * @returns {HTMLElement}
  */
 function row(app, c, openable) {
-  const kind = h('select', {
+  const kind = selectBox(h('select', {
     'aria-label': `Kind for ${c.name}`, 'data-focus-key': `kind-${c.id}`,
     onChange: (/** @type {Event} */ e) => {
       const next = /** @type {CategoryKind} */ (valueOf(e));
@@ -169,12 +169,12 @@ function row(app, c, openable) {
       if (isBudgeted(next) && !c.budgetType) patch.budgetType = 'variable';
       commit(app, updateCategory(app.store.state, c.id, patch));
     },
-  }, ...options(KIND_LABELS, c.kind));
+  }, ...options(KIND_LABELS, c.kind)));
 
-  const budget = isBudgeted(c.kind) ? h('select', {
+  const budget = isBudgeted(c.kind) ? selectBox(h('select', {
     'aria-label': `Budget type for ${c.name}`, 'data-focus-key': `budget-${c.id}`,
     onChange: (/** @type {Event} */ e) => commit(app, updateCategory(app.store.state, c.id, { budgetType: /** @type {BudgetType} */ (valueOf(e)) })),
-  }, ...options(BUDGET_LABELS, c.budgetType)) : h('span', { class: 'muted' }, 'None');
+  }, ...options(BUDGET_LABELS, c.budgetType))) : h('span', { class: 'muted' }, 'None');
 
   return h('tr', null,
     h('th', { scope: 'row' }, ui.renameId === c.id ? renameForm(app, c) : openable ? h('button', {

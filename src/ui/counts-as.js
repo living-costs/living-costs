@@ -13,7 +13,7 @@ import { setCategoryOverride, setSplit, resetOverride } from '../overrides.js';
 import { parseAmount, formatMoney, currencyExponent, decimalString, withoutCurrencySymbol } from '../money.js';
 import { formatDate } from '../dates.js';
 import { whileSaving, queueSave } from './saving.js';
-import { focusKey, valueOf, field, showModalWhenConnected } from './form.js';
+import { focusKey, valueOf, field, selectBox, showModalWhenConnected } from './form.js';
 
 // Option values that are not category ids (those are UUIDs).
 const BUCKET = '@bucket';
@@ -100,7 +100,7 @@ export function countsAsCell(app, t, ctx, cats, prefix, before) {
   h('option', { value: BUCKET, selected: selected === BUCKET }, `Use bucket's category (${bucketCategory?.name ?? 'none'})`),
   h('option', { value: SPLIT }, 'Split…'),
   selected === SPLIT_NOW ? h('option', { value: SPLIT_NOW, selected: true, hidden: true }, 'Split…') : null);
-  cell.append(select, sourceEl);
+  cell.append(selectBox(select), sourceEl);
   return cell;
 }
 

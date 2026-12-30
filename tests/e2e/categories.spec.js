@@ -74,12 +74,19 @@ test('selects draw their own arrow with room beside the border', async ({ page }
   await openCategories(page);
   const style = await page.getByLabel('Kind for Insurance').evaluate((el) => {
     const s = getComputedStyle(el);
-    return { appearance: s.appearance, image: s.backgroundImage, paddingRight: parseFloat(s.paddingRight) };
+    const arrow = getComputedStyle(/** @type {HTMLElement} */ (el.parentElement), '::after');
+    return {
+      appearance: s.appearance, paddingRight: parseFloat(s.paddingRight),
+      stroke: arrow.borderRightWidth, right: parseFloat(arrow.right), width: parseFloat(arrow.width), clicks: arrow.pointerEvents,
+    };
   });
   expect(style.appearance).toBe('none');
-  expect(style.image).toContain('linear-gradient');
-  // The triangle reaches 20px in from the right edge; 28px leaves 8px before the text.
-  expect(style.paddingRight).toBeGreaterThanOrEqual(28);
+  expect(style.stroke).toBe('2px');
+  // A click on the arrow reaches the select.
+  expect(style.clicks).toBe('none');
+  // Clear of the border, and of the text.
+  expect(style.right).toBeGreaterThanOrEqual(8);
+  expect(style.paddingRight - style.right - style.width).toBeGreaterThanOrEqual(8);
 });
 
 test('create, retype and delete', async ({ page }) => {

@@ -227,18 +227,26 @@ input[type="text"], input[type="search"], input[type="date"], select {
   background: var(--surface);
   color: var(--ink);
 }
-/* Chrome's native arrow sits against the border, so draw our own: a small solid triangle, 10px
-   wide, from two half-filled squares. No image, so nothing for the CSP or the scanner. */
-select {
-  appearance: none;
-  padding-right: 1.75rem;
-  background-image:
-    linear-gradient(45deg, transparent 50%, var(--ink) 50%),
-    linear-gradient(135deg, var(--ink) 50%, transparent 50%);
-  background-repeat: no-repeat;
-  background-size: 5px 5px;
-  background-position: right 15px top 55%, right 10px top 55%;
+/* Chrome's native arrow sits against the border, so draw our own: two sides of a small turned box.
+   No image, so nothing for the CSP or the scanner. */
+select { appearance: none; padding-right: 2.1rem; }
+.select-box { position: relative; display: inline-block; max-width: 100%; }
+.select-box::after {
+  content: "";
+  position: absolute;
+  right: 0.85rem;
+  top: calc(50% - 0.35rem);
+  width: 0.45rem;
+  height: 0.45rem;
+  border: solid var(--muted);
+  border-width: 0 2px 2px 0;
+  rotate: 45deg;
+  pointer-events: none;
 }
+.select-box:has(select:disabled)::after { opacity: 0.5; }
+/* In a table the box shows on its row's hover and on focus, so a column of them stays quiet. */
+td select { border-color: transparent; background: transparent; }
+tr:hover select, td select:focus { border-color: var(--control); background: var(--surface); }
 input[type="text"], input[type="search"] { width: 20rem; }
 input.short, input.date { width: 9rem; }
 input[type="file"] { max-width: 100%; }

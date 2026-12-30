@@ -19,7 +19,7 @@ import { cmp, compareNames } from '../order.js';
 import { analysisWindow } from '../coverage.js';
 import { formatMonth } from '../dates.js';
 import { whileSaving, queueSave } from './saving.js';
-import { field, focusKey, help, plural, valueOf, showModalWhenConnected } from './form.js';
+import { field, focusKey, help, plural, selectBox, valueOf, showModalWhenConnected } from './form.js';
 import { bucketSuggestions } from '../suggest.js';
 import { renderTransactionList } from './transactions.js';
 import { showing, back } from './subview.js';
@@ -372,7 +372,7 @@ function bucketRow(app, r, cats, shown, i, suggestions) {
     }, 'Accept'))] : [])),
     h('td', { class: 'num total' }, totalText(r)),
     h('td', { class: 'num count' }, String(r.count)),
-    h('td', null, select));
+    h('td', null, selectBox(select)));
 }
 
 /**

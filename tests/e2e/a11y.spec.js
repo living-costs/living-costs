@@ -91,6 +91,9 @@ for (const name of SCREENS) {
     await openScreen(page, name);
     await inBothThemes(() => expectNoAxeViolations(page));
     expect(await shortTargets(page)).toEqual([]);
+    // Every dropdown has the drawn chevron.
+    expect(await page.evaluate(() => [...document.querySelectorAll('select')]
+      .filter((s) => !s.parentElement?.classList.contains('select-box')).length)).toBe(0);
 
     expect(await keyboardFocusButton(page)).toEqual({ width: '3px', style: 'solid', focusVisible: true });
 
