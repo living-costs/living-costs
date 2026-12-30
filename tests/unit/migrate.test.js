@@ -46,6 +46,16 @@ test('step to 3 turns a Transfer-kind "Savings" category into a Variable Saving 
   assert.deepEqual(step.run({}), {});
 });
 
+test('step to 4 changes nothing', () => {
+  const step = STEPS[2];
+  assert.equal(step.to, 4);
+  const input = { categories: 'x', a: 1 };
+  const out = step.run(input);
+  assert.deepEqual(out, input);
+  assert.notEqual(out, input);
+  assert.deepEqual(step.run({}), {});
+});
+
 test('one step per version: STEPS[i].to is i + 2 and STEPS.length is DATA_VERSION - 1', () => {
   assert.equal(STEPS.length, DATA_VERSION - 1);
   STEPS.forEach((s, i) => assert.equal(s.to, i + 2));
