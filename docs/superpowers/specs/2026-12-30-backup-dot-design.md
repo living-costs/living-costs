@@ -8,16 +8,17 @@ Success: the dot shows exactly when a backup would save something the last one d
 
 ## What it does
 
-The Backup nav button shows a small dot after its label while there are changes that aren't backed up:
+The Backup nav button shows a small dot in its top-right corner while there are changes that aren't backed up:
 
 ```
-Set up   [ Accounts | Backup • ]     changes not backed up
-Set up   [ Accounts | Backup   ]     everything backed up
+Set up   [ Accounts | Backup˙]     changes not backed up
+Set up   [ Accounts | Backup ]     everything backed up
 ```
 
 - **On:** after any saved change to the user's data: importing or undoing an import, categories, buckets, rules, splits, transfer decisions, account changes, adding suggested categories, and Clear categorisation. One change is enough, and undoing it by hand doesn't turn the dot off.
 - **Not a change:** browsing, dismissing Help or the suggested categories notice, adding the default categories on a first visit, and automatic upgrades.
 - **Off:** after saving a backup, restoring one, or deleting all data. Cancelling the save dialog, or a failed save, leaves it on.
+- **Nothing moves (the owner's requirement):** the dot sits over the button's existing padding and takes up no space, so no nav button changes size or position when it appears or goes. It doesn't touch the label, including at 320px, where the padding is smaller.
 - **Look:** the existing blue accent, which has light and dark versions, and the contrasting colour while Backup is the current screen. At least 3:1 against the button in both themes. Yellow stays reserved for suggestions, where there is something to do.
 - **Not the dot alone:** the button's accessible name becomes "Backup, changes not backed up". The Backup screen says "Last backup: 03/12/2026. You've made changes since then." With no backup yet, it still says "Not backed up yet."
 - **Reloading** keeps the dot as it was.
@@ -55,4 +56,4 @@ How to know, also approved by the owner:
 - The flag's name, and how the store tells changes that count from those that don't. Touching any store other than settings is the natural test, with the first visit's default categories as the exception. Clear categorisation, restore and delete all replace everything, so each needs its own outcome above.
 - A change saved while the save dialog is open isn't in the file, so the backup must not turn the dot off in that case.
 - Unit tests: each on, off and not-a-change case, the flag's absence from backup files, and keeping it through an upgrade.
-- Browser tests: the dot and accessible name after an import, after a reload, after a cancelled save and after a backup; the Backup screen's wording; and the existing accessibility checks in both themes and at 320px.
+- Browser tests: every nav button's position and size is the same with and without the dot, at full width and 320px; the dot and accessible name after an import, after a reload, after a cancelled save and after a backup; the Backup screen's wording; and the existing accessibility checks in both themes and at 320px.
