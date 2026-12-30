@@ -61,3 +61,12 @@ for (const width of [1280, 320]) {
     expect([...heights]).toHaveLength(1);
   });
 }
+
+test('ticked boxes use the accent, not the browser blue', async ({ page }) => {
+  await page.goto('./');
+  const accent = () => page.evaluate(() => getComputedStyle(document.body).accentColor);
+  await page.getByRole('button', { name: 'Light', exact: true }).click();
+  expect(await accent()).toBe('rgb(123, 45, 128)');
+  await page.getByRole('button', { name: 'Dark', exact: true }).click();
+  expect(await accent()).toBe('rgb(223, 166, 227)');
+});

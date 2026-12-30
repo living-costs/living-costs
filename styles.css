@@ -17,6 +17,7 @@
   --soft: light-dark(#f4e8f5, #3a2540);
   --bar: light-dark(#b06bb5, #b57aba);
   --danger: light-dark(#a3182b, #ff9aa5);
+  accent-color: var(--accent);
   /* Yellow means a suggestion is waiting, and nothing else. */
   --attention: #f4b93a;
   --attention-ink: #2b1c00;

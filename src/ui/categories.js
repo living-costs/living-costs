@@ -287,7 +287,7 @@ function deletePanel(app, c, list) {
     panel.append(
       h('p', null, `Nothing uses ${c.name}, so nothing needs to move.`),
       h('div', { class: 'actions' },
-        h('button', { type: 'button', 'data-focus-key': 'delete-confirm', 'data-saves': true, onClick: () => remove() }, 'Yes, delete'),
+        h('button', { type: 'button', class: 'danger', 'data-focus-key': 'delete-confirm', 'data-saves': true, onClick: () => remove() }, 'Yes, delete'),
         h('button', { type: 'button', class: 'secondary', onClick: cancel }, 'Cancel')));
     return panel;
   }
@@ -306,7 +306,7 @@ function deletePanel(app, c, list) {
     field('Move its items to', target, { error: ui.deleteError }),
     h('div', { class: 'actions' },
       h('button', {
-        type: 'button', 'data-focus-key': 'delete-confirm', 'data-saves': true, onClick: () => remove(ui.deleteTarget || undefined),
+        type: 'button', class: 'danger', 'data-focus-key': 'delete-confirm', 'data-saves': true, onClick: () => remove(ui.deleteTarget || undefined),
       }, 'Delete and move'),
       h('button', { type: 'button', class: 'secondary', onClick: cancel }, 'Cancel')));
   return panel;

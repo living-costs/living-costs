@@ -192,6 +192,8 @@ test('delete all data starts afresh', async ({ page }) => {
     dialogs.push(`${dialog.type()}: ${dialog.message()}`);
     await (accept ? dialog.accept() : dialog.dismiss());
   });
+  // Red, so it can't be taken for Save a copy.
+  await expect(deleteButton(page)).toHaveCSS('color', 'rgb(163, 24, 43)');
   await deleteButton(page).click();
   expect(dialogs).toEqual([`confirm: ${DELETE_CONFIRM}`]);
   await expect(heading(page)).toHaveText('The app could not start');
