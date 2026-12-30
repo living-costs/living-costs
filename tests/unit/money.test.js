@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  currencyExponent, parseAmount, formatMoney, parseMoneyQuery, divRound, decimalString, withoutCurrencySymbol,
+  currencyExponent, parseAmount, formatMoney, parseMoneyQuery, divRound, decimalString, withoutCurrencySymbol, formatWhole,
 } from '../../src/money.js';
 
 test('parseAmount valid at exponent 2', () => {
@@ -110,4 +110,16 @@ test('withoutCurrencySymbol drops a leading £ and keeps the sign', () => {
   assert.equal(withoutCurrencySymbol('-£5'), '-5');
   assert.equal(withoutCurrencySymbol('60.69'), '60.69');
   assert.equal(withoutCurrencySymbol('60£'), '60£');
+});
+
+test('formatWhole: whole units, halves away from zero, and never a false zero', () => {
+  assert.equal(formatWhole(96030, 'GBP'), '£960');
+  assert.equal(formatWhole(1250, 'GBP'), '£13');
+  assert.equal(formatWhole(-1250, 'GBP'), '-£13');
+  assert.equal(formatWhole(30, 'GBP'), '<£1');
+  assert.equal(formatWhole(-30, 'GBP'), '<£1');
+  assert.equal(formatWhole(99, 'GBP'), '<£1');
+  assert.equal(formatWhole(100, 'GBP'), '£1');
+  assert.equal(formatWhole(0, 'GBP'), '£0');
+  assert.equal(formatWhole(1234, 'JPY'), 'JP¥1,234');
 });

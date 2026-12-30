@@ -161,7 +161,7 @@ export function renderExplorer(screen, app, o) {
     root.append(h('section', { 'aria-labelledby': 'explore-each-month' },
       h('h4', { id: 'explore-each-month' }, 'Each month'),
       monthGrid({
-        prefix: 'explore', series: contents.accounts, money, pressed: view.month,
+        prefix: 'explore', series: contents.accounts, currency, money, pressed: view.month,
         label: (accountId) => {
           const a = sums.get(accountId);
           return `${accountNames.get(accountId) ?? ''}: ${a ? outAndIn(a, money) : ''}`;

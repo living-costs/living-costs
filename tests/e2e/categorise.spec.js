@@ -255,8 +255,21 @@ test('each month: press a month, move a row out, see the figures change and the 
   await expect(cells.getByRole('button')).toHaveCount(12);
   const june = cells.getByRole('button', { name: /^Jun 2026/ });
   // 650.00 + 73.92 + 66.61 + 81.23 + 88.54
-  await expect(june).toHaveText('Jun 2026£960.30, unusual');
+  await expect(june).toHaveAccessibleName('Jun 2026 £960.30, unusual');
   await expect(june).toHaveClass(/unusual/);
+  // Whole pounds to look at, the exact amount on hover and on keyboard focus.
+  await expect(june.locator('.whole')).toHaveText('£960');
+  const exact = june.locator('.exact');
+  await expect(exact).toHaveText('£960.30');
+  await expect(exact).toBeHidden();
+  await june.hover();
+  await expect(exact).toBeVisible();
+  await page.mouse.move(0, 0);
+  await expect(exact).toBeHidden();
+  await cells.getByRole('button', { name: /^May 2026/ }).focus();
+  await page.keyboard.press('Tab');
+  await expect(june).toBeFocused();
+  await expect(exact).toBeVisible();
   const before = await summary(page).textContent();
   const rows = months.getByRole('region', { name: 'Matching transactions' }).locator('tbody tr');
   await expect(rows).toHaveCount(0);
@@ -269,7 +282,7 @@ test('each month: press a month, move a row out, see the figures change and the 
   const big = rows.filter({ hasText: '-£650.00' });
   const select = big.getByLabel('Counts as for CARD PURCHASE TESCO STORES 2041 on 13/06/2026');
   await select.selectOption({ label: 'Gifts' });
-  await expect(june).toHaveText('Jun 2026£310.30');
+  await expect(june).toHaveAccessibleName('Jun 2026 £310.30');
   await expect(june).not.toHaveClass(/unusual/);
   await expect(rows).toHaveCount(5);
   await expect(big.locator('.source')).toHaveText('override');
@@ -278,7 +291,7 @@ test('each month: press a month, move a row out, see the figures change and the 
   await expect(cardHeading(page)).toHaveText('Tesco Stores');
 
   await select.selectOption({ label: "Use bucket's category (none)" });
-  await expect(june).toHaveText('Jun 2026£960.30, unusual');
+  await expect(june).toHaveAccessibleName('Jun 2026 £960.30, unusual');
   await expect(summary(page)).toHaveText(before ?? '');
   expect(await readStore(page, 'overrides')).toHaveLength(0);
 

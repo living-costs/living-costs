@@ -86,6 +86,20 @@ export function formatMoney(minor, currency) {
 }
 
 /**
+ * Money rounded to whole units for a small label, such as £960. An amount under one unit is <£1,
+ * so it is never shown as nothing.
+ * @param {number} minor
+ * @param {string} currency
+ * @returns {string}
+ */
+export function formatWhole(minor, currency) {
+  const unit = 10 ** currencyExponent(currency);
+  const nf = new Intl.NumberFormat('en-GB', { style: 'currency', currency, maximumFractionDigits: 0 });
+  if (minor !== 0 && Math.abs(minor) < unit) return `<${nf.format(1)}`;
+  return nf.format(divRound(minor, unit));
+}
+
+/**
  * Parse search input such as "£60.69" or "-60" to an absolute minor amount.
  * @param {string} text
  * @param {number} exponent

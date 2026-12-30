@@ -252,7 +252,7 @@ function eachMonth(app, bucket, count, months) {
   const section = h('section', { 'aria-labelledby': 'card-each-month' },
     h('h4', { id: 'card-each-month' }, 'Each month'),
     monthGrid({
-      prefix: 'card', series: months.accounts, pressed: ui.month,
+      prefix: 'card', series: months.accounts, pressed: ui.month, currency,
       money: (minor) => formatMoney(minor, currency),
       label: (accountId) => accountNames.get(accountId) ?? '',
       onToggle: (next) => { ui.month = next; app.rerender(); },

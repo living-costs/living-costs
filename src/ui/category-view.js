@@ -142,7 +142,7 @@ export function renderCategoryView(screen, app, categoryId, onBack, range = null
   root.append(h('section', { 'aria-labelledby': 'category-each-month' },
     h('h4', { id: 'category-each-month' }, 'Each month'),
     monthGrid({
-      prefix: 'category', series: detail.accounts, money, pressed: view.month,
+      prefix: 'category', series: detail.accounts, currency: detail.currency, money, pressed: view.month,
       label: (accountId) => {
         const share = money(shares.get(accountId) ?? 0);
         return `${accountNames.get(accountId) ?? ''}: ${annual ? `${share} a year` : share}`;

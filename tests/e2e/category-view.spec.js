@@ -105,7 +105,7 @@ test('Groceries shows one row of month cells per account, with not covered month
   await expect(page.locator('#screen .month-cells')).toHaveCount(2);
   const bankB = page.getByRole('group', { name: /^Bank B joint: / });
   await expect(bankB.locator('.uncovered')).toHaveCount(9);
-  await expect(bankB.locator('.uncovered').first()).toContainText('not covered');
+  await expect(bankB.locator('.uncovered').first()).toContainText('Not covered');
   await expect(bankB.getByRole('button')).toHaveCount(3);
   const bankA = page.getByRole('group', { name: /^Bank A current: / });
   await expect(bankA.locator('.uncovered')).toHaveCount(0);
@@ -122,7 +122,12 @@ test('Groceries shows one row of month cells per account, with not covered month
   // The large June shop makes June unusual, and says so.
   const june = bankA.getByRole('button', { name: /^Jun 2026/ });
   await expect(june).toHaveClass(/unusual/);
-  await expect(june).toContainText(', unusual');
+  await expect(june).toHaveAccessibleName(/, unusual$/);
+  // Both accounts' bars are on one scale.
+  const height = (/** @type {import('@playwright/test').Locator} */ l) => l.locator('.month-bar').evaluate((el) => el.getBoundingClientRect().height);
+  const [a, b] = [bankA, bankB].map((g) => g.getByRole('button', { name: /^Oct 2026/ }));
+  const amount = async (/** @type {import('@playwright/test').Locator} */ l) => minor((await l.locator('.exact').textContent()) ?? '');
+  expect(await height(a) / await height(b)).toBeCloseTo(await amount(a) / await amount(b), 0);
 });
 
 test('month filter combines with search', async () => {
@@ -149,7 +154,7 @@ test('month filter combines with search', async () => {
 
 test('splitting a transaction out updates the month cell, and the split row says which part counts', async () => {
   const june = page.getByRole('group', { name: /^Bank A current: / }).getByRole('button', { name: /^Jun 2026/ });
-  const juneTotal = async () => minor((await june.textContent() ?? '').replace('Jun 2026', '').replace(', unusual', ''));
+  const juneTotal = async () => minor((await june.locator('.visually-hidden').textContent() ?? '').replace('Jun 2026 ', '').replace(', unusual', ''));
   const before = await juneTotal();
   const search = page.getByLabel('Search transactions');
   await search.fill('650.00');
@@ -181,7 +186,7 @@ test('splitting a transaction out updates the month cell, and the split row says
 
 test('moving a row to another category removes it and puts focus on Transactions', async () => {
   const june = page.getByRole('group', { name: /^Bank A current: / }).getByRole('button', { name: /^Jun 2026/ });
-  const juneTotal = async () => minor((await june.textContent() ?? '').replace('Jun 2026', '').replace(', unusual', ''));
+  const juneTotal = async () => minor((await june.locator('.visually-hidden').textContent() ?? '').replace('Jun 2026 ', '').replace(', unusual', ''));
   const before = await juneTotal();
   const all = await listRows().count();
   expect(all).toBeGreaterThan(1);

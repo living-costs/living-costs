@@ -410,32 +410,71 @@ table.typical td.change, table.summary-compare td.change { font-weight: 600; }
 button.secondary[aria-pressed="true"] { background: var(--accent); color: var(--on-accent); }
 button.link[aria-pressed="true"] { background: var(--accent); color: var(--on-accent); padding-inline: 0.5rem; }
 .account-share { margin: 0.5rem 0 0.25rem; font-weight: 600; }
-/* Each month: one grid for all accounts, so a month's cells line up and each column is as wide
-   as its widest cell. Too wide for the window, it scrolls sideways like the accounts table. */
+/* Each month as a bar: one grid for all accounts, so a month's cells line up. Too wide for the
+   window, it scrolls sideways like the accounts table. */
 .month-grid {
   display: grid;
-  grid-template-columns: repeat(attr(data-months type(<integer>), 12), max-content);
-  column-gap: 0.25rem;
+  grid-template-columns: repeat(attr(data-months type(<integer>), 12), minmax(max-content, 4.5rem));
+  column-gap: 0.125rem;
   overflow-x: auto;
   max-width: 100%;
-  /* Keeps the visually hidden ", unusual" text inside the scroll box, not widening the page. */
+  /* Keeps visually hidden text and the exact amounts inside the scroll box, not widening the page. */
   position: relative;
   /* Room for the 3px focus ring, which the scroll box would otherwise clip. */
-  padding: 4px;
+  padding: 5px;
 }
 .month-grid > * { grid-column: 1 / -1; }
 .month-cells { display: grid; grid-template-columns: subgrid; margin: 0.25rem 0 0.5rem; }
 .month-cells > * {
-  min-width: 5.5rem;
-  padding: 0.125rem 0.5rem;
-  text-align: center;
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;
+  min-width: 2.75rem;
+  padding: 0.25rem 0.125rem;
+  border: 0;
+  border-radius: 7px;
+  color: var(--muted);
+  font-size: 0.8125rem;
+  font-weight: 400;
   line-height: 1.3;
   font-variant-numeric: tabular-nums;
 }
-.month-cells .uncovered { border: 1px dashed var(--control); border-radius: 7px; }
-.month-cells .unusual { font-weight: 700; border-width: 2px; }
-.month-cells .partial { border-style: dotted; }
-.month-cells .part { font-size: 0.875em; }
+.month-cells button { background: none; }
+.month-cells .amount { position: relative; align-self: stretch; color: var(--ink); }
+.month-cells .when { display: grid; justify-items: center; }
+/* Always there, so the bars stand level whether or not the year shows. */
+.month-cells .year { min-height: 1.3em; }
+/* The border keeps the bars visible in forced colours. */
+.month-bar { width: calc(100% - 0.375rem); max-width: 2.5rem; margin: 0.125rem 0 0.25rem; border: 1px solid var(--bar); border-radius: 3px 3px 0 0; background: var(--bar); }
+.unusual .month-bar { border-width: 2px; background: none; }
+.unusual .whole { font-weight: 700; }
+.partial .month-bar { background: repeating-linear-gradient(45deg, var(--bar) 0 3px, transparent 3px 6px); }
+/* Money the other way, such as a refund: a height would read as spending. */
+.month-bar.stub { height: 4px; background: none; }
+.month-cells button[aria-pressed="true"] { background: var(--soft); }
+.month-cells button[aria-pressed="true"]:not(:focus-visible) { outline: 2px solid var(--accent); }
+.month-cells .uncovered { justify-content: space-between; border: 1px dashed var(--control); }
+.uncovered .gap { width: min-content; margin-block: auto; text-align: center; }
+/* The exact amount, over the rounded one, so nothing moves. The end cells keep it inside the box. */
+.month-cells .exact {
+  position: absolute;
+  z-index: 1;
+  top: -3px;
+  left: 50%;
+  translate: -50%;
+  display: none;
+  padding: 0.125rem 0.375rem;
+  border: 1px solid var(--control);
+  border-radius: 7px;
+  background: var(--surface);
+  color: var(--ink);
+  white-space: nowrap;
+}
+.month-cells > :first-child .exact { left: 0; translate: none; }
+.month-cells > :last-child .exact { left: auto; right: 0; translate: none; }
+.month-cells button:is(:hover, :focus-visible) .exact { display: block; }
 /* Muted, but no further than WCAG AA contrast allows: at .6 the bucket name and muted text fail it. */
 tr.stopped { opacity: .75; }
 .visually-hidden {

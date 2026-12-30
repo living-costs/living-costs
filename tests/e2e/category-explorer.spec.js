@@ -72,11 +72,14 @@ test('Big one-offs opens with its summary, 12 months and its bucket', async () =
 
 test('pressing a month, then the bucket, narrows the list', async () => {
   const dec = monthButton('Dec 2025');
-  await expect(dec).toContainText('£0.00');
+  await expect(dec).toHaveAccessibleName('Dec 2025 £0.00');
   await dec.click();
   await expect(dec).toHaveAttribute('aria-pressed', 'true');
   await expect(page.getByText('No transactions match.')).toBeVisible();
   const jan = monthButton('Jan 2026');
+  // Spending is a minus amount here, and still draws a bar.
+  await expect(jan).toHaveAccessibleName('Jan 2026 -£2,400.00');
+  expect((await jan.locator('.month-bar').boundingBox())?.height).toBeGreaterThan(20);
   await jan.click();
   await expect(jan).toHaveAttribute('aria-pressed', 'true');
   await expect(listRows()).toHaveCount(1);
@@ -158,7 +161,7 @@ test('Groceries over two accounts: labelled rows, not covered months, and 320px 
   await expect(page.locator('#screen .month-cells')).toHaveCount(2);
   const bankB = page.getByRole('group', { name: /^Bank B joint: / });
   await expect(bankB.locator('.uncovered')).toHaveCount(9);
-  await expect(bankB.locator('.uncovered').first()).toContainText('not covered');
+  await expect(bankB.locator('.uncovered').first()).toContainText('Not covered');
   await page.setViewportSize({ width: 320, height: 640 });
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
   await expectNoAxeViolations(page);
