@@ -132,6 +132,17 @@ nav button:focus-visible { z-index: 2; }
   color: var(--attention-bg);
 }
 .nav-row button[aria-current="page"] .count { background: var(--attention-bg); color: var(--attention-text); }
+/* Changes not backed up: a dot in the corner, over the padding, so no button moves or resizes. */
+.nav-row button.unbacked::after {
+  content: "";
+  position: absolute;
+  top: 2px;
+  right: 2px;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentColor;
+}
 
 :focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
 

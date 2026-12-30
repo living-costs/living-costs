@@ -32,7 +32,7 @@ export function reset() {
  */
 export function render(root, app) {
   const heading = h('h2', { tabindex: '-1' }, 'Backup');
-  const last = app.store.state.settings.lastBackupAt;
+  const { lastBackupAt: last, unbackedChanges } = app.store.state.settings;
   const lastShown = last ? formatLocalDate(last) : '';
   const input = h('input', {
     type: 'file', accept: '.json,application/json', 'data-focus-key': 'backup-restore',
@@ -40,7 +40,8 @@ export function render(root, app) {
   });
   root.append(
     heading,
-    h('p', { id: 'backup-last' }, lastShown ? `Last backup: ${lastShown}` : 'Not backed up yet.'),
+    h('p', { id: 'backup-last' }, lastShown
+      ? `Last backup: ${lastShown}${unbackedChanges ? ". You've made changes since then." : ''}` : 'Not backed up yet.'),
     help("A backup holds everything you've set up and every transaction you've imported, so restoring it needs no re-importing."),
     h('p', { class: 'banner' }, WARNING),
     h('div', { class: 'actions' },
@@ -84,14 +85,14 @@ export function render(root, app) {
 function save(app, root, focusTo) {
   return whileSaving(root, async () => {
     const now = new Date();
-    const savedAt = app.store.userChanges;
+    const changesInFile = app.store.userChanges;
     const text = JSON.stringify(buildBackup(app.store.state, now), null, 2);
     const outcome = await writeFile(backupFileName(now), text);
     if (outcome === 'cancelled') return;
     const status = outcome === 'fallback' ? 'Backup saved to your Downloads folder instead.' : 'Backup saved.';
     view = { status, errors: [] };
     // Other screens still work while the save dialog is open. A change made then isn't in the file.
-    const unbackedChanges = app.store.userChanges !== savedAt;
+    const unbackedChanges = app.store.userChanges !== changesInFile;
     await app.store.apply({ put: { settings: [{ ...app.store.state.settings, lastBackupAt: now.toISOString(), unbackedChanges }] } });
   }, focusTo);
 }

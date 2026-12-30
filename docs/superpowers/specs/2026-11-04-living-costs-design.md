@@ -93,7 +93,7 @@ Rule           { id, pattern, matchType, amountMinor?, expected?: { count, perio
 Category       { id, name, kind, budgetType?, defaultId? }
 Override       { fingerprint, categoryId? , splits?: [{ amountMinor, categoryId }], unusualDismissed? }
 TransferPair   { fingerprintA, fingerprintB, status: confirmed | rejected }
-Settings       { offeredDefaultIds[], lastBackupAt?, schemaVersion }
+Settings       { offeredDefaultIds[], lastBackupAt?, unbackedChanges?, schemaVersion }
 ```
 
 - **Money:** `amountMinor` is an integer. Debits are negative and credits positive, whatever the source file's convention. Minor units come from the currency's exponent (GBP is 2), and no floats are used anywhere in parsing or arithmetic.
@@ -375,7 +375,7 @@ As in `CLAUDE.md`, with these additions:
 
 ## Screens
 
-There's a simple top navigation (owner's design). The three main screens, Help, Typical month and Categorise, are full-size tabs along the bottom of the header. The other six are smaller buttons in two labelled groups on the title row: **Explore** (Buckets, Transactions, Transfers, Categories) and **Set up** (Accounts, Backup). The owner chose the Explore name and moved Categories into it. Only the current screen is highlighted. While transfer suggestions remain, the Transfers button is yellow and shows their count, read as "Transfers, 3 suggestions". The Categorise tab shows the categorised percent from the Categorise screen, as "Categorise (at 56%)". It's hidden whenever that screen hides it. Both are refreshed on every redraw.
+There's a simple top navigation (owner's design). The three main screens, Help, Typical month and Categorise, are full-size tabs along the bottom of the header. The other six are smaller buttons in two labelled groups on the title row: **Explore** (Buckets, Transactions, Transfers, Categories) and **Set up** (Accounts, Backup). The owner chose the Explore name and moved Categories into it. Only the current screen is highlighted. While transfer suggestions remain, the Transfers button is yellow and shows their count, read as "Transfers, 3 suggestions". While there are changes that aren't backed up, the Backup button has a small dot in its corner, read as "Backup, changes not backed up". It takes up no space, so no button moves. See `2026-12-30-backup-dot-design.md`. The Categorise tab shows the categorised percent from the Categorise screen, as "Categorise (at 56%)". It's hidden whenever that screen hides it. Both are refreshed on every redraw.
 
 
 - **Help:** the first panel (owner's request). It's a short, plain page covering:

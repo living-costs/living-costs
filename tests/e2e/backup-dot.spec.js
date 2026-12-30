@@ -4,7 +4,8 @@ import { test, expect } from '@playwright/test';
 import fs from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import {
-  trackCspViolations, importFiles, openScreen, readStore, withExtraDefaults, FIXTURE_ACCOUNTS,
+  trackCspViolations, importFiles, openScreen, readStore, patchSettings, withExtraDefaults, navButton,
+  expectNoAxeViolations, FIXTURE_ACCOUNTS,
 } from './helpers.js';
 
 const SCREENS = [
@@ -29,7 +30,11 @@ async function firstVisit(page) {
   await expect(heading(page)).toHaveText('Help');
 }
 
-/** Change Insurance's budget type on Categories, and wait until it is stored. @param {Page} page @param {string} [label] */
+/**
+ * Change Insurance's budget type on Categories, and wait until it is stored.
+ * @param {Page} page
+ * @param {string} [label]
+ */
 async function changeInsurance(page, label = 'Variable') {
   await openScreen(page, 'Categories');
   await page.getByLabel('Budget type for Insurance').selectOption({ label });
@@ -143,4 +148,93 @@ test('restore and delete all clear the flag', async ({ page }) => {
   await page.getByRole('button', { name: 'Delete loaded data', exact: true }).click();
   await expect(page.getByRole('status').filter({ hasText: 'All data deleted.' })).toBeVisible();
   expect(await flag(page)).toBeUndefined();
+});
+
+/** Today as the Backup screen shows it. @param {Page} page */
+const todayShown = (page) => page.evaluate(() => {
+  const d = new Date();
+  const pad = (/** @type {number} */ n) => String(n).padStart(2, '0');
+  return `${pad(d.getDate())}/${pad(d.getMonth() + 1)}/${d.getFullYear()}`;
+});
+
+test('the dot is shown and named', async ({ page }) => {
+  await page.addInitScript(noPicker);
+  await firstVisit(page);
+  const backup = navButton(page, 'Backup');
+  await expect(backup).not.toHaveClass(/\bunbacked\b/);
+  await expect(backup).toHaveAccessibleName('Backup');
+
+  const expectDot = async () => {
+    await expect(backup).toHaveClass(/\bunbacked\b/);
+    await expect(backup).toHaveAccessibleName('Backup, changes not backed up');
+  };
+  await changeInsurance(page);
+  await expectDot();
+  await page.reload();
+  await expectDot();
+  await openScreen(page, 'Backup');
+  await expect(page.locator('#backup-last')).toHaveText('Not backed up yet.');
+
+  await saveBackup(page);
+  const shown = await todayShown(page);
+  await expect(backup).not.toHaveClass(/\bunbacked\b/);
+  await expect(backup).toHaveAccessibleName('Backup');
+  await expect(page.locator('#backup-last')).toHaveText(`Last backup: ${shown}`);
+
+  await changeInsurance(page, 'Fixed');
+  await expectDot();
+  await openScreen(page, 'Backup');
+  await expect(page.locator('#backup-last')).toHaveText(`Last backup: ${shown}. You've made changes since then.`);
+});
+
+test('the dot never moves a nav button', async ({ page }) => {
+  await firstVisit(page);
+  const boxes = () => page.evaluate(() => [...document.querySelectorAll('nav button')].map((b) => {
+    const { x, y, width, height } = b.getBoundingClientRect();
+    return { name: b.textContent, x, y, width, height };
+  }));
+  for (const viewport of [{ width: 1280, height: 720 }, { width: 320, height: 640 }]) {
+    await page.setViewportSize(viewport);
+    for (const screen of ['Help', 'Backup']) {
+      /** @param {boolean} on */
+      const measure = async (on) => {
+        await patchSettings(page, { unbackedChanges: on });
+        await page.reload();
+        await openScreen(page, screen);
+        await expect(navButton(page, 'Backup')).toHaveAccessibleName(on ? 'Backup, changes not backed up' : 'Backup');
+        return boxes();
+      };
+      const off = await measure(false);
+      expect(off.length).toBeGreaterThan(9);
+      expect(await measure(true), `${screen} at ${viewport.width}px`).toEqual(off);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(viewport.width);
+    }
+  }
+});
+
+test('the dot stands out in both themes', async ({ page }) => {
+  await firstVisit(page);
+  await patchSettings(page, { unbackedChanges: true });
+  for (const colorScheme of /** @type {const} */ (['light', 'dark'])) {
+    await page.emulateMedia({ colorScheme });
+    await page.reload();
+    for (const screen of ['Help', 'Backup']) {
+      await openScreen(page, screen);
+      const { width, ratio } = await navButton(page, 'Backup').evaluate((button) => {
+        const dot = getComputedStyle(button, '::after');
+        /** WCAG relative luminance of an rgb() colour. @param {string} rgb */
+        const luminance = (rgb) => {
+          const [r, g, b] = (rgb.match(/[\d.]+/g) ?? []).map(Number)
+            .map((v) => v / 255).map((v) => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4));
+          return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+        };
+        const [hi, lo] = [luminance(dot.backgroundColor), luminance(getComputedStyle(button).backgroundColor)]
+          .sort((x, y) => y - x);
+        return { width: dot.width, ratio: (hi + 0.05) / (lo + 0.05) };
+      });
+      expect(width, `${screen}, ${colorScheme}`).toBe('6px');
+      expect(ratio, `${screen}, ${colorScheme}`).toBeGreaterThanOrEqual(3);
+      await expectNoAxeViolations(page);
+    }
+  }
 });
