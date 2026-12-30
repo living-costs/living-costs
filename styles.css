@@ -219,6 +219,9 @@ input[type="file"]:not(:disabled)::file-selector-button { cursor: pointer; }
 /* Help: fixed text that explains a screen or control. Quieter than text about the user's data. */
 .help { color: var(--muted); font-size: 0.93rem; }
 .help-group { margin: 1rem 0; }
+.help-group > p { margin: 0 0 0.25rem; }
+/* Under a title, it belongs to the title. */
+.titlebar + .help-group { margin-top: -0.75rem; }
 .field .help { margin: 0.25rem 0 0; }
 /* A checkbox's hint lines up with its label text: the box's width plus the gap. */
 .field > .choice + .help { margin-left: 2rem; }
@@ -231,6 +234,8 @@ input[type="text"], input[type="search"], input[type="date"], select {
   background: var(--surface);
   color: var(--ink);
 }
+/* Chrome's own grey is too faint on the dark theme. */
+::placeholder { color: var(--muted); opacity: 1; }
 /* Chrome's native arrow sits against the border, so draw our own: two sides of a small turned box.
    No image, so nothing for the CSP or the scanner. */
 select { appearance: none; padding-right: 2.1rem; }
@@ -283,8 +288,16 @@ tbody tr:hover > * { background: var(--soft); }
 .scroll th, .scroll td { white-space: nowrap; overflow-wrap: normal; }
 
 /* Categories */
+table.categories { width: 100%; margin: 0; }
+table.categories td, table.categories tr:not(.group) > th { vertical-align: middle; }
+/* Bold names open. A category with nothing in it doesn't. */
+table.categories tbody th { font-weight: 400; }
+table.categories .group > th { font-weight: 600; padding-top: 1.25rem; color: var(--muted); font-size: 0.875rem; }
+table.categories tbody:nth-child(2) .group > th { padding-top: 0.5rem; }
+table.categories tbody .group:hover > * { background: none; }
+.row > .actions { flex-basis: 100%; }
 .row-actions { display: flex; flex-wrap: wrap; gap: 0.5rem; }
-.inline-form .name-input { width: 14rem; }
+.inline-form .name-input { width: 14rem; margin-bottom: 0.5rem; }
 .inline-form .error { white-space: normal; }
 /* Help panels: two side by side when there is room, stacked when not. */
 .guides { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(20rem, 100%), 1fr)); gap: 1rem; max-width: 64rem; margin-top: 0.75rem; }
@@ -354,7 +367,15 @@ button.pick.suggested:not(:disabled):hover { background: var(--attention); }
 
 /* Transactions */
 .filters { align-items: flex-start; }
-.counts-as { display: flex; flex-wrap: wrap; align-items: center; gap: 0.25rem 0.5rem; }
+.counts-as .detail { padding: 0.25rem 0 0 0.375rem; }
+/* One width, so their chevrons line up. */
+.counts-as .select-box { width: 20rem; max-width: none; }
+.counts-as select { width: 100%; }
+table.transactions td > .source { display: block; padding: 0.2rem 0.4375rem; }
+table.transactions { width: 100%; }
+table.transactions td { vertical-align: top; }
+/* The text beside a dropdown sits level with the dropdown's. */
+table.transactions td:not(:last-child) { padding-top: 0.6rem; }
 dialog {
   max-width: min(40rem, calc(100vw - 2rem));
   border: 1px solid var(--control);
@@ -369,15 +390,36 @@ dialog h3 { margin-top: 0; }
 /* Buckets */
 /* Matches a sibling field's label line plus its gap, so the toggle lines up with the inputs. */
 .field.toggle { padding-top: calc(1.5em + 0.375rem); }
-/* Buckets' Show: a label like a field's, above the joined buttons the nav groups use. */
-.show-filter > span { display: block; font-weight: 600; margin-bottom: 0.375rem; }
 /* On a screen, not the nav, so the usual 32px target. */
 .show-filter .nav-row button { min-height: 32px; }
 .field.toggle > label.choice { font-weight: normal; }
 table.buckets td, table.buckets th { vertical-align: middle; }
-table.buckets input.select { width: 1.5rem; height: 1.5rem; min-height: 0; margin: 0; }
-/* Suggested column: the chip on the left, Accept at the cell's right edge, so the buttons line up. */
-table.buckets .suggestion { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.5rem; }
+table.buckets input.select { display: block; width: 1.5rem; height: 1.5rem; min-height: 0; margin: 0; }
+table.buckets { width: 100%; margin-bottom: 0; }
+/* A suggestion, in the Category column: the chip, then its buttons at the cell's right edge, so
+   they line up down the column. */
+table.buckets .suggestion { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0 1rem; min-width: 19rem; }
+table.buckets .suggestion .row-actions { gap: 1rem; }
+button.link.quiet { color: var(--ink); font-weight: 400; }
+/* Stuck to the bottom of the window, so ticking moves no row and the bar is always in view. */
+.merge-bar.showing {
+  position: sticky;
+  bottom: 0.5rem;
+  z-index: 1;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 1rem;
+  margin-top: 0.75rem;
+  padding: 0.5rem 1rem;
+  border: 1px solid var(--control);
+  border-radius: 7px;
+  background: var(--soft);
+}
+/* Room for the bar, so tabbing to a row never leaves it behind. */
+:root:has(.merge-bar.showing) { scroll-padding-bottom: 5rem; }
+@media (max-width: 30rem) { :root:has(.merge-bar.showing) { scroll-padding-bottom: 8rem; } }
+.merge-bar p { margin: 0; font-weight: 600; }
 
 /* Typical month */
 hgroup p { margin: 0 0 0.5rem; }
@@ -544,7 +586,13 @@ tr.stopped { opacity: .75; }
 .titlebar > * { margin-block: 0; }
 /* One line of filters above a list. */
 .toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 0.75rem 1rem; margin-bottom: 1rem; }
-.toolbar .field { margin: 0; }
+.toolbar input.search { width: 18.5rem; }
+.view-heading + .toolbar { margin-top: 1rem; }
+.toolbar select { width: 11rem; }
+/* A date's label is beside it, so all the filters share a line. */
+.toolbar .field:has(input[type="date"]) { display: flex; align-items: center; gap: 0.5rem; }
+.toolbar .field:has(input[type="date"]) > label { margin: 0; font-weight: 500; }
+.toolbar .field { margin: 0; min-width: 0; max-width: 100%; }
 #typical-window { margin: 0; font-size: 1.15rem; font-weight: 600; }
 details > summary { cursor: pointer; color: var(--accent); font-weight: 600; font-size: 0.93rem; }
 .summary-panel details { margin-top: 1rem; }

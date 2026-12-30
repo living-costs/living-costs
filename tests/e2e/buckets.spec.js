@@ -57,17 +57,17 @@ test.afterEach(async ({ page }) => {
   expect(await page.evaluate(() => window.__csp)).toEqual([]);
 });
 
-test('category choices are in name order, with (none) last', async ({ page }) => {
+test('category choices are in name order, with no category last', async ({ page }) => {
   const names = (await readStore(page, 'categories')).map((c) => c.name)
     .sort((a, b) => a.localeCompare(b, 'en-GB', { sensitivity: 'base' }));
+  await expect(category(page, 'Market Stall').locator('option')).toHaveText([...names, 'Choose a category']);
+  // With one chosen, the last choice takes it away again.
+  await category(page, 'Market Stall').selectOption({ label: 'Groceries' });
   await expect(category(page, 'Market Stall').locator('option')).toHaveText([...names, '(none)']);
 });
 
 test('filter and search', async ({ page }) => {
-  // The window the totals cover (status), and that a drill-in shows everything (help).
-  await expect(page.locator('#buckets-window')).toHaveText(
-    /^Totals and counts cover [A-Z][a-z]{2} \d{4}( to [A-Z][a-z]{2} \d{4})?\.$/);
-  await expect(page.locator('.help', { hasText: 'Opening a bucket shows all its transactions.' })).toBeVisible();
+  await expect(page.locator('#buckets-window')).toHaveText(/^Totals for [A-Z][a-z]{2} \d{4}( to [A-Z][a-z]{2} \d{4})?$/);
   const buckets = await readStore(page, 'buckets');
   // One header row plus one row per bucket.
   await expect(page.getByRole('table').getByRole('row')).toHaveCount(buckets.length + 1);
@@ -104,7 +104,7 @@ test('filter and search', async ({ page }) => {
   await category(page, 'Farm Shop').focus();
   await category(page, 'Farm Shop').selectOption({ label: 'Groceries' });
   await expect(nameButton(page, 'Farm Shop')).toHaveCount(0);
-  await expect(page.locator('#screen select:focus')).toHaveAttribute('aria-label', /^Category for /);
+  await expect(page.locator('#screen :focus')).toHaveAttribute('aria-label', /^(Category|Accept .+) for /);
 
   // The search and filter survive leaving the screen.
   await search(page).fill('stall');
@@ -146,7 +146,7 @@ test('changing a category saves it and keeps focus', async ({ page }) => {
   expect((await farm()).categoryId).toBe(groceries.id);
 
   await category(page, 'Farm Shop').selectOption({ label: '(none)' });
-  await expect(category(page, 'Farm Shop').locator('option:checked')).toHaveText('(none)');
+  await expect(category(page, 'Farm Shop').locator('option:checked')).toHaveText('Choose a category');
   await expect(category(page, 'Farm Shop')).toBeFocused();
   await expect.poll(async () => 'categoryId' in (await farm())).toBe(false);
 });
@@ -166,9 +166,57 @@ test('two quick category changes save the second', async ({ page }) => {
   await expect(category(page, 'Farm Shop').locator('option:checked')).toHaveText('Eating out');
 });
 
-test('merge', async ({ page }) => {
-  const merge = page.getByRole('button', { name: 'Merge selected…' });
+test('the merge bar shows once something is ticked', async ({ page }) => {
+  const merge = page.getByRole('button', { name: 'Merge…' });
+  const clear = page.getByRole('button', { name: 'Clear', exact: true });
+  const status = page.locator('#buckets-selected');
+  await expect(status).toHaveText('');
+  await expect(merge).toHaveCount(0);
+  await expect(clear).toHaveCount(0);
+  // The same live region throughout, so a change in it is announced.
+  await status.evaluate((el) => { /** @type {any} */ (window).__status = el; });
+  await page.getByLabel('Select Market Stall').check();
+  await expect(status).toHaveText('1 bucket selected');
   await expect(merge).toBeDisabled();
+  await page.getByLabel('Select Farm Shop').check();
+  await expect(status).toHaveText('2 buckets selected');
+  await expect(merge).toBeEnabled();
+  await expect(page.getByLabel('Select Farm Shop')).toBeFocused();
+  expect(await status.evaluate((el) => el === /** @type {any} */ (window).__status)).toBe(true);
+  await expectNoAxeViolations(page);
+  await clear.click();
+  await expect(page.getByRole('checkbox', { checked: true })).toHaveCount(0);
+  await expect(merge).toHaveCount(0);
+  await expect(status).toHaveText('');
+  await expect(search(page)).toBeFocused();
+});
+
+test('ticking a bucket moves no row, and the merge bar stays in view without covering focus', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 500 });
+  const boxes = page.getByRole('checkbox');
+  const top = async (i) => (await boxes.nth(i).boundingBox())?.y;
+  await boxes.first().scrollIntoViewIfNeeded();
+  const before = await top(1);
+  await boxes.first().check();
+  const bar = page.locator('.merge-bar');
+  await expect(bar).toBeInViewport({ ratio: 1 });
+  expect(await top(1)).toBe(before);
+  // Tab through a windowful of rows: none is hidden behind the bar.
+  for (let i = 0; i < 40; i++) {
+    await page.keyboard.press('Tab');
+    const clear = await page.evaluate(() => {
+      const el = /** @type {HTMLElement} */ (document.activeElement);
+      const b = /** @type {HTMLElement} */ (document.querySelector('.merge-bar'));
+      return b.contains(el) || !el.closest('#screen') || el.getBoundingClientRect().bottom <= b.getBoundingClientRect().top;
+    });
+    expect(clear, `tab ${i + 1}`).toBe(true);
+  }
+  await expect(bar).toBeInViewport({ ratio: 1 });
+});
+
+test('merge', async ({ page }) => {
+  const merge = page.getByRole('button', { name: 'Merge…' });
+  await expect(merge).toHaveCount(0);
   const before = minor(await total(page, 'Market Stall').textContent()) + minor(await total(page, 'Farm Shop').textContent());
   expect(before).not.toBe(0);
   await category(page, 'Market Stall').selectOption({ label: 'Groceries' });
@@ -204,7 +252,7 @@ test('merge', async ({ page }) => {
   await expect(row(page, 'Farm Shop')).toHaveCount(1);
   await expect(total(page, 'Farm Shop')).toHaveText(pounds(before));
   await expect(category(page, 'Farm Shop').locator('option:checked')).toHaveText('Groceries');
-  await expect(merge).toBeDisabled();
+  await expect(merge).toHaveCount(0);
   await expect(nameButton(page, 'Farm Shop')).toBeFocused();
 
   const buckets = await readStore(page, 'buckets');
@@ -236,7 +284,7 @@ test('drill in', async ({ page }) => {
   await countsAs.focus();
   await countsAs.selectOption({ label: 'Gifts' });
   await expect(page.getByRole('heading', { name: 'Amazon.co.uk', level: 3 })).toBeVisible();
-  await expect(page.getByRole('row').nth(1).locator('.source')).toHaveText('override');
+  await expect(page.getByRole('row').nth(1).locator('.source')).toHaveText('Moved by you, bucket is uncategorised');
   await expect(countsAs).toBeFocused();
   await expect(txnSearch).toHaveValue('24/09');
 
@@ -344,6 +392,6 @@ test('a bucket with several currencies is never added across them', async ({ pag
   // Not the default name to keep, although its rows add up to more.
   await page.getByLabel('Select Farm Shop').check();
   await page.getByLabel('Select Market Stall').check();
-  await page.getByRole('button', { name: 'Merge selected…' }).click();
+  await page.getByRole('button', { name: 'Merge…' }).click();
   await expect(mergeDialog(page).getByRole('radio', { name: 'Market Stall' })).toBeChecked();
 });

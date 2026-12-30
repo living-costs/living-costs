@@ -170,7 +170,7 @@ The main design spec, `2026-11-04-living-costs-design.md`, gets a short Suggesti
   - no entry is in a small denylist of generic words and bank names, kept in the test
 - **e2e (Playwright with axe):**
   - import a synthetic CSV containing known merchants
-  - see the Buckets nav count, the Suggested column and Accept
+  - see the Buckets nav count, the suggestion in the Category column and Accept
   - accept one, and check that the count drops
   - see the Suggested mark on the card, press Enter, and check that the bucket is categorised
 - **Local, not committed:** with the owner's consent, re-run a count-only check against `fixtures/`, reporting buckets matched and any that look wrong, with no names.

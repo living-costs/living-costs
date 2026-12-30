@@ -355,7 +355,7 @@ test('each month: press a month, move a row out, see the figures change and the 
   await expect(june).toHaveAccessibleName('Jun 2026 £310.30');
   await expect(june).not.toHaveClass(/unusual/);
   await expect(rows).toHaveCount(5);
-  await expect(big.locator('.source')).toHaveText('override');
+  await expect(big.locator('.source')).toHaveText('Moved by you, bucket is uncategorised');
   expect(txnCount(await summary(page).textContent())).toBe(txnCount(before ?? '') - 1);
   await expect(summary(page)).not.toHaveText(before ?? '');
   await expect(cardHeading(page)).toHaveText('Tesco Stores');

@@ -1,6 +1,7 @@
 // Counts as: the per-transaction control in any list of transactions. A select offers every
 // category (an override for this one transaction), the bucket's category (which clears an
-// override or split) and Split…, which shows a dialog of parts. The source shows next to it.
+// override or split) and Split…, which shows a dialog of parts. Closed, it reads as what the row
+// counts as, and a note below says when the user moved or split it.
 // A confirmed transfer shows Transfer and cannot be changed here.
 
 /** @import {App} from '../main.js' */
@@ -18,11 +19,11 @@ import { focusKey, valueOf, field, selectBox, showModalWhenConnected } from './f
 // Option values that are not category ids (those are UUIDs).
 const BUCKET = '@bucket';
 const SPLIT = '@split';
-// A split row selects a hidden option that also reads Split…, so picking the visible Split…
-// is a real change (a select fires no change when its selected option is picked again).
+// What a row has now, when that isn't one of the listed choices, is a hidden option: that it is
+// split, or the name of the bucket's category. So picking the visible Split… is a real change (a
+// select fires no change when its selected option is picked again).
 const SPLIT_NOW = '@split-now';
-
-const SOURCE_TEXT = { transfer: 'transfer', split: 'split', override: 'override', bucket: 'bucket', none: 'uncategorised' };
+const BUCKET_NOW = '@bucket-now';
 
 /**
  * One row of the split dialog as typed. A part with no amount and no category is left out.
@@ -66,7 +67,7 @@ function parseUnsigned(text, exp) {
 }
 
 /**
- * The Counts as cell for one transaction: a select and its source, or Transfer.
+ * The Counts as cell for one transaction: a select and what decided it, or Transfer.
  * @param {App} app
  * @param {Transaction} t
  * @param {ResolveContext} ctx
@@ -79,33 +80,47 @@ function parseUnsigned(text, exp) {
  */
 export function countsAsCell(app, t, ctx, cats, prefix, before) {
   const r = resolve(t, ctx);
-  const sourceId = `${prefix}-source-${t.id}`;
-  const sourceEl = h('span', { class: 'source muted', id: sourceId }, SOURCE_TEXT[r.source]);
-  if (r.source === 'transfer') return h('div', { class: 'counts-as' }, h('span', null, 'Transfer'), sourceEl);
+  if (r.source === 'transfer') return h('span', { class: 'source muted' }, 'Transfer');
 
   const bucketCategoryId = ctx.buckets.get(t.bucketId)?.categoryId;
   const bucketCategory = bucketCategoryId ? ctx.categories.get(bucketCategoryId) : undefined;
   const selected = selectedFor(t, ctx);
+  // The bucket deciding is the usual case, so only screen readers hear it.
+  const note = r.source === 'split' ? `Split by you: ${r.parts.map((part) => `${ctx.categories.get(part.categoryId ?? '')?.name ?? 'Uncategorised'} ${
+    formatMoney(Math.abs(part.amountMinor), t.currency)}`).join(', ')}`
+    : r.source === 'override' ? `Moved by you, bucket is ${bucketCategory?.name ?? 'uncategorised'}` : '';
+  const sourceId = `${prefix}-source-${t.id}`;
+  const sourceEl = h('span', { class: note ? 'source detail note' : 'source visually-hidden', id: sourceId },
+    note || (r.source === 'bucket' ? 'From its bucket' : 'Uncategorised'));
+  /** The hidden option for what the row has now. Disabled too, as Chrome's type-ahead picks hidden ones.
+   *  @param {string} value @param {string} text */
+  const now = (value, text) => h('option', { value, selected: true, hidden: true, disabled: true }, text);
   const cell = h('div', { class: 'counts-as' });
   const select = h('select', {
     'aria-label': `Counts as for ${t.rawText} on ${formatDate(t.date)}`,
     'aria-describedby': sourceId, 'data-focus-key': selectKey(prefix, t),
     onChange: (/** @type {Event} */ e) => {
       const value = valueOf(e);
+      if (value === BUCKET_NOW || value === SPLIT_NOW) {
+        // Only wording for what the row has, never a category to store.
+        app.rerender();
+        return;
+      }
       if (before && value !== SPLIT) before(value === BUCKET ? bucketCategoryId : value);
       choose(app, t, value, prefix);
     },
   },
   ...cats.map((c) => h('option', { value: c.id, selected: c.id === selected }, c.name)),
-  h('option', { value: BUCKET, selected: selected === BUCKET }, `Use bucket's category (${bucketCategory?.name ?? 'none'})`),
+  h('option', { value: BUCKET }, `Use bucket's category (${bucketCategory?.name ?? 'none'})`),
   h('option', { value: SPLIT }, 'Split…'),
-  selected === SPLIT_NOW ? h('option', { value: SPLIT_NOW, selected: true, hidden: true }, 'Split…') : null);
+  selected === BUCKET ? now(BUCKET_NOW, bucketCategory?.name ?? 'Choose a category') : null,
+  selected === SPLIT_NOW ? now(SPLIT_NOW, `Split into ${r.parts.length}`) : null);
   cell.append(selectBox(select), sourceEl);
   return cell;
 }
 
 /**
- * The select value for what a transaction has now.
+ * What a transaction has now: a category it was moved to, its split, or its bucket's category.
  * @param {Transaction} t
  * @param {ResolveContext} ctx
  * @returns {string}
@@ -117,8 +132,8 @@ function selectedFor(t, ctx) {
 
 /**
  * Act on a choice in the Counts as select. The save is queued, not dropped, so a second quick
- * change is saved too; picking what the row has by the time the save runs does nothing. Split…
- * shows the dialog, with the current parts if it is split.
+ * change is saved too; picking what the row has by the time the save runs only puts its short
+ * wording back. Split… shows the dialog, with the current parts if it is split.
  * @param {App} app
  * @param {Transaction} t
  * @param {string} value
@@ -131,7 +146,10 @@ function choose(app, t, value, prefix) {
   }
   queueSave(async () => {
     const now = app.store.state;
-    if (value === selectedFor(t, buildContext(now))) return;
+    if (value === selectedFor(t, buildContext(now))) {
+      app.rerender();
+      return;
+    }
     try {
       await app.store.apply(value === BUCKET
         ? resetOverride(now, t.fingerprint)

@@ -7,7 +7,9 @@ const screenHeading = (page) => page.locator('#screen h2');
 /** @param {import('@playwright/test').Page} page */
 const table = (page) => page.getByRole('table', { name: 'Your categories' });
 /** Row header texts (category names) in display order. */
-const names = (page) => table(page).getByRole('rowheader').allTextContents();
+const names = (page) => table(page).locator('th[scope=row]').allTextContents();
+/** Show the New category form. */
+const openForm = (page) => page.getByRole('button', { name: 'New category…' }).click();
 const overflow = (page) => page.evaluate(
   () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
 );
@@ -42,12 +44,13 @@ test.afterEach(async ({ page }) => {
   expect(await page.evaluate(() => window.__csp)).toEqual([]);
 });
 
-test('lists the defaults in order', async ({ page }) => {
+test('lists the defaults, each under its kind', async ({ page }) => {
   await openCategories(page);
   const list = await names(page);
   expect(list).toHaveLength(defaults.length);
-  expect(list[0]).toBe('Coffee shops');
-  expect(list.at(-1)).toBe(defaults.at(-1)?.name);
+  const kinds = ['spend', 'income', 'contribution', 'saving', 'transfer', 'ignore'];
+  expect(list).toEqual(kinds.flatMap((kind) => defaults.filter((d) => d.kind === kind).map((d) => d.name)));
+  await expect(table(page).locator('th[scope=rowgroup]')).toHaveText(['Spend', 'Income', 'Contribution', 'Saving', 'Transfer', 'Ignore']);
   await expect(page.getByLabel('Kind for Insurance')).toHaveValue('spend');
   await expect(page.getByLabel('Budget type for Insurance')).toHaveValue('annual');
   await expect(page.getByLabel('Budget type for Ignore')).toHaveCount(0);
@@ -58,14 +61,14 @@ test('lists the defaults in order', async ({ page }) => {
 test('explains each kind and budget type, with thresholds from tuning', async ({ page }) => {
   await openCategories(page);
   const kinds = page.getByRole('region', { name: 'Kinds' });
+  await expect(kinds).toBeHidden();
+  await page.getByText('What do kind and budget type mean?').click();
   await expect(kinds.getByRole('term')).toHaveText(['Spend', 'Income', 'Contribution', 'Saving', 'Transfer', 'Ignore']);
   const types = page.getByRole('region', { name: /^Budget types/ });
   await expect(types.getByRole('heading')).toHaveAccessibleName('Budget types Spend, Income, Contribution and Saving only');
   await expect(types.getByRole('term')).toHaveText(['Fixed', 'Variable', 'Annual', 'One-off']);
   await expect(types.getByRole('definition').nth(0)).toContainText('mark a charge Stopped');
   await expect(types.getByRole('definition').nth(1)).toContainText('between percentiles 25 and 75');
-  // Both panels sit inside the screen's help block, under its one bar.
-  await expect(page.locator('.help-group .guide')).toHaveCount(2);
   await expectNoAxeViolations(page);
 });
 
@@ -95,14 +98,24 @@ test('selects draw their own arrow with room beside the border', async ({ page }
 test('create, retype and delete', async ({ page }) => {
   await openCategories(page);
 
-  // Create Pets (spend, Variable): it appears at the end.
+  // The form shows when asked for.
+  await expect(page.getByRole('button', { name: 'Add category' })).toHaveCount(0);
+  await openForm(page);
+  await expect(page.getByLabel('Name', { exact: true })).toBeFocused();
+  await page.getByRole('button', { name: 'Cancel' }).click();
+  await expect(page.getByLabel('Name', { exact: true })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'New category…' })).toBeFocused();
+  await openForm(page);
+
+  // Create Pets (spend, Variable): it appears at the end of its kind.
   await page.getByLabel('Name', { exact: true }).fill('Pets');
   await page.getByLabel('Kind', { exact: true }).selectOption({ label: 'Spend' });
   await page.getByLabel('Budget type', { exact: true }).selectOption({ label: 'Variable' });
   await page.getByRole('button', { name: 'Add category' }).click();
-  await expect(table(page).getByRole('rowheader').last()).toHaveText('Pets');
+  await expect(table(page).locator('tbody').first().locator('th[scope=row]').last()).toHaveText('Pets');
   await expect(page.getByLabel('Budget type for Pets')).toHaveValue('variable');
-  await expect(page.getByLabel('Name', { exact: true })).toHaveValue('');
+  await expect(page.getByLabel('Name', { exact: true })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'New category…' })).toBeFocused();
   await expectNoAxeViolations(page);
 
   // Change Insurance to Variable; focus stays on the select and it survives a reload.
@@ -114,7 +127,7 @@ test('create, retype and delete', async ({ page }) => {
   await page.reload();
   await openCategories(page);
   await expect(page.getByLabel('Budget type for Insurance')).toHaveValue('variable');
-  expect((await names(page)).at(-1)).toBe('Pets');
+  expect(await names(page)).toContain('Pets');
 
   // Delete Pets: nothing refers to it, so no reassignment is asked.
   await page.getByRole('button', { name: 'Delete Pets' }).click();
@@ -131,6 +144,7 @@ test('create, retype and delete', async ({ page }) => {
 
 test('new category validation is shown inline', async ({ page }) => {
   await openCategories(page);
+  await openForm(page);
   const name = page.getByLabel('Name', { exact: true });
   await page.getByRole('button', { name: 'Add category' }).click();
   await expect(page.getByText('Enter a name.')).toBeVisible();
@@ -147,22 +161,27 @@ test('new category validation is shown inline', async ({ page }) => {
   await expect(page.getByLabel('Budget type', { exact: true })).toBeHidden();
   await name.fill('Savings pot');
   await page.getByRole('button', { name: 'Add category' }).click();
-  await expect(table(page).getByRole('rowheader').last()).toHaveText('Savings pot');
+  await expect(table(page).locator('tbody', { hasText: 'Transfer' }).getByRole('rowheader', { name: 'Savings pot' })).toBeVisible();
   await expect(page.getByLabel('Budget type for Savings pot')).toHaveCount(0);
   await expect(page.getByText('There is already a category called Gifts.')).toHaveCount(0);
 });
 
-test('switching kind sets or clears the budget type', async ({ page }) => {
+test('switching kind moves the row, and sets or clears the budget type', async ({ page }) => {
   await openCategories(page);
   await page.getByLabel('Kind for Gifts').focus();
   await page.getByLabel('Kind for Gifts').selectOption({ label: 'Transfer' });
   await expect(page.getByLabel('Budget type for Gifts')).toHaveCount(0);
   await expect(page.getByLabel('Kind for Gifts')).toBeFocused();
+  const under = (/** @type {string} */ name) => page.locator('tbody', { has: page.getByRole('rowheader', { name, exact: true }) }).locator('th[scope=rowgroup]');
+  await expect(under('Gifts')).toHaveText('Transfer');
   await page.getByLabel('Kind for Gifts').selectOption({ label: 'Spend' });
   await expect(page.getByLabel('Budget type for Gifts')).toHaveValue('variable');
   // A budgeted kind keeps its existing budget type.
   await page.getByLabel('Kind for Salary').selectOption({ label: 'Contribution' });
   await expect(page.getByLabel('Budget type for Salary')).toHaveValue('fixed');
+  // Other income is still there, so the Income group is too; with nothing left it goes.
+  await page.getByLabel('Kind for Other income').selectOption({ label: 'Ignore' });
+  await expect(table(page).locator('th[scope=rowgroup]')).toHaveText(['Spend', 'Contribution', 'Saving', 'Transfer', 'Ignore']);
   await expectNoAxeViolations(page);
 });
 
@@ -267,7 +286,7 @@ test('new suggested categories can be added', async ({ page }) => {
   await expect(screenHeading(page)).toBeFocused();
 
   await openCategories(page);
-  expect((await names(page)).slice(-2)).toEqual(['Pets', 'Garden']);
+  expect(await names(page)).toEqual(expect.arrayContaining(['Pets', 'Garden']));
   await expect(page.getByLabel('Budget type for Garden')).toHaveValue('fixed');
 
   await page.reload();
@@ -320,9 +339,10 @@ test('double-clicking Add on the suggestions adds each category once', async ({ 
 
 test('double-clicking Add category adds it once', async ({ page }) => {
   await openCategories(page);
+  await openForm(page);
   await page.getByLabel('Name', { exact: true }).fill('Pets');
   await page.getByRole('button', { name: 'Add category' }).dblclick();
-  await expect(table(page).getByRole('rowheader').last()).toHaveText('Pets');
+  await expect(table(page).getByRole('rowheader', { name: 'Pets', exact: true })).toBeVisible();
   expect((await readStore(page, 'categories')).filter((c) => c.name === 'Pets')).toHaveLength(1);
   expect(await names(page)).toHaveLength(defaults.length + 1);
   // The second click is ignored, rather than submitting the cleared form.

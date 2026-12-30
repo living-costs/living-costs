@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { expectNoAxeViolations, trackCspViolations, importFiles, readStore } from './helpers.js';
+import { expectNoAxeViolations, trackCspViolations, importFiles, readStore, openScreen, setBucketCategory } from './helpers.js';
 
 const BANK_A = { new: { name: 'Bank A current', kind: 'bank' }, mapping: 'bankA' };
 const CARD = { new: { name: 'Credit card', kind: 'card' }, mapping: 'card' };
@@ -15,7 +15,7 @@ const search = (page) => page.getByLabel('Search transactions');
 const countLine = (page) => page.locator('#screen').getByText(/^Showing \d+ of \d+\.$/);
 /** The results row holding a raw text. */
 const row = (page, rawText) => page.getByRole('row').filter({ hasText: rawText });
-/** The source text (bucket, override, split, transfer or uncategorised) in a row. */
+/** What decides a row's category: a note when the user moved or split it, and Transfer for a transfer. */
 const source = (page, rawText) => row(page, rawText).locator('.source');
 /** @param {import('@playwright/test').Page} page */
 const splitDialog = (page) => page.getByRole('dialog', { name: 'Split transaction' });
@@ -51,10 +51,13 @@ test('lists transactions with filters and the first 200', async ({ page }) => {
   await expect(countLine(page)).toHaveText(`Showing 200 of ${total}.`);
   // One header row plus 200.
   await expect(page.getByRole('table').getByRole('row')).toHaveCount(201);
-  for (const name of ['Date', 'Account', 'Description', 'Amount', 'Counts as']) {
+  for (const name of ['Date', 'Description', 'Amount', 'Counts as']) {
     await expect(page.getByRole('columnheader', { name, exact: true })).toBeVisible();
   }
+  await expect(page.getByRole('columnheader')).toHaveCount(4);
   await expect(page.getByLabel('Bucket', { exact: true })).toBeVisible();
+  // Each row's account is under its description.
+  await expect(page.getByRole('table').getByRole('row').nth(1).getByText(/^(Bank A current|Credit card)$/)).toBeVisible();
 
   // A date range narrows the list.
   await page.getByLabel('From', { exact: true }).fill('2026-09-01');
@@ -91,9 +94,9 @@ test('category choices are in name order, in Counts as and the split dialog', as
 test('find by amount and split', async ({ page }) => {
   await find(page, '£60.69');
   await expect(countLine(page)).toHaveText('Showing 1 of 1.');
-  await expect(source(page, AMAZON)).toHaveText('uncategorised');
+  await expect(source(page, AMAZON)).toHaveText('Uncategorised');
   const select = page.getByLabel(AMAZON_LABEL);
-  await expect(select.locator('option:checked')).toHaveText("Use bucket's category (none)");
+  await expect(select.locator('option:checked')).toHaveText('Choose a category');
 
   await select.selectOption({ label: 'Split…' });
   const dialog = splitDialog(page);
@@ -136,8 +139,8 @@ test('find by amount and split', async ({ page }) => {
 
   await save.click();
   await expect(dialog).toHaveCount(0);
-  await expect(source(page, AMAZON)).toHaveText('split');
-  await expect(page.getByLabel(AMAZON_LABEL).locator('option:checked')).toHaveText('Split…');
+  await expect(source(page, AMAZON)).toHaveText('Split by you: Household maintenance £40.00, Gifts £20.69');
+  await expect(page.getByLabel(AMAZON_LABEL).locator('option:checked')).toHaveText('Split into 2');
   await expect(page.getByLabel(AMAZON_LABEL)).toBeFocused();
   await expect(search(page)).toHaveValue('£60.69');
 
@@ -160,6 +163,22 @@ test('find by amount and split', async ({ page }) => {
   await expectNoAxeViolations(page);
 });
 
+test('type-ahead landing on the wording for what a row has now stores nothing', async ({ page }) => {
+  await find(page, '£60.69');
+  const select = page.getByLabel(AMAZON_LABEL);
+  const now = select.locator('option:checked');
+  await expect(now).toHaveText('Choose a category');
+  await expect(now).toHaveAttribute('hidden', '');
+  // Disabled as well: Chrome's type-ahead can pick a hidden option, but not a disabled one.
+  await expect(now).toHaveAttribute('disabled', '');
+  await select.evaluate((/** @type {HTMLSelectElement} */ el) => {
+    el.value = '@bucket-now';
+    el.dispatchEvent(new Event('change', { bubbles: true }));
+  });
+  expect(await readStore(page, 'overrides')).toEqual([]);
+  await expect(now).toHaveText('Choose a category');
+});
+
 test('cancelling a split leaves the row unchanged', async ({ page }) => {
   await find(page, '£60.69');
   await page.getByLabel(AMAZON_LABEL).selectOption({ label: 'Split…' });
@@ -169,8 +188,8 @@ test('cancelling a split leaves the row unchanged', async ({ page }) => {
   await page.keyboard.press('Escape');
   await expect(dialog).toHaveCount(0);
   await expect(page.getByLabel(AMAZON_LABEL)).toBeFocused();
-  await expect(source(page, AMAZON)).toHaveText('uncategorised');
-  await expect(page.getByLabel(AMAZON_LABEL).locator('option:checked')).toHaveText("Use bucket's category (none)");
+  await expect(source(page, AMAZON)).toHaveText('Uncategorised');
+  await expect(page.getByLabel(AMAZON_LABEL).locator('option:checked')).toHaveText('Choose a category');
 
   await page.getByLabel(AMAZON_LABEL).selectOption({ label: 'Split…' });
   await expect(dialog.getByRole('group', { name: 'Part 1' }).getByLabel('Amount')).toHaveValue('');
@@ -188,7 +207,7 @@ test('move one transaction', async ({ page }) => {
   // selectOption does not move focus; a person using the select has focused it.
   await select.focus();
   await select.selectOption({ label: 'Gifts' });
-  await expect(source(page, AMAZON)).toHaveText('override');
+  await expect(source(page, AMAZON)).toHaveText('Moved by you, bucket is uncategorised');
   await expect(page.getByLabel(AMAZON_LABEL).locator('option:checked')).toHaveText('Gifts');
   await expect(page.getByLabel(AMAZON_LABEL)).toBeFocused();
   // Only that one row moved.
@@ -201,10 +220,31 @@ test('move one transaction', async ({ page }) => {
 test('reset', async ({ page }) => {
   await find(page, '24/09');
   await page.getByLabel(AMAZON_LABEL).selectOption({ label: 'Gifts' });
-  await expect(source(page, AMAZON)).toHaveText('override');
+  await expect(source(page, AMAZON)).toHaveText('Moved by you, bucket is uncategorised');
   await page.getByLabel(AMAZON_LABEL).selectOption({ label: "Use bucket's category (none)" });
-  await expect(source(page, AMAZON)).toHaveText('uncategorised');
+  await expect(source(page, AMAZON)).toHaveText('Uncategorised');
   expect(await readStore(page, 'overrides')).toEqual([]);
+});
+
+test('the bucket decides: only the category shows, and picking it again keeps it short', async ({ page }) => {
+  await openScreen(page, 'Buckets');
+  await setBucketCategory(page, 'AMAZON.CO.UK', 'Shopping');
+  await openTransactions(page);
+  await find(page, '£60.69');
+  const select = page.getByLabel(AMAZON_LABEL);
+  const checked = select.locator('option:checked');
+  await expect(checked).toHaveText('Shopping');
+  await expect(row(page, AMAZON).locator('.note')).toHaveCount(0);
+  await expect(select).toHaveAccessibleDescription('From its bucket');
+  await select.focus();
+  await select.selectOption({ label: "Use bucket's category (Shopping)" });
+  await expect(checked).toHaveText('Shopping');
+  await expect(select).toBeFocused();
+  expect(await readStore(page, 'overrides')).toEqual([]);
+
+  await select.selectOption({ label: 'Gifts' });
+  await expect(row(page, AMAZON).locator('.note')).toHaveText('Moved by you, bucket is Shopping');
+  await expect(select).toHaveAccessibleDescription('Moved by you, bucket is Shopping');
 });
 
 test('two quick Counts as changes save the second, even back to the bucket', async ({ page }) => {
@@ -228,13 +268,13 @@ test('two quick Counts as changes save the second, even back to the bucket', asy
   // Away and straight back: the second change undoes the first.
   await quick(['Gifts', "Use bucket's category (none)"]);
   await expect.poll(override).toEqual([]);
-  await expect(source(page, AMAZON)).toHaveText('uncategorised');
+  await expect(source(page, AMAZON)).toHaveText('Uncategorised');
 });
 
 test('override survives undo and re-import', async ({ page }) => {
   await find(page, '24/09');
   await page.getByLabel(AMAZON_LABEL).selectOption({ label: 'Gifts' });
-  await expect(source(page, AMAZON)).toHaveText('override');
+  await expect(source(page, AMAZON)).toHaveText('Moved by you, bucket is uncategorised');
 
   await page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: 'Accounts' }).click();
   page.once('dialog', (dialog) => dialog.accept());
@@ -247,7 +287,7 @@ test('override survives undo and re-import', async ({ page }) => {
   await importFiles(page, { files: ['card.csv'], account: { existing: 'Credit card' } });
   await openTransactions(page);
   await expect(search(page)).toHaveValue('24/09');
-  await expect(source(page, AMAZON)).toHaveText('override');
+  await expect(source(page, AMAZON)).toHaveText('Moved by you, bucket is uncategorised');
   await expect(page.getByLabel(AMAZON_LABEL).locator('option:checked')).toHaveText('Gifts');
 });
 
@@ -269,8 +309,8 @@ test('a confirmed transfer shows Transfer with no select', async ({ page }) => {
   await page.reload();
   await openTransactions(page);
   await find(page, '£60.69');
-  await expect(source(page, AMAZON)).toHaveText('transfer');
-  await expect(row(page, AMAZON)).toContainText('Transfer');
+  await expect(source(page, AMAZON)).toHaveText('Transfer');
+  expect((await row(page, AMAZON).textContent())?.match(/transfer/gi)).toHaveLength(1);
   await expect(page.getByLabel(AMAZON_LABEL)).toHaveCount(0);
 });
 
@@ -285,7 +325,7 @@ test('cancelling on a split row leaves the split unchanged', async ({ page }) =>
   await part(2).getByLabel('Amount').fill('20.69');
   await part(2).getByLabel('Category').selectOption({ label: 'Gifts' });
   await dialog.getByRole('button', { name: 'Save split' }).click();
-  await expect(source(page, AMAZON)).toHaveText('split');
+  await expect(source(page, AMAZON)).toHaveText('Split by you: Household maintenance £40.00, Gifts £20.69');
   const before = await readStore(page, 'overrides');
 
   await page.getByLabel(AMAZON_LABEL).selectOption({ label: 'Split…' });
@@ -295,8 +335,8 @@ test('cancelling on a split row leaves the split unchanged', async ({ page }) =>
   await dialog.getByRole('button', { name: 'Cancel' }).click();
   await expect(dialog).toHaveCount(0);
   await expect(page.getByLabel(AMAZON_LABEL)).toBeFocused();
-  await expect(source(page, AMAZON)).toHaveText('split');
-  await expect(page.getByLabel(AMAZON_LABEL).locator('option:checked')).toHaveText('Split…');
+  await expect(source(page, AMAZON)).toHaveText('Split by you: Household maintenance £40.00, Gifts £20.69');
+  await expect(page.getByLabel(AMAZON_LABEL).locator('option:checked')).toHaveText('Split into 2');
   expect(await readStore(page, 'overrides')).toEqual(before);
 
   // Reopening shows the saved parts, not the cancelled edits.

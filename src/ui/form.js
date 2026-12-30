@@ -96,13 +96,14 @@ let seq = 0;
 
 /**
  * A control with its label above it, linked by id (not by nesting, so a select's options stay out
- * of its name). An optional hint and error are linked with aria-describedby.
+ * of its name). An optional hint and error are linked with aria-describedby. `quiet` keeps the
+ * label for screen readers only, where the control shows what it is for.
  * @param {string} label
  * @param {HTMLElement} control
- * @param {{hint?: string, error?: string}} [extra]
+ * @param {{hint?: string, error?: string, quiet?: boolean}} [extra]
  * @returns {HTMLElement}
  */
-export function field(label, control, { hint, error } = {}) {
+export function field(label, control, { hint, error, quiet } = {}) {
   const id = `f${++seq}`;
   control.id = id;
   const hintEl = hint ? help(hint, { id: `${id}-hint` }) : null;
@@ -110,7 +111,7 @@ export function field(label, control, { hint, error } = {}) {
   const described = [errorEl?.id, hintEl?.id].filter(Boolean).join(' ');
   if (described) control.setAttribute('aria-describedby', described);
   if (error) control.setAttribute('aria-invalid', 'true');
-  return h('div', { class: 'field' }, h('label', { for: id }, label),
+  return h('div', { class: 'field' }, h('label', { for: id, class: quiet ? 'visually-hidden' : null }, label),
     control.tagName === 'SELECT' ? selectBox(control) : control, hintEl, errorEl);
 }
 

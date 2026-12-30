@@ -62,7 +62,7 @@ test('a change that hides the row hands focus to a neighbour, and can be restore
   await rowSelect('Farm Shop').focus();
   await rowSelect('Farm Shop').selectOption({ label: 'Eating out' });
   await expect(nameButton('Farm Shop')).toHaveCount(0);
-  await expect(page.locator('#screen select:focus')).toHaveAttribute('aria-label', /^Category for /);
+  await expect(page.locator('#screen :focus')).toHaveAttribute('aria-label', /^(Category|Accept .+) for /);
   // Restore.
   await categoryFilter().selectOption({ label: 'Eating out' });
   await rowSelect('Farm Shop').selectOption({ label: 'Groceries' });

@@ -49,8 +49,8 @@ test.afterAll(async () => {
 
 test('a category with nothing in it is plain text; one with something is a button', async () => {
   await openScreen(page, 'Categories');
-  await expect(table().getByRole('rowheader', { name: 'Ignore', exact: true })).toBeVisible();
-  await expect(nameButton('Ignore')).toHaveCount(0);
+  await expect(table().getByRole('rowheader', { name: 'Unknown', exact: true })).toBeVisible();
+  await expect(nameButton('Unknown')).toHaveCount(0);
   await expect(nameButton('Big one-offs')).toBeVisible();
   await expect(page.getByText('Open a category to see what is in it.', { exact: false })).toBeVisible();
 });

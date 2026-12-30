@@ -1,5 +1,5 @@
-// Buckets screen: every bucket with its total and count over the analysis window, a category
-// select per row, search, a Show filter (All, Uncategorised, or Suggested: only buckets with a
+// Buckets screen: every bucket with its total and count over the analysis window, its category or
+// a suggested one, search, a Show filter (All, Uncategorised, or Suggested: only buckets with a
 // suggested category), sorting, merging and drill-in to the bucket's transactions.
 //
 // Totals cover every counted transaction, transfers included, since this is the raw list. A
@@ -20,7 +20,7 @@ import { cmp, compareNames } from '../order.js';
 import { analysisWindow } from '../coverage.js';
 import { formatMonth } from '../dates.js';
 import { whileSaving, queueSave } from './saving.js';
-import { field, focusKey, help, plural, selectBox, valueOf, showModalWhenConnected } from './form.js';
+import { field, focusKey, keyed, plural, selectBox, valueOf, showModalWhenConnected } from './form.js';
 import { bucketSuggestions } from '../suggest.js';
 import { renderTransactionList } from './transactions.js';
 import { showing, back } from './subview.js';
@@ -67,6 +67,8 @@ const ui = {
   merge: null,
   /** @type {string|null} the bucket opened for drill-in */
   drillId: null,
+  /** @type {string|null} the bucket whose dropdown shows in place of its suggestion */
+  choosing: null,
 };
 
 /**
@@ -75,12 +77,21 @@ const ui = {
  */
 export function reset() {
   ui.drillId = null;
+  ui.choosing = null;
 }
 
 /** @param {string} id */
 const nameKey = (id) => `bucket-name-${id}`;
 /** @param {string} id */
 const categoryKey = (id) => `bucket-category-${id}`;
+/** @param {string} id */
+const acceptKey = (id) => `bucket-accept-${id}`;
+
+/**
+ * Focus a row's dropdown, or its Accept when it shows a suggestion instead.
+ * @param {string} id
+ */
+const focusRow = (id) => focusKey(keyed(categoryKey(id)) ? categoryKey(id) : acceptKey(id));
 
 /**
  * @param {HTMLElement} root
@@ -94,7 +105,8 @@ export function render(root, app) {
   if (ui.drillId && !ids.has(ui.drillId)) ui.drillId = null;
   if (ui.merge && (ui.selected.size < 2 || !ui.selected.has(ui.merge.survivorId))) ui.merge = null;
 
-  root.append(h('h2', { tabindex: '-1' }, 'Buckets'));
+  const titlebar = h('div', { class: 'titlebar' }, h('h2', { tabindex: '-1' }, 'Buckets'));
+  root.append(titlebar);
   if (state.buckets.length === 0) {
     root.append(
       h('p', null, 'No buckets yet. Add your statements on the Accounts screen first.'),
@@ -114,26 +126,27 @@ export function render(root, app) {
   if (months.length > 0) {
     const first = formatMonth(months[0]);
     const last = formatMonth(months[months.length - 1]);
-    root.append(
-      help('Opening a bucket shows all its transactions.'),
-      h('p', { id: 'buckets-window' }, `Totals and counts cover ${first === last ? first : `${first} to ${last}`}.`));
+    titlebar.append(h('p', { id: 'buckets-window', class: 'muted' }, `Totals for ${first === last ? first : `${first} to ${last}`}`));
   }
   const results = h('div');
   const suggestions = bucketSuggestions(state);
-  const update = () => drawList(app, results, rows, cats, suggestions);
-  root.append(
-    h('div', { role: 'search', class: 'row filters' },
+  if (ui.choosing && !suggestions.has(ui.choosing)) ui.choosing = null;
+  const bar = mergeBar(app);
+  const update = () => drawList(app, results, rows, cats, suggestions, bar.update);
+  root.append(h('section', { class: 'card', 'aria-label': 'All buckets' },
+    h('div', { role: 'search', class: 'toolbar' },
       field('Search buckets', h('input', {
         type: 'search', class: 'search', value: ui.query, autocomplete: 'off', 'data-focus-key': 'buckets-search',
+        placeholder: 'Search names and statement text',
         onInput: (/** @type {Event} */ e) => { ui.query = valueOf(e); update(); },
-      }), { hint: 'Matches the name or any of its texts.' }),
+      }), { quiet: true }),
       showFilter(app, suggestions.size),
       categoryFilterField(state, {
-        value: ui.category, uncategorised: false, focusKey: 'buckets-category',
+        value: ui.category, uncategorised: false, quiet: true, focusKey: 'buckets-category',
         onChange: (value) => { ui.category = value; app.rerender(); },
       })),
-    mergeBar(app),
-    results);
+    results,
+    bar.el));
   update();
   if (ui.merge) appendMergeDialog(root, app, ui.merge, rows, cats);
 }
@@ -147,7 +160,7 @@ export function render(root, app) {
  */
 function showFilter(app, n) {
   return h('div', { class: 'field show-filter', role: 'group', 'aria-labelledby': 'buckets-show' },
-    h('span', { id: 'buckets-show' }, 'Show'),
+    h('span', { id: 'buckets-show', class: 'visually-hidden' }, 'Show'),
     h('div', { class: 'nav-row' }, ...SHOW_LABELS.map(([value, label]) => {
       const count = value === 'suggested' && n > 0;
       return h('button', {
@@ -247,18 +260,36 @@ function shownRows(app, rows, suggestions) {
 }
 
 /**
- * Merge selected… and how many are selected.
+ * How many buckets are ticked, Merge… and Clear. The count is always in the page, empty when none
+ * are ticked, and changes in place, so it is announced. The buttons show once one is ticked. The bar
+ * comes after the table and sticks to the bottom of the window, so it moves no row and stays in view.
  * @param {App} app
- * @returns {HTMLElement}
+ * @returns {{el: HTMLElement, update: () => void}}
  */
 function mergeBar(app) {
-  const n = ui.selected.size;
-  return h('div', { class: 'actions' },
-    h('button', {
-      type: 'button', disabled: n < 2, 'aria-describedby': 'buckets-selected', 'data-focus-key': 'buckets-merge',
-      onClick: () => startMerge(app),
-    }, 'Merge selected…'),
-    h('p', { id: 'buckets-selected', 'aria-live': 'polite' }, `${plural(n, 'bucket', 'buckets')} selected`));
+  const count = h('p', { id: 'buckets-selected', 'aria-live': 'polite' });
+  const merge = /** @type {HTMLButtonElement} */ (h('button', {
+    type: 'button', 'aria-describedby': 'buckets-selected', 'data-focus-key': 'buckets-merge',
+    onClick: () => startMerge(app),
+  }, 'Merge…'));
+  const clear = h('button', {
+    type: 'button', class: 'link',
+    onClick: () => {
+      ui.selected.clear();
+      app.rerender();
+      focusKey('buckets-search');
+    },
+  }, 'Clear');
+  const el = h('div', { class: 'merge-bar' }, count, merge, clear);
+  const update = () => {
+    const n = ui.selected.size;
+    count.textContent = n === 0 ? '' : `${plural(n, 'bucket', 'buckets')} selected`;
+    merge.disabled = n < 2;
+    merge.hidden = clear.hidden = n === 0;
+    el.classList.toggle('showing', n > 0);
+  };
+  update();
+  return { el, update };
 }
 
 /**
@@ -268,8 +299,9 @@ function mergeBar(app) {
  * @param {Row[]} rows
  * @param {Category[]} cats
  * @param {Map<string, Category>} suggestions
+ * @param {() => void} onSelect called when a row is ticked or unticked
  */
-function drawList(app, results, rows, cats, suggestions) {
+function drawList(app, results, rows, cats, suggestions, onSelect) {
   const shown = shownRows(app, rows, suggestions);
   if (shown.length === 0) {
     results.replaceChildren(h('p', null, 'No buckets match.'));
@@ -285,13 +317,13 @@ function drawList(app, results, rows, cats, suggestions) {
       ui.sortKey = key;
       app.rerender();
     },
-  }, SORT_LABELS[key]));
+  }, SORT_LABELS[key], ui.sortKey === key ? h('span', { 'aria-hidden': 'true' }, ui.sortDir === 'ascending' ? ' ↑' : ' ↓') : null));
   results.replaceChildren(h('div', { class: 'scroll', tabindex: '0', role: 'region', 'aria-label': 'Buckets' },
     h('table', { class: 'buckets' },
       h('thead', null, h('tr', null,
-        h('th', { scope: 'col' }, 'Select'), header('name'), h('th', { scope: 'col' }, 'Suggested'),
+        h('th', { scope: 'col' }, 'Select'), header('name'),
         header('total'), header('count'), h('th', { scope: 'col' }, 'Category'))),
-      h('tbody', null, ...shown.map((r, i) => bucketRow(app, r, cats, shown, i, suggestions))))));
+      h('tbody', null, ...shown.map((r, i) => bucketRow(app, r, cats, shown, i, suggestions, onSelect))))));
 }
 
 /**
@@ -314,9 +346,10 @@ function hides(app, value) {
  * @param {Row[]} shown the rows on screen, in order
  * @param {number} i this row's place in `shown`
  * @param {Map<string, Category>} suggestions the suggested category for each bucket that has one
+ * @param {() => void} onSelect
  * @returns {HTMLElement}
  */
-function bucketRow(app, r, cats, shown, i, suggestions) {
+function bucketRow(app, r, cats, shown, i, suggestions, onSelect) {
   const b = r.bucket;
   const name = shownName(b, app.tuning.keepCapitals);
   const current = cats.some((c) => c.id === b.categoryId) ? b.categoryId : '';
@@ -325,10 +358,11 @@ function bucketRow(app, r, cats, shown, i, suggestions) {
     // A row that the filter will hide hands focus to its neighbour before the redraw.
     if (hides(app, value)) {
       const next = shown[i + 1] ?? shown[i - 1];
-      if (next) focusKey(categoryKey(next.bucket.id));
+      if (next) focusRow(next.bucket.id);
     }
     // Queued, not dropped, so a second quick change is saved too.
     queueSave(async () => {
+      const held = keyed(categoryKey(b.id))?.matches(':focus');
       try {
         await app.store.apply(setBucketCategory(app.store.state, b.id, value === '' ? undefined : value));
       } catch (err) {
@@ -336,6 +370,8 @@ function bucketRow(app, r, cats, shown, i, suggestions) {
         app.rerender();
         throw err;
       }
+      // Taking the category away can bring a suggestion back in the dropdown's place.
+      if (held && !keyed(categoryKey(b.id))) focusRow(b.id);
     });
   };
   const select = h('select', {
@@ -343,8 +379,14 @@ function bucketRow(app, r, cats, shown, i, suggestions) {
     onChange: (/** @type {Event} */ e) => choose(valueOf(e)),
   },
   ...cats.map((c) => h('option', { value: c.id, selected: c.id === current }, c.name)),
-  h('option', { value: '', selected: current === '' }, '(none)'));
-  const suggestion = suggestions.get(b.id);
+  h('option', { value: '', selected: current === '' }, current === '' ? 'Choose a category' : '(none)'));
+  const suggestion = ui.choosing === b.id ? undefined : suggestions.get(b.id);
+  /** Show the dropdown in place of the suggestion, with focus. */
+  const showSelect = () => {
+    ui.choosing = b.id;
+    app.rerender();
+    focusKey(categoryKey(b.id));
+  };
   return h('tr', null,
     h('td', null, h('input', {
       type: 'checkbox', class: 'select', checked: ui.selected.has(b.id), 'aria-label': `Select ${name}`,
@@ -352,7 +394,7 @@ function bucketRow(app, r, cats, shown, i, suggestions) {
       onChange: (/** @type {Event} */ e) => {
         if (/** @type {HTMLInputElement} */ (e.target).checked) ui.selected.add(b.id);
         else ui.selected.delete(b.id);
-        app.rerender();
+        onSelect();
       },
     })),
     h('th', { scope: 'row' }, h('button', {
@@ -363,18 +405,26 @@ function bucketRow(app, r, cats, shown, i, suggestions) {
         focusKey('bucket-heading');
       },
     }, name)),
-    h('td', null, ...(suggestion ? [h('div', { class: 'suggestion' }, h('span', { class: 'suggested-chip' }, suggestion.name), h('button', {
-      type: 'button', class: 'secondary', 'aria-label': `Accept ${suggestion.name} for ${name}`,
-      'data-focus-key': `bucket-accept-${b.id}`, 'data-saves': true,
-      onClick: () => {
-        // The row's own select keeps focus when it stays; with the filter on, choose() hands it on.
-        if (!hides(app, suggestion.id)) focusKey(categoryKey(b.id));
-        choose(suggestion.id);
-      },
-    }, 'Accept'))] : [])),
     h('td', { class: 'num total' }, totalText(r)),
     h('td', { class: 'num count' }, String(r.count)),
-    h('td', null, selectBox(select)));
+    h('td', null, suggestion ? h('div', { class: 'suggestion' },
+      h('span', { class: 'suggested-chip' }, suggestion.name),
+      h('span', { class: 'row-actions' },
+        h('button', {
+          type: 'button', class: 'link', 'aria-label': `Accept ${suggestion.name} for ${name}`,
+          'data-focus-key': acceptKey(b.id), 'data-saves': true,
+          // Focus moves to the next Accept, so holding Enter would accept them all, unseen.
+          onKeydown: (/** @type {KeyboardEvent} */ e) => { if (e.key === 'Enter' && e.repeat) e.preventDefault(); },
+          onClick: () => {
+            // A row that stays keeps focus, on its dropdown; choose() hands it on from one that goes.
+            if (!hides(app, suggestion.id)) showSelect();
+            choose(suggestion.id);
+          },
+        }, 'Accept'),
+        h('button', {
+          type: 'button', class: 'link quiet', 'aria-label': `Choose another category for ${name}`,
+          'data-focus-key': `bucket-other-${b.id}`, onClick: showSelect,
+        }, 'Choose another'))) : selectBox(select)));
 }
 
 /**
