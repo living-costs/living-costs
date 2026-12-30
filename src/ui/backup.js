@@ -8,22 +8,31 @@ import { formatLocalDate } from '../dates.js';
 import { buildBackup, validateBackup, restoreChanges, backupFileName } from '../backup.js';
 import { firstRunChanges } from '../categories.js';
 import { clearDecisions } from '../clear.js';
-import { field, help } from './form.js';
+import { filePicker, help } from './form.js';
+import { sectionTabs } from './section-tabs.js';
 import { whileSaving, isSaving } from './saving.js';
 import { resetImport } from './import.js';
 
-const WARNING = "A backup saved to Google Drive isn't encrypted. It holds every transaction you've imported: dates, amounts, descriptions and account details.";
+const WARNING = "Backups aren't encrypted, including in Google Drive. The file holds every transaction, with dates, amounts, descriptions and account details.";
 const CONFIRM = 'Replace all data in this browser with this backup?';
 const CLEAR_CONFIRM = 'Clear all categorisation? Your accounts, categories and transactions stay. Save a backup first if you might want it.';
-const DELETE_CONFIRM ='Delete all data in this browser? Save a backup first if you might want it.';
+const DELETE_CONFIRM = 'Delete all data in this browser? Save a backup first if you might want it.';
 
-/** @type {{status: string, errors: string[]}} */
-let view = { status: '', errors: [] };
+/** @typedef {'save'|'restore'|'again'} SectionId */
 
-/** Forget the last status and errors (on entering the screen). */
+/**
+ * The section on show, and the last status and errors with the section they came from.
+ * @type {{section: SectionId, from: SectionId, status: string, errors: string[]}}
+ */
+let view = { section: 'save', from: 'save', status: '', errors: [] };
+
+/** Go back to Save and forget the last status and errors (on entering the screen). */
 export function reset() {
-  view = { status: '', errors: [] };
+  view = { section: 'save', from: 'save', status: '', errors: [] };
 }
+
+/** @type {Record<SectionId, (root: HTMLElement, app: App, heading: HTMLElement) => HTMLElement[]>} */
+const SECTIONS = { save: saveSection, restore: restoreSection, again: againSection };
 
 /**
  * @param {HTMLElement} root
@@ -32,49 +41,98 @@ export function reset() {
  */
 export function render(root, app) {
   const heading = h('h2', { tabindex: '-1' }, 'Backup');
-  const { lastBackupAt: last, unbackedChanges } = app.store.state.settings;
-  const lastShown = last ? formatLocalDate(last) : '';
-  const input = h('input', {
-    type: 'file', accept: '.json,application/json', 'data-focus-key': 'backup-restore',
-    onChange: () => restore(app, root, /** @type {HTMLInputElement} */ (input), heading),
-  });
+  const { status, errors } = view.from === view.section ? view : { status: '', errors: [] };
   root.append(
     heading,
-    h('p', { id: 'backup-last' }, lastShown
-      ? `Last backup: ${lastShown}${unbackedChanges ? ". You've made changes since then." : ''}` : 'Not backed up yet.'),
-    help("A backup holds everything you've set up and every transaction you've imported, so restoring it needs no re-importing."),
-    h('p', { class: 'banner' }, WARNING),
+    sectionTabs({
+      label: 'Backup sections', prefix: 'backup', current: view.section,
+      sections: [
+        { id: 'save', label: 'Save', dot: app.store.state.settings.unbackedChanges === true, name: 'Save, changes not backed up' },
+        { id: 'restore', label: 'Restore' },
+        { id: 'again', label: 'Start again' },
+      ],
+      onPick: (id) => {
+        const section = /** @type {SectionId} */ (id);
+        view = { section, from: section, status: '', errors: [] };
+        app.rerender();
+      },
+    }),
+    h('div', { class: 'narrow' }, ...SECTIONS[view.section](root, app, heading),
+      h('p', { role: 'status' }, status),
+      errors.length > 0 && h('div', { class: 'banner', role: 'alert' },
+        h('p', null, "This backup can't be restored. Nothing was changed."),
+        h('ul', null, ...errors.map((e) => h('li', null, e))))),
+  );
+}
+
+/**
+ * @param {HTMLElement} root
+ * @param {App} app
+ * @param {HTMLElement} heading
+ * @returns {HTMLElement[]}
+ */
+function saveSection(root, app, heading) {
+  const { lastBackupAt, unbackedChanges } = app.store.state.settings;
+  const last = lastBackupAt ? formatLocalDate(lastBackupAt) : '';
+  const when = !last ? 'Not backed up yet.'
+    : unbackedChanges ? `You've made changes since your last backup on ${last}.` : `Last backup: ${last}.`;
+  return [h('section', { class: 'card' },
+    h('h3', null, 'Save a backup'),
+    h('p', { id: 'backup-last' }, when),
     h('div', { class: 'actions' },
       h('button', {
         type: 'button', 'data-saves': true, 'data-focus-key': 'backup-save',
         onClick: () => save(app, root, heading),
       }, 'Save backup')),
-    h('p', { role: 'status' }, view.status),
-    h('h3', null, 'Restore'),
-    help("Restoring replaces everything this app holds in this browser. Backups from older versions of this app are upgraded as they're restored."),
-    field('Restore from backup', input),
-    h('h3', null, 'Clear categorisation'),
-    help('This removes every decision about your transactions: bucket categories, names and merges, '
-      + 'moved and split transactions, transfer decisions, amount rules and card repayments. '
-      + 'Your accounts, categories and imported transactions stay.'),
-    h('div', { class: 'actions' },
-      h('button', {
-        type: 'button', class: 'danger', 'data-saves': true, 'data-focus-key': 'backup-clear',
-        onClick: () => clearAll(app, root, heading),
-      }, 'Clear categorisation')),
-    h('h3', null, 'Delete loaded data'),
-    help('This removes everything this app holds in this browser.'),
-    h('div', { class: 'actions' },
-      h('button', {
-        type: 'button', class: 'danger', 'data-saves': true, 'data-focus-key': 'backup-delete',
-        onClick: () => deleteAll(app, root, heading),
-      }, 'Delete loaded data')),
-  );
-  if (view.errors.length) {
-    root.append(h('div', { class: 'banner', role: 'alert' },
-      h('p', null, "This backup can't be restored. Nothing was changed."),
-      h('ul', null, ...view.errors.map((e) => h('li', null, e)))));
-  }
+    help(WARNING))];
+}
+
+/**
+ * @param {HTMLElement} root
+ * @param {App} app
+ * @param {HTMLElement} heading
+ * @returns {HTMLElement[]}
+ */
+function restoreSection(root, app, heading) {
+  return [h('section', { class: 'card' },
+    h('h3', null, 'Restore a backup'),
+    h('p', null, 'Replaces everything in this browser with the backup. Older backups are upgraded.'),
+    filePicker({
+      label: 'Restore from backup', button: 'Choose a backup file…', main: true,
+      props: {
+        accept: '.json,application/json', 'data-focus-key': 'backup-restore',
+        onChange: (/** @type {Event} */ e) => restore(app, root, /** @type {HTMLInputElement} */ (e.target), heading),
+      },
+    }))];
+}
+
+/**
+ * @param {HTMLElement} root
+ * @param {App} app
+ * @param {HTMLElement} heading
+ * @returns {HTMLElement[]}
+ */
+function againSection(root, app, heading) {
+  return [
+    h('section', { class: 'card' },
+      h('h3', null, 'Clear categorisation'),
+      h('p', null, 'Removes every decision about your transactions: bucket categories, names and merges, '
+        + 'moved and split transactions, transfer decisions, amount rules and card repayments. '
+        + 'Keeps your accounts, categories and imported transactions.'),
+      h('div', { class: 'actions' },
+        h('button', {
+          type: 'button', class: 'danger', 'data-saves': true, 'data-focus-key': 'backup-clear',
+          onClick: () => clearAll(app, root, heading),
+        }, 'Clear…'))),
+    h('section', { class: 'card' },
+      h('h3', null, 'Delete all data'),
+      h('p', null, 'Removes everything from this browser.'),
+      h('div', { class: 'actions' },
+        h('button', {
+          type: 'button', class: 'danger', 'data-saves': true, 'data-focus-key': 'backup-delete',
+          onClick: () => deleteAll(app, root, heading),
+        }, 'Delete…'))),
+  ];
 }
 
 /**
@@ -90,7 +148,7 @@ function save(app, root, focusTo) {
     const outcome = await writeFile(backupFileName(now), text);
     if (outcome === 'cancelled') return;
     const status = outcome === 'fallback' ? 'Backup saved to your Downloads folder instead.' : 'Backup saved.';
-    view = { status, errors: [] };
+    view = { ...view, from: 'save', status, errors: [] };
     // Other screens still work while the save dialog is open. A change made then isn't in the file.
     const unbackedChanges = app.store.userChanges !== changesInFile;
     await app.store.apply({ put: { settings: [{ ...app.store.state.settings, lastBackupAt: now.toISOString(), unbackedChanges }] } });
@@ -159,7 +217,7 @@ function restore(app, root, input, focusTo) {
   return whileSaving(root, async () => {
     /** @param {string[]} errors */
     const refuse = (errors) => {
-      view = { ...view, status: '', errors };
+      view = { ...view, from: 'restore', status: '', errors };
       app.rerender();
     };
     let text;
@@ -183,7 +241,7 @@ function restore(app, root, input, focusTo) {
       return;
     }
     if (!window.confirm(CONFIRM)) {
-      view = { ...view, status: 'Nothing was restored.', errors: [] };
+      view = { ...view, from: 'restore', status: 'Nothing was restored.', errors: [] };
       app.rerender();
       return;
     }

@@ -116,6 +116,21 @@ export function field(label, control, { hint, error, quiet } = {}) {
 }
 
 /**
+ * A button that opens the browser's file chooser, in place of Chrome's own file control. The
+ * input stays hidden and does the choosing; `label` names it.
+ * @param {{label: string, button: string, props: Record<string, unknown>, main?: boolean}} o
+ *   props: for the file input, except `data-focus-key`, which goes on the button. main: the
+ *   screen's main action, so solid.
+ * @returns {HTMLElement}
+ */
+export function filePicker({ label, button, props, main = false }) {
+  const { 'data-focus-key': key, ...rest } = props;
+  const input = h('input', { ...rest, type: 'file', hidden: true, 'aria-label': label });
+  return h('div', { class: 'file-picker' }, input,
+    h('button', { type: 'button', class: main ? null : 'secondary', 'data-focus-key': key, onClick: () => input.click() }, button));
+}
+
+/**
  * A checkbox with its label beside it, and an optional hint below the label linked with
  * aria-describedby.
  * @param {string} label

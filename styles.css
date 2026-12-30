@@ -126,7 +126,7 @@ header .nav-row button { border-color: var(--head-line); background: var(--head)
 header .nav-row button:hover { background: color-mix(in srgb, var(--head-ink) 14%, var(--head)); }
 .nav-row button[aria-pressed="true"] { background: var(--accent); color: var(--on-accent); font-weight: 600; }
 header .nav-row button:is([aria-current="page"], [aria-pressed="true"]) { background: var(--head-ink); color: var(--head); font-weight: 500; }
-.nav-row .count {
+:is(.nav-row, .section-tabs) .count {
   padding: 0.125rem 0.4rem;
   border-radius: 999px;
   font-size: 0.75rem;
@@ -137,7 +137,7 @@ header .nav-row button:is([aria-current="page"], [aria-pressed="true"]) { backgr
 }
 /* Something to do there, such as changes not backed up or statements to import: a dot in the
    corner, over the padding, so no button moves or resizes. */
-.nav-row button.dot::after {
+:is(.nav-row, .section-tabs) button.dot::after {
   content: "";
   position: absolute;
   top: 2px;
@@ -162,6 +162,34 @@ button {
   font: inherit;
   font-weight: 600;
 }
+
+/* The sections of a screen that does several jobs: a rounded strip under its title. */
+.section-tabs {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 2px;
+  max-width: 100%;
+  padding: 3px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface);
+}
+.section-tabs button {
+  position: relative;
+  min-height: 34px;
+  padding: 0.25rem 0.95rem;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  color: var(--ink);
+  font-weight: 500;
+}
+/* Clear of the more rounded corner. */
+.section-tabs button.dot::after { top: 4px; right: 4px; }
+.section-tabs button:hover { background: var(--soft); }
+.section-tabs button[aria-pressed="true"] { background: var(--accent); color: var(--on-accent); font-weight: 600; }
+/* One short piece of text and its button, not stretched across a wide window. */
+.narrow { max-width: 44rem; }
 
 .card {
   background: var(--surface);

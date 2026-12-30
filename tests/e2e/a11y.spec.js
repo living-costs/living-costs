@@ -91,6 +91,17 @@ for (const name of SCREENS) {
     await openScreen(page, name);
     await inBothThemes(() => expectNoAxeViolations(page));
     expect(await shortTargets(page)).toEqual([]);
+    const tabs = page.locator('.section-tabs button');
+    for (let i = 1; i < await tabs.count(); i++) {
+      await tabs.nth(i).click();
+      await expect(tabs.nth(i)).toHaveAttribute('aria-pressed', 'true');
+      await inBothThemes(() => expectNoAxeViolations(page));
+      expect(await shortTargets(page)).toEqual([]);
+      await page.setViewportSize({ width: 320, height: 640 });
+      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
+      await page.setViewportSize({ width: 1280, height: 720 });
+    }
+    if (await tabs.count()) await openScreen(page, name);
     // Every dropdown has the drawn chevron.
     expect(await page.evaluate(() => [...document.querySelectorAll('select')]
       .filter((s) => !s.parentElement?.classList.contains('select-box')).length)).toBe(0);

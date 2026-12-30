@@ -5,13 +5,13 @@ import fs from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import {
   expectNoAxeViolations, trackCspViolations, setupFixtureApp, openScreen, importFiles, FIXTURE_ACCOUNTS, readStore,
-  pickFiles,
+  pickFiles, openSection, sectionTab,
 } from './helpers.js';
 import defaults from '../../src/default-categories.js';
 import { DATA_VERSION } from '../../src/version.js';
 
 const CONFIRM = 'Replace all data in this browser with this backup?';
-const WARNING = "A backup saved to Google Drive isn't encrypted. It holds every transaction you've imported: dates, amounts, descriptions and account details.";
+const WARNING = "Backups aren't encrypted, including in Google Drive. The file holds every transaction, with dates, amounts, descriptions and account details.";
 
 /** Init script: no file picker, so saving falls back to a download. */
 const noPicker = () => { delete (/** @type {any} */ (window)).showSaveFilePicker; };
@@ -74,7 +74,7 @@ test('download fallback', async ({ page }, testInfo) => {
   expect(Array.isArray(saved.transactions)).toBe(true);
   expect(Array.isArray(saved.batches)).toBe(true);
 
-  await expect(page.getByText(`Last backup: ${shown}`, { exact: true })).toBeVisible();
+  await expect(page.getByText(`Last backup: ${shown}.`, { exact: true })).toBeVisible();
   await expect(page.getByText('Not backed up yet.')).toHaveCount(0);
   await expect(page.getByRole('status')).toHaveText('Backup saved.');
   const [settings] = await readStore(page, 'settings');
@@ -104,7 +104,7 @@ test('picker path', async ({ page }) => {
 
   await saveButton(page).click();
   const { iso, shown } = await today(page);
-  await expect(page.getByText(`Last backup: ${shown}`, { exact: true })).toBeVisible();
+  await expect(page.getByText(`Last backup: ${shown}.`, { exact: true })).toBeVisible();
   const w = await page.evaluate(() => {
     const x = /** @type {any} */ (window);
     return { saved: x.__saved, closed: x.__closed, options: x.__pickerOptions };
@@ -142,7 +142,7 @@ test('picker cancelled does nothing; picker failure falls back to a download', a
   await page.evaluate(() => { /** @type {any} */ (window).__mode = 'fail'; });
   const [download] = await Promise.all([page.waitForEvent('download'), saveButton(page).click()]);
   expect(download.suggestedFilename()).toMatch(/^living-costs-backup-\d{4}-\d{2}-\d{2}\.json$/);
-  await expect(page.getByText(/^Last backup: \d{2}\/\d{2}\/\d{4}$/)).toBeVisible();
+  await expect(page.getByText(/^Last backup: \d{2}\/\d{2}\/\d{4}\.$/)).toBeVisible();
   await expect(page.getByRole('status')).toHaveText('Backup saved to your Downloads folder instead.');
 });
 
@@ -185,6 +185,7 @@ test('restore replaces', async ({ browser, baseURL }, testInfo) => {
     dialogs.push(`${dialog.type()}: ${dialog.message()}`);
     await dialog.accept();
   });
+  await openSection(page, 'Restore');
   await restoreInput(page).setInputFiles(file);
 
   await expect(heading(page)).toHaveText('Help');
@@ -231,6 +232,7 @@ test('restoring a version 1 backup upgrades it', async ({ browser, baseURL }, te
   const page = await second.newPage();
   await openBackup(page);
   page.on('dialog', (dialog) => dialog.accept());
+  await openSection(page, 'Restore');
   await restoreInput(page).setInputFiles(file);
   await expect(page.getByRole('status').filter({ hasText: 'Backup restored.' })).toBeVisible();
   const [settings] = await readStore(page, 'settings');
@@ -245,6 +247,7 @@ test('the frozen v2 fixture restores through the Backup screen', async ({ page }
   const fixture = JSON.parse(fs.readFileSync(file, 'utf8'));
   await openBackup(page);
   page.on('dialog', (dialog) => dialog.accept());
+  await openSection(page, 'Restore');
   await restoreInput(page).setInputFiles(fileURLToPath(file));
   await expect(page.getByRole('status').filter({ hasText: 'Backup restored.' })).toBeVisible();
   expect(await readStore(page, 'transactions')).toHaveLength(fixture.transactions.length);
@@ -269,6 +272,7 @@ test('bad backup', async ({ page }) => {
   });
   const errors = page.getByRole('alert');
 
+  await openSection(page, 'Restore');
   await restoreInput(page).setInputFiles(jsonFile('other.json', '{"app":"other"}'));
   await expect(errors).toContainText("This file isn't a backup from this app.");
   await expect(errors).toContainText('Nothing was changed.');
@@ -277,6 +281,7 @@ test('bad backup', async ({ page }) => {
   // The input is cleared, so the same file can be chosen again.
   await expect(restoreInput(page)).toHaveValue('');
 
+  await openSection(page, 'Restore');
   await restoreInput(page).setInputFiles(jsonFile('broken.json', '{"app":"living-costs",'));
   await expect(errors).toContainText("This file isn't valid JSON.");
   await expect(errors).not.toContainText("This file isn't a backup from this app.");
@@ -285,6 +290,7 @@ test('bad backup', async ({ page }) => {
   const invalid = JSON.parse(emptyBackup());
   invalid.rules = [{ id: markup, pattern: markup, matchType: 'keyAmount', amountMinor: 1.5,
     expected: { count: 1, period: 'month' }, bucketId: markup }];
+  await openSection(page, 'Restore');
   await restoreInput(page).setInputFiles(jsonFile('invalid.json', JSON.stringify(invalid)));
   await expect(errors.getByRole('listitem')).toHaveText([
     'Rule 1 has a missing or invalid amount.',
@@ -296,6 +302,7 @@ test('bad backup', async ({ page }) => {
   expect(dialogs).toEqual([]);
 
   // A valid backup, but the confirmation is declined: nothing changes.
+  await openSection(page, 'Restore');
   await restoreInput(page).setInputFiles(jsonFile('empty.json', emptyBackup()));
   await expect.poll(() => dialogs.length).toBe(1);
   expect(dialogs).toEqual([CONFIRM]);
@@ -315,13 +322,48 @@ test('axe passes on the Backup screen', async ({ page }) => {
   await expectNoAxeViolations(page);
 });
 
+test('one section shows at a time, and leaving goes back to Save', async ({ page }) => {
+  await openBackup(page);
+  const save = page.getByRole('heading', { name: 'Save a backup', level: 3 });
+  const restore = page.getByRole('heading', { name: 'Restore a backup', level: 3 });
+  const remove = page.getByRole('heading', { name: 'Delete all data', level: 3 });
+  await expect(save).toBeVisible();
+  await expect(restore).toHaveCount(0);
+  await expect(remove).toHaveCount(0);
+  await expect(page.getByText(WARNING, { exact: true })).toBeVisible();
+
+  await openSection(page, 'Restore');
+  await expect(sectionTab(page, 'Restore')).toBeFocused();
+  await expect(sectionTab(page, 'Save')).toHaveAttribute('aria-pressed', 'false');
+  await expect(restore).toBeVisible();
+  await expect(save).toHaveCount(0);
+  await expect(page.getByText('Replaces everything in this browser with the backup. Older backups are upgraded.', { exact: true })).toBeVisible();
+  // The button is a real one that opens the browser's file chooser.
+  const [chooser] = await Promise.all([page.waitForEvent('filechooser'), page.getByRole('button', { name: 'Choose a backup file…' }).click()]);
+  await chooser.setFiles(jsonFile('broken.json', '{'));
+  await expect(page.getByRole('alert')).toContainText("This file isn't valid JSON.");
+  await expect(sectionTab(page, 'Restore')).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByRole('button', { name: 'Choose a backup file…' })).toBeFocused();
+
+  await openSection(page, 'Start again');
+  await expect(remove).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Clear categorisation', level: 3 })).toBeVisible();
+  await expect(page.getByRole('alert')).toHaveCount(0);
+
+  await openScreen(page, 'Accounts');
+  await openScreen(page, 'Backup');
+  await expect(save).toBeVisible();
+  await openSection(page, 'Restore');
+  await expect(page.getByRole('alert')).toHaveCount(0);
+});
+
 // --- Delete loaded data ------------------------------------------------------------------------
 
 const DELETE_CONFIRM = 'Delete all data in this browser? Save a backup first if you might want it.';
 const STORES = ['settings', 'accounts', 'batches', 'transactions', 'buckets', 'rules', 'categories', 'overrides', 'transferPairs'];
 
 /** @param {Page} page */
-const deleteButton = (page) => page.getByRole('button', { name: 'Delete loaded data', exact: true });
+const deleteButton = (page) => page.getByRole('button', { name: 'Delete…', exact: true });
 
 /** Every row of every store. @param {Page} page */
 const snapshotAll = async (page) => {
@@ -341,8 +383,9 @@ test('delete loaded data: declining changes nothing', async ({ page }) => {
   await Promise.all([page.waitForEvent('download'), saveButton(page).click()]);
   await expect(page.getByText(/^Last backup: /)).toBeVisible();
 
-  await expect(page.getByRole('heading', { name: 'Delete loaded data', level: 3 })).toBeVisible();
-  await expect(page.getByText('This removes everything this app holds in this browser.', { exact: true })).toBeVisible();
+  await openSection(page, 'Start again');
+  await expect(page.getByRole('heading', { name: 'Delete all data', level: 3 })).toBeVisible();
+  await expect(page.getByText('Removes everything from this browser.', { exact: true })).toBeVisible();
   const before = await snapshotAll(page);
   expect(before.transactions.length).toBeGreaterThan(0);
   expect(before.accounts.length).toBe(1);
@@ -353,6 +396,7 @@ test('delete loaded data: declining changes nothing', async ({ page }) => {
     dialogs.push(`${dialog.type()}: ${dialog.message()}`);
     await dialog.dismiss();
   });
+  await openSection(page, 'Start again');
   await deleteButton(page).click();
   await expect.poll(() => dialogs.length).toBe(1);
   expect(dialogs).toEqual([`confirm: ${DELETE_CONFIRM}`]);
@@ -387,6 +431,7 @@ test('delete loaded data: accepting leaves exactly a first visit', async ({ page
     dialogs.push(`${dialog.type()}: ${dialog.message()}`);
     await dialog.accept();
   });
+  await openSection(page, 'Start again');
   await deleteButton(page).click();
 
   await expect(heading(page)).toHaveText('Help');
@@ -447,6 +492,7 @@ test('delete loaded data clears a half-finished import', async ({ page }) => {
   await expect(heading(page)).toHaveText('Help');
   await leaveImportHalfDone(page);
   page.on('dialog', (dialog) => dialog.accept());
+  await openSection(page, 'Start again');
   await deleteButton(page).click();
   await expect(heading(page)).toHaveText('Help');
   await expectNoImportInProgress(page);
@@ -457,6 +503,7 @@ test('restore clears a half-finished import', async ({ page }) => {
   await expect(heading(page)).toHaveText('Help');
   await leaveImportHalfDone(page);
   page.on('dialog', (dialog) => dialog.accept());
+  await openSection(page, 'Restore');
   await restoreInput(page).setInputFiles(jsonFile('empty.json', emptyBackup()));
   await expect(heading(page)).toHaveText('Help');
   await expectNoImportInProgress(page);
@@ -467,7 +514,7 @@ test('restore clears a half-finished import', async ({ page }) => {
 const CLEAR_CONFIRM = 'Clear all categorisation? Your accounts, categories and transactions stay. Save a backup first if you might want it.';
 
 /** @param {Page} page */
-const clearButton = (page) => page.getByRole('button', { name: 'Clear categorisation', exact: true });
+const clearButton = (page) => page.getByRole('button', { name: 'Clear…', exact: true });
 
 test('clear categorisation: declining changes nothing', async ({ page }) => {
   await trackCspViolations(page);
@@ -475,6 +522,7 @@ test('clear categorisation: declining changes nothing', async ({ page }) => {
   await expect(heading(page)).toHaveText('Help');
   await importFiles(page, { files: ['card.csv'], account: FIXTURE_ACCOUNTS.card });
   await openScreen(page, 'Backup');
+  await openSection(page, 'Start again');
   await expect(page.getByRole('heading', { name: 'Clear categorisation', level: 3 })).toBeVisible();
   const before = await snapshotAll(page);
 
@@ -484,6 +532,7 @@ test('clear categorisation: declining changes nothing', async ({ page }) => {
     dialogs.push(`${dialog.type()}: ${dialog.message()}`);
     await dialog.dismiss();
   });
+  await openSection(page, 'Start again');
   await clearButton(page).click();
   await expect.poll(() => dialogs.length).toBe(1);
   expect(dialogs).toEqual([`confirm: ${CLEAR_CONFIRM}`]);
@@ -516,6 +565,7 @@ test('clear categorisation: accepting keeps what was loaded and drops every deci
     dialogs.push(`${dialog.type()}: ${dialog.message()}`);
     await dialog.accept();
   });
+  await openSection(page, 'Start again');
   await clearButton(page).click();
   await expect(page.getByRole('status').filter({ hasText: 'Categorisation cleared.' })).toBeVisible();
   await expect(heading(page)).toHaveText('Categorise');
@@ -541,7 +591,7 @@ test('clear categorisation: accepting keeps what was loaded and drops every deci
 
   // The backup date is kept, and survives a reload with everything else.
   await openScreen(page, 'Backup');
-  await expect(page.getByText(/^Last backup: /)).toBeVisible();
+  await expect(page.locator('#backup-last')).toHaveText(/^You've made changes since your last backup on \d{2}\/\d{2}\/\d{4}\.$/);
   await page.reload();
   await expectCleared();
   expect(await page.evaluate(() => /** @type {any} */ (window).__csp)).toEqual([]);

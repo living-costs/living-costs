@@ -264,6 +264,15 @@ export async function openScreen(page, name) {
   await expect(screenH2(page)).toHaveText(name);
 }
 
+/** The buttons for a screen's sections. */
+export const sectionTab = (page, name) => page.locator('.section-tabs').getByRole('button', { name: new RegExp(`^${name}(?:$|,)`) });
+
+/** Show one section of the current screen, such as Restore on Backup. */
+export async function openSection(page, name) {
+  await sectionTab(page, name).click();
+  await expect(sectionTab(page, name)).toHaveAttribute('aria-pressed', 'true');
+}
+
 /**
  * How the app shows a bucket still named after its statement text.
  * @param {string} name the stored name
