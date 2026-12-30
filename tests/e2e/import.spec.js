@@ -509,3 +509,40 @@ test('re-plans when data changed after the summary', async ({ page }) => {
   await expect(await batchRow(page, 'bank-a-current.csv')).toContainText(String(rows));
   expect(await storedBatches(page)).toEqual([{ fileName: 'bank-a-current.csv', rowCount: rows }]);
 });
+
+test('long names never widen the page, and the file name has room', async ({ page }, testInfo) => {
+  await page.setViewportSize({ width: 320, height: 640 });
+  const long = 'Averyveryverylongaccountnamewithoutanyspacesinitatall';
+  const files = [`${'statement_download_'.repeat(2)}2026_08.csv`, 'bank-b-2026-09.csv'];
+  const paths = ['bank-b-2026-08.csv', 'bank-b-2026-09.csv'].map((from, i) => {
+    const to = testInfo.outputPath(files[i]);
+    fs.copyFileSync(fixturePath(from), to);
+    return to;
+  });
+  const fits = async (what) => expect(await overflow(page), what).toBeLessThanOrEqual(0);
+  await pickFiles(page, paths);
+  await expect(page.getByRole('group', { name: 'Which account is this?' })).toBeVisible();
+  await fits('Account');
+  await chooseAccount(page, { new: {} });
+  await expect(stepHeading(page, 'Set up columns')).toBeVisible();
+  await fits('columns');
+  await fillMapping(page, { ...BANK_B.new, name: long }, 'bankB');
+  await expect(stepHeading(page, 'Covered period')).toBeVisible();
+  await fits('period');
+  await confirmPeriods(page);
+  await expect(stepHeading(page, 'Summary')).toBeVisible();
+  await fits('Summary');
+  await importButton(page).click();
+  await expect(chooseFiles(page)).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Ready to import' })).toBeVisible();
+  await fits('Import');
+  await pickFiles(page, paths);
+  await expect(page.getByText('was already imported on').first()).toBeVisible();
+  await fits('already imported');
+  await openSection(page, 'Months covered');
+  await fits('Months covered');
+  await openSection(page, 'Your accounts');
+  await fits('Your accounts');
+  const name = page.getByRole('cell', { name: 'bank-b-2026-09.csv', exact: true });
+  expect((await name.boundingBox())?.width).toBeGreaterThan(70);
+});

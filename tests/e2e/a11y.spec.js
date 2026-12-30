@@ -137,3 +137,17 @@ test('One-offs opened from Typical month: axe, target size and 320px width', asy
   await page.setViewportSize({ width: 1280, height: 720 });
   await page.getByRole('button', { name: 'Back to Typical month', exact: true }).click();
 });
+
+test("a section tab's focus outline isn't covered by the current tab beside it", async ({ page }) => {
+  await page.goto('./');
+  await openScreen(page, 'Backup');
+  const tabs = page.locator('.section-tabs button');
+  await tabs.nth(1).click();
+  await page.keyboard.press('Shift+Tab');
+  await expect(tabs.first()).toBeFocused();
+  // The outline reaches past the gap, over the edge of the next tab.
+  expect(await tabs.first().evaluate((el) => {
+    const next = /** @type {HTMLElement} */ (el.nextElementSibling);
+    return Number(getComputedStyle(el).zIndex) > (Number(getComputedStyle(next).zIndex) || 0);
+  })).toBe(true);
+});

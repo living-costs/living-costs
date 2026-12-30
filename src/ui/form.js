@@ -116,6 +116,18 @@ export function field(label, control, { hint, error, quiet } = {}) {
 }
 
 /**
+ * Listeners for a button whose row goes when it is pressed, putting the next row's button under
+ * the pointer and in focus. The second click of a double click, or a held Enter, would press that
+ * one too, unseen, so both are ignored.
+ * @param {() => unknown} press
+ * @returns {{onClick: (e: MouseEvent) => void, onKeydown: (e: KeyboardEvent) => void}}
+ */
+export const onePress = (press) => ({
+  onClick: (e) => { if (e.detail <= 1) press(); },
+  onKeydown: (e) => { if (e.key === 'Enter' && e.repeat) e.preventDefault(); },
+});
+
+/**
  * A button that opens the browser's file chooser, in place of Chrome's own file control. The
  * input stays hidden and does the choosing; `label` names it.
  * @param {{label: string, button: string, props: Record<string, unknown>, main?: boolean}} o

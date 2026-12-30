@@ -17,7 +17,7 @@ import { formatMoney, currenciesOf } from '../money.js';
 import { cmp, compareNames } from '../order.js';
 import { formatDate } from '../dates.js';
 import { whileSaving } from './saving.js';
-import { field, focusKey, help, keyed, plural, valueOf } from './form.js';
+import { field, focusKey, help, keyed, onePress, plural, valueOf } from './form.js';
 import { sectionTabs } from './section-tabs.js';
 
 /** The Add a card you don't import form. Not saved; it survives redraws until reset(). */
@@ -205,12 +205,12 @@ function suggestedSection(app, shown) {
       const item = pairItem(s.a, s.b, accounts,
         h('button', {
           type: 'button', class: 'secondary', 'data-saves': true, 'data-focus-key': confirmKeys[i], 'aria-label': `Confirm ${words}`,
-          onClick: () => save(item, () => decidePair(s.a, s.b, 'confirmed'), nextFocus(confirmKeys, i, headingId)),
+          ...onePress(() => save(item, () => decidePair(s.a, s.b, 'confirmed'), nextFocus(confirmKeys, i, headingId))),
         }, 'Confirm'),
         h('button', {
           type: 'button', class: 'link', 'data-saves': true, 'data-focus-key': rejectKeys[i],
           'aria-label': `Not a transfer: ${words}`,
-          onClick: () => save(item, () => decidePair(s.a, s.b, 'rejected'), nextFocus(rejectKeys, i, headingId)),
+          ...onePress(() => save(item, () => decidePair(s.a, s.b, 'rejected'), nextFocus(rejectKeys, i, headingId))),
         }, 'Not a transfer'));
       return item;
     })));
@@ -246,8 +246,8 @@ function decidedSection(app, { status, id, title, intro }) {
     const item = pairItem(a, b, accounts, h('button', {
       type: 'button', class: 'link', 'data-saves': true, 'data-focus-key': keys[i],
       'aria-label': `Undo ${pairWords(a, b, accounts)}`,
-      onClick: () => whileSaving(item, () => app.store.apply(unpair(pair.key)),
-        keyed(nextFocus(keys, i, headingId)) ?? heading),
+      ...onePress(() => whileSaving(item, () => app.store.apply(unpair(pair.key)),
+        keyed(nextFocus(keys, i, headingId)) ?? heading)),
     }, 'Undo'));
     return item;
   })));

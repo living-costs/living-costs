@@ -1,5 +1,5 @@
 // Backup screen: save a backup file, restore one after checking it, clear categorisation, and
-// delete loaded data. Each of the last three replaces what this app holds in this browser, after
+// delete all data. Each of the last three replaces what this app holds in this browser, after
 // the user confirms.
 
 /** @import {App} from '../main.js' */

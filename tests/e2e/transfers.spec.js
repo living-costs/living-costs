@@ -1,6 +1,6 @@
 import fs from 'node:fs';
 import { test, expect } from '@playwright/test';
-import { expectNoAxeViolations, trackCspViolations, importFiles, readStore, fixturePath, openScreen, navButton, openSection, sectionTab } from './helpers.js';
+import { expectNoAxeViolations, trackCspViolations, importFiles, readStore, writeStore, fixturePath, openScreen, navButton, openSection, sectionTab } from './helpers.js';
 
 const expected = JSON.parse(fs.readFileSync(fixturePath('expected.json'), 'utf8'));
 
@@ -162,8 +162,45 @@ test('a pair is side by side when wide, and stacked at 320px', async ({ page }) 
   const [above, below] = await boxes();
   expect(below.left).toBe(above.left);
   expect(below.top).toBeGreaterThan(above.top);
-  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
+  const width = () => page.evaluate(() => document.documentElement.scrollWidth);
+  expect(await width()).toBeLessThanOrEqual(320);
+
+  // Nor does a long name with no spaces widen the page.
+  const accounts = await readStore(page, 'accounts');
+  await writeStore(page, 'accounts', accounts.map((a) => ({ ...a, name: `${a.name.replaceAll(' ', '')}${'x'.repeat(45)}` })));
+  await page.reload();
+  await openScreen(page, 'Transfers');
+  await expect(pairsIn(suggested(page)).first()).toContainText('xxxxx');
+  expect(await width()).toBeLessThanOrEqual(320);
+  await openSection(page, "Cards you don't import");
+  await page.getByLabel('Repayment bucket').selectOption({ label: 'Other Card PLC' });
+  await page.getByLabel('Card name').fill('y'.repeat(50));
+  await page.getByRole('button', { name: 'Add card' }).click();
+  await expect(page.getByRole('status').filter({ hasText: 'Added y' })).toBeVisible();
+  expect(await width()).toBeLessThanOrEqual(320);
 });
+
+for (const [name, section] of [['Confirm £', 'Suggested'], ['Not a transfer', 'Suggested'], ['Undo', 'Confirmed']]) {
+  test(`a double click or a held Enter on ${name} decides one pair`, async ({ page }) => {
+    if (section === 'Confirmed') await page.getByRole('button', { name: /^Confirm all/ }).click();
+    await openSection(page, section);
+    const items = page.locator('.pairs > li');
+    const buttons = items.getByRole('button', { name: new RegExp(`^${name}`) });
+    await expect(items).toHaveCount(expected.transferPairs);
+    // Slow enough for the first click's save to put the next pair under the pointer.
+    await buttons.first().click({ clickCount: 2, delay: 150 });
+    await expect(items).toHaveCount(expected.transferPairs - 1);
+    await expect(buttons.first()).toBeFocused();
+    await page.keyboard.down('Enter');
+    await expect(items).toHaveCount(expected.transferPairs - 2);
+    await expect(buttons.first()).toBeFocused();
+    for (let i = 0; i < 3; i++) await page.keyboard.down('Enter');
+    await page.keyboard.up('Enter');
+    // A new press still works, and by then any extra decision would have been saved.
+    await page.keyboard.press('Enter');
+    await expect(items).toHaveCount(expected.transferPairs - 3);
+  });
+}
 
 test('placeholder', async ({ page }) => {
   await openSection(page, "Cards you don't import");

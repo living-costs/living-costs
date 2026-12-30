@@ -186,6 +186,8 @@ button {
 }
 /* Clear of the more rounded corner. */
 .section-tabs button.dot::after { top: 4px; right: 4px; }
+/* Its outline over the next tab, not under it. */
+.section-tabs button:focus-visible { z-index: 1; }
 .section-tabs button:hover { background: var(--soft); }
 .section-tabs button[aria-pressed="true"] { background: var(--accent); color: var(--on-accent); font-weight: 600; }
 /* One short piece of text and its button, not stretched across a wide window. */
@@ -203,6 +205,9 @@ button {
 @media (max-width: 30rem) { .card { padding: 1rem; } }
 
 .banner { background: var(--soft); border-radius: 7px; padding: 0.5rem 1rem; }
+/* A long name with no spaces, such as a downloaded file's, wraps rather than widening the page. */
+.card, .banner { overflow-wrap: break-word; }
+.card :is(.titlebar > *, .account-about > *, .ready li > *, .actions > *, .add-row, .choice) { min-width: 0; }
 .muted { color: var(--muted); }
 
 .bar { display: block; height: 0.5rem; border-radius: 99px; background: var(--bar); }
@@ -234,6 +239,12 @@ h4 { margin: 1rem 0 0.25rem; font-size: 0.95rem; font-weight: 600; }
 table.statements { width: 100%; }
 table.statements :is(td, th):last-child { text-align: right; }
 table.statements :is(td, th):is(.num, :last-child) { overflow-wrap: normal; white-space: nowrap; }
+/* A narrow window: tighter, so the file name has room. */
+@media (max-width: 30rem) {
+  table.statements :is(td, th) { padding-inline: 0.25rem; }
+  table.statements td:nth-child(2) { font-size: 0.84rem; }
+  table.statements th:first-child { width: 100%; }
+}
 /* Break between dates, not inside one. */
 table.statements td:nth-child(2) { overflow-wrap: normal; }
 /* Each month's cell is a tile, with a missing month outlined. The words carry the meaning. */
