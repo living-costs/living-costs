@@ -57,6 +57,12 @@ export const STEPS = [
       };
     },
   },
+  {
+    // Settings gained unbackedChanges. It isn't in backups, and a missing one means off, so
+    // nothing changes here.
+    to: 4,
+    run: (doc) => ({ ...doc }),
+  },
 ];
 
 /**

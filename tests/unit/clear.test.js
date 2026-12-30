@@ -42,10 +42,10 @@ test('clearing removes every decision', async () => {
   for (const t of after.transactions) assert.equal(t.flaggedRuleId, undefined);
 });
 
-test('accounts, batches, categories, settings and transactions stay', async () => {
+test('accounts, batches, categories, settings and transactions stay, marked as not backed up', async () => {
   const s = await decided();
   const after = replaced(clearDecisions(s));
-  assert.deepEqual(after.settings, s.settings);
+  assert.deepEqual(after.settings, { ...s.settings, unbackedChanges: true });
   assert.deepEqual(after.categories, s.categories);
   assert.deepEqual(after.batches, s.batches);
   assert.deepEqual(after.accounts, s.accounts.map((a) => ({ ...a, repaymentBucketIds: [] })));

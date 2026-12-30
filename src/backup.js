@@ -63,8 +63,9 @@ export function backupFileName(now) {
 /**
  * The Changes for store.replaceAll: the backup's content, plus settings that keep this
  * browser's helpDismissed, use the current settings schema version, take offeredDefaultIds from
- * the backup, and have no lastBackupAt (this browser hasn't backed up the restored data), unless
- * `keepLastBackup` is set and this browser has one.
+ * the backup, and have no lastBackupAt (this browser hasn't backed up the restored data) or
+ * unbackedChanges (the restored data is all in the file), unless `keepLastBackup` is set and this
+ * browser has them.
  * @param {BackupData} data
  * @param {Settings} current this browser's settings
  * @param {{keepLastBackup?: boolean}} [options]
@@ -79,6 +80,7 @@ export function restoreChanges(data, current, { keepLastBackup = false } = {}) {
     helpDismissed: current.helpDismissed === true,
   };
   if (keepLastBackup && current.lastBackupAt) settings.lastBackupAt = current.lastBackupAt;
+  if (keepLastBackup && current.unbackedChanges === true) settings.unbackedChanges = true;
   /** @type {NonNullable<Changes['put']>} */
   const put = {
     settings: [settings],

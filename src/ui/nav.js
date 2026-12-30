@@ -1,6 +1,7 @@
 // Top navigation: the three main screens as tabs, and the other six as two small labelled
 // groups. Transfers and Buckets are highlighted with a count while suggestions remain, and
-// Categorise shows how much is categorised by value. All three labels are refreshed on every redraw (updateNav).
+// Categorise shows how much is categorised by value. Backup has a dot while there are changes that
+// aren't backed up. All of them are refreshed on every redraw (updateNav).
 
 /** @import {App, ScreenName} from '../main.js' */
 import { h, clear } from '../dom.js';
@@ -64,7 +65,8 @@ function themeGroup() {
 }
 
 /**
- * Mark the current screen, and refresh the Transfers and Buckets counts and the Categorise percent.
+ * Mark the current screen, and refresh the Transfers and Buckets counts, the Categorise percent and the
+ * Backup dot.
  * @param {HTMLElement} root
  * @param {App} app
  * @returns {void}
@@ -79,6 +81,13 @@ export function updateNav(root, app) {
   const categorise = extra(root, 'categorise');
   const percent = categorisedPercent(state, app.tuning);
   categorise.slot.replaceChildren(...(percent === null ? [] : [' ', h('span', { class: 'pct' }, `(at ${percent}%)`)]));
+
+  // The dot itself is drawn by the stylesheet, so it can't change the button's size.
+  const backup = extra(root, 'backup').button;
+  const unbacked = state.settings.unbackedChanges === true;
+  backup.classList.toggle('unbacked', unbacked);
+  if (unbacked) backup.setAttribute('aria-label', 'Backup, changes not backed up');
+  else backup.removeAttribute('aria-label');
 }
 
 /**

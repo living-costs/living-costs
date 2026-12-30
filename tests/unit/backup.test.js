@@ -18,7 +18,7 @@ import { prepareFiles } from '../../src/import.js';
 /** A small backup that uses every field of every backed-up type, with two batches and three transactions. */
 const base = () => ({
   app: 'living-costs',
-  schemaVersion: 3,
+  schemaVersion: 4,
   exportedAt: '2026-11-04T10:00:00.000Z',
   accounts: [
     {
@@ -110,7 +110,7 @@ function dataOf(json) {
 
 test('buildBackup holds the work and the transactions, and leaves out local settings', async () => {
   const s = await fixtureState();
-  s.settings = { ...s.settings, helpDismissed: true, lastBackupAt: '2026-10-01T09:00:00.000Z' };
+  s.settings = { ...s.settings, helpDismissed: true, lastBackupAt: '2026-10-01T09:00:00.000Z', unbackedChanges: true };
   const b = buildBackup(s, NOW);
   assert.deepEqual(Object.keys(b).sort(), [
     'accounts', 'app', 'batches', 'buckets', 'categories', 'exportedAt', 'offeredDefaultIds', 'overrides', 'rules',
@@ -118,11 +118,11 @@ test('buildBackup holds the work and the transactions, and leaves out local sett
   ]);
   assert.equal(b.app, 'living-costs');
   assert.equal(b.schemaVersion, DATA_VERSION);
-  assert.equal(DATA_VERSION, 3);
+  assert.equal(DATA_VERSION, 4);
   assert.equal(b.exportedAt, NOW.toISOString());
   assert.ok(Array.isArray(b.overrides) && Array.isArray(b.transferPairs));
   assert.equal(b.transferPairs.length, s.transferPairs.size);
-  assert.doesNotMatch(JSON.stringify(b), /helpDismissed|lastBackupAt/);
+  assert.doesNotMatch(JSON.stringify(b), /helpDismissed|lastBackupAt|unbackedChanges/);
 });
 
 test('backupFileName and localDay use the local calendar date', () => {
@@ -247,7 +247,7 @@ test('restoreChanges writes the backup, keeps helpDismissed, sets the schema ver
   const data = dataOf(base());
   const current = { ...emptyState().settings, helpDismissed: true, lastBackupAt: '2026-10-01T09:00:00.000Z', offeredDefaultIds: ['x'] };
   const c = restoreChanges(data, current);
-  assert.deepEqual(c.put?.settings, [{ id: 'settings', schemaVersion: 3, offeredDefaultIds: ['groceries', 'salary'], helpDismissed: true }]);
+  assert.deepEqual(c.put?.settings, [{ id: 'settings', schemaVersion: 4, offeredDefaultIds: ['groceries', 'salary'], helpDismissed: true }]);
   assert.deepEqual(c.put?.accounts, data.accounts);
   assert.deepEqual(c.put?.buckets, data.buckets);
   assert.deepEqual(c.put?.rules, data.rules);
@@ -274,6 +274,15 @@ test('restoreChanges keeps lastBackupAt only when asked', () => {
   assert.equal('lastBackupAt' in /** @type {any} */ (restoreChanges(data, none, { keepLastBackup: true }).put?.settings?.[0]), false);
 });
 
+test('restoreChanges keeps unbackedChanges only when asked, and only when it is on', () => {
+  const data = dataOf(base());
+  const on = { ...emptyState().settings, unbackedChanges: true };
+  assert.equal('unbackedChanges' in /** @type {any} */ (restoreChanges(data, on).put?.settings?.[0]), false);
+  assert.equal(/** @type {any} */ (restoreChanges(data, on, { keepLastBackup: true }).put?.settings?.[0]).unbackedChanges, true);
+  const none = emptyState().settings;
+  assert.equal('unbackedChanges' in /** @type {any} */ (restoreChanges(data, none, { keepLastBackup: true }).put?.settings?.[0]), false);
+});
+
 // --- Rejections --------------------------------------------------------------------------------
 
 test('anything that is not a backup object from this app is rejected without throwing', () => {
@@ -285,7 +294,7 @@ test('anything that is not a backup object from this app is rejected without thr
 const NEWER = 'This backup is from a newer version of this app. Reload the page to get the latest version, then try again.';
 
 test('a newer schema version is refused', () => {
-  assert.deepEqual(errorsOf({ ...base(), schemaVersion: 4 }), [NEWER]);
+  assert.deepEqual(errorsOf({ ...base(), schemaVersion: 5 }), [NEWER]);
   assert.deepEqual(errorsOf({ ...base(), schemaVersion: 99 }), [NEWER]);
 });
 
@@ -293,7 +302,7 @@ test('a version 1 backup is upgraded and restores', () => {
   const b = /** @type {any} */ ({ ...base(), schemaVersion: 1 });
   b.rules = [{ ...b.rules[0], normaliserVersion: 1 }];
   const data = dataOf(b);
-  assert.equal(data.schemaVersion, 3);
+  assert.equal(data.schemaVersion, 4);
   assert.equal('normaliserVersion' in data.rules[0], false);
 });
 
@@ -305,7 +314,7 @@ test('a version 2 backup is upgraded: a Transfer category named Savings becomes 
     { id: 'c4', name: 'Savings pot', kind: 'spend', budgetType: 'variable', position: 3 },
   ];
   const data = dataOf(b);
-  assert.equal(data.schemaVersion, 3);
+  assert.equal(data.schemaVersion, 4);
   const c3 = data.categories.find((c) => c.id === 'c3');
   const c4 = data.categories.find((c) => c.id === 'c4');
   assert.equal(c3?.kind, 'saving');
@@ -629,7 +638,7 @@ test('buildBackup holds every transaction and batch', async () => {
   assert.deepEqual(b.transactions, s.transactions);
   assert.deepEqual(b.batches, s.batches);
   assert.ok(s.transactions.length > 100 && s.batches.length > 1);
-  assert.doesNotMatch(JSON.stringify(b), /helpDismissed|lastBackupAt/);
+  assert.doesNotMatch(JSON.stringify(b), /helpDismissed|lastBackupAt|unbackedChanges/);
 });
 
 test('restoring a backup brings back the same app, with no re-import', async () => {

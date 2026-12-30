@@ -18,7 +18,7 @@
 /** @typedef {{fingerprint:string,categoryId?:string,splits?:{amountMinor:number,categoryId:string}[],
  *   unusualDismissed?:boolean,flagDecision?:'rule'|'source'}} Override */
 /** @typedef {{key:string,fingerprintA:string,fingerprintB:string,status:'confirmed'|'rejected'}} TransferPair */
-/** @typedef {{id:'settings',schemaVersion:number,offeredDefaultIds:string[],lastBackupAt?:string,helpDismissed:boolean}} Settings */
+/** @typedef {{id:'settings',schemaVersion:number,offeredDefaultIds:string[],lastBackupAt?:string,unbackedChanges?:boolean,helpDismissed:boolean}} Settings */
 /** @typedef {{settings:Settings,accounts:Account[],batches:Batch[],transactions:Transaction[],buckets:Bucket[],
  *   rules:Rule[],categories:Category[],overrides:Map<string,Override>,transferPairs:Map<string,TransferPair>}} State */
 /** @typedef {'settings'|'accounts'|'batches'|'transactions'|'buckets'|'rules'|'categories'|'overrides'|'transferPairs'} StoreName */

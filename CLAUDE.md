@@ -77,6 +77,7 @@ Known limits: this does not stop data leaving through navigation, and meta-tag C
 - Open one-offs, uncategorised and ignored on Typical month to see the buckets and transactions behind them.
 - Copy Typical month's Regular spending (category and per month) for pasting into a spreadsheet
 - Plain JSON backup and restore
+- A dot on the Backup button while there are changes that aren't backed up
 - Delete loaded data, to start afresh
 - Clear categorisation: remove every decision about transactions, keeping accounts, categories and imported transactions
 - Upgrade stored data and older backups silently. If an upgrade fails, offer to save a copy or delete and start afresh
@@ -116,7 +117,7 @@ Rule           { id, pattern, matchType, amountMinor?, expected?: { count, perio
 Category       { id, name, kind: spend | income | contribution | saving | transfer | ignore, budgetType?, defaultId? }
 Override       { fingerprint, categoryId? , splits?: [{ amountMinor, categoryId }], unusualDismissed? }
 TransferPair   { fingerprintA, fingerprintB, status: confirmed | rejected }
-Settings       { offeredDefaultIds[], lastBackupAt?, schemaVersion }   // schemaVersion is the one data version, shared with backups
+Settings       { offeredDefaultIds[], lastBackupAt?, unbackedChanges?, schemaVersion }   // schemaVersion is the one data version, shared with backups
 ```
 
 Field names may change. `src/types.js` is the current model.
