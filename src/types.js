@@ -4,7 +4,8 @@
  *   typeColumn?:string,accountIdColumn?:string,
  *   amount:{single:string,signFlipped:boolean}|{debit:string,credit:string}}} Mapping */
 /** @typedef {{id:string,name:string,currency:string,kind:'bank'|'card'|'savings'|'placeholder',mapping?:Mapping,
- *   identifier?:string,repaymentBucketIds:string[]}} Account */
+ *   identifier?:string,repaymentBucketIds:string[],skippedCheck?:string,remindersOff?:true}} Account */
+/** `skippedCheck` is the YYYY-MM of the monthly statement check the user skipped (see src/statements.js). */
 /** @typedef {{id:string,importId:string,accountId:string,fileName:string,fileHash:string,importedAt:string,
  *   rowCount:number,coversFrom:string,coversTo:string}} Batch */
 /** @typedef {{id:string,fingerprint:string,accountId:string,batchId:string,date:string,amountMinor:number,

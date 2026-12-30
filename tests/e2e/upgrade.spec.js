@@ -37,7 +37,7 @@ test('version 1 data upgrades silently on load', async ({ page }) => {
   await expect(subscriptionsPerMonth(page)).toHaveText(/** @type {string} */ (subscriptions));
 
   const [settings] = await readStore(page, 'settings');
-  expect(settings).toMatchObject({ schemaVersion: 4, lastBackupAt, unbackedChanges: true, helpDismissed: true });
+  expect(settings).toMatchObject({ schemaVersion: 5, lastBackupAt, unbackedChanges: true, helpDismissed: true });
   expect((await readStore(page, 'rules')).some((r) => 'normaliserVersion' in r)).toBe(false);
   expect(await readStore(page, 'transactions')).toHaveLength(transactions);
   expect(await page.evaluate(() => /** @type {any} */ (window).__csp)).toEqual([]);
@@ -51,7 +51,7 @@ test('an unusable unbackedChanges is dropped by an upgrade', async ({ page }) =>
   await page.reload();
   await expect(heading(page)).toHaveText('Help');
   const [settings] = await readStore(page, 'settings');
-  expect(settings.schemaVersion).toBe(4);
+  expect(settings.schemaVersion).toBe(5);
   expect('unbackedChanges' in settings).toBe(false);
 });
 
@@ -64,7 +64,7 @@ test('data with no settings row is treated as version 1', async ({ page }) => {
   await expect(heading(page)).toHaveText('Help');
   expect(await readStore(page, 'transactions')).toHaveLength(transactions);
   const [settings] = await readStore(page, 'settings');
-  expect(settings).toMatchObject({ id: 'settings', schemaVersion: 4 });
+  expect(settings).toMatchObject({ id: 'settings', schemaVersion: 5 });
 });
 
 test('a current-version load does not rewrite the data', async ({ page }) => {
@@ -202,7 +202,7 @@ test('delete all data starts afresh', async ({ page }) => {
   await expect(heading(page)).toHaveText('Help');
   await expect(page.getByRole('navigation', { name: 'Main' }).getByRole('button').first()).toBeVisible();
   const [settings] = await readStore(page, 'settings');
-  expect(settings.schemaVersion).toBe(4);
+  expect(settings.schemaVersion).toBe(5);
   expect(await readStore(page, 'transactions')).toHaveLength(0);
   expect((await readStore(page, 'categories')).length).toBeGreaterThan(0);
 });
