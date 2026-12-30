@@ -90,6 +90,7 @@ test('importing, backing up and undoing an import', async ({ page }) => {
 
   page.on('dialog', (dialog) => dialog.accept());
   await openScreen(page, 'Accounts');
+  await openSection(page, 'Your accounts');
   await page.getByRole('button', { name: 'Undo card.csv' }).click();
   await expect.poll(async () => (await readStore(page, 'transactions')).length).toBe(0);
   expect(await flag(page)).toBe(true);

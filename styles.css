@@ -222,8 +222,30 @@ h4 { margin: 1rem 0 0.25rem; font-size: 0.95rem; font-weight: 600; }
 
 /* Ready to import: each account on a line with its buttons, which wrap under it when narrow. */
 .ready { list-style: none; margin: 0; padding: 0; }
-.ready li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; column-gap: 1rem; }
-.ready .actions { margin: 0.25rem 0; }
+.ready li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; column-gap: 1rem; padding: 0.5rem 0; border-top: 1px solid var(--line); }
+.ready .actions { margin: 0; gap: 0.25rem 1rem; }
+/* Import, with Ready to import beside it when there is room. */
+.beside { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0 1.5rem; align-items: start; }
+@media (min-width: 60rem) { .beside { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+/* An account's kind, currency and reminders, on its heading line. */
+.account-about { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 1rem; }
+.account-about .field { display: flex; align-items: center; gap: 0.5rem; margin: 0; }
+.account-about .field > label { margin: 0; font-weight: 500; }
+table.statements { width: 100%; }
+table.statements :is(td, th):last-child { text-align: right; }
+table.statements :is(td, th):is(.num, :last-child) { overflow-wrap: normal; white-space: nowrap; }
+/* Each month's cell is a tile, with a missing month outlined. The words carry the meaning. */
+table.by-month { width: 100%; border-collapse: separate; border-spacing: 3px; }
+table.by-month :is(td, th) { border: 0; padding: 0; white-space: nowrap; overflow-wrap: normal; }
+table.by-month tbody th { padding-right: 0.75rem; }
+table.by-month :is(td, thead th:not(:first-child)) { text-align: center; }
+table.by-month thead .year { display: block; font-size: 0.75rem; }
+table.by-month thead th { vertical-align: top; }
+table.by-month td > span { display: block; padding: 0.35rem 0.4rem; border: 1px solid transparent; border-radius: 5px; background: var(--soft); font-variant-numeric: tabular-nums; }
+table.by-month .cell-partial > span { border: 1px dashed var(--control); }
+table.by-month .cell-missing > span { border-color: var(--danger); background: none; color: var(--danger); font-weight: 600; }
+table.by-month td.cell-not-itemised { text-align: left; color: var(--muted); }
+table.by-month tbody tr:hover > * { background: none; }
 
 /* Solid is for the one main action. Outlined for the rest, red for what destroys work, and plain
    text for names that open something and small row actions. */

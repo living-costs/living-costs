@@ -50,6 +50,7 @@ const RESETS = {
   buckets: buckets.reset,
   categories: categories.reset,
   transfers: transfers.reset,
+  accounts: accounts.reset,
   backup: backup.reset,
 };
 

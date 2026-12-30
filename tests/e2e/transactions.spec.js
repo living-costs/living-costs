@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { expectNoAxeViolations, trackCspViolations, importFiles, readStore, openScreen, setBucketCategory } from './helpers.js';
+import { expectNoAxeViolations, trackCspViolations, importFiles, readStore, openScreen, setBucketCategory, openSection } from './helpers.js';
 
 const BANK_A = { new: { name: 'Bank A current', kind: 'bank' }, mapping: 'bankA' };
 const CARD = { new: { name: 'Credit card', kind: 'card' }, mapping: 'card' };
@@ -278,6 +278,7 @@ test('override survives undo and re-import', async ({ page }) => {
 
   await page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: 'Accounts' }).click();
   page.once('dialog', (dialog) => dialog.accept());
+  await openSection(page, 'Your accounts');
   await page.getByRole('button', { name: 'Undo card.csv' }).click();
   await expect(page.getByRole('button', { name: 'Undo card.csv' })).toHaveCount(0);
   await openTransactions(page);

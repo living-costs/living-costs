@@ -98,7 +98,7 @@ let seq = 0;
  * A control with its label above it, linked by id (not by nesting, so a select's options stay out
  * of its name). An optional hint and error are linked with aria-describedby. `quiet` keeps the
  * label for screen readers only, where the control shows what it is for.
- * @param {string} label
+ * @param {string|HTMLElement} label
  * @param {HTMLElement} control
  * @param {{hint?: string, error?: string, quiet?: boolean}} [extra]
  * @returns {HTMLElement}

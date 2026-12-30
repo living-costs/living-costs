@@ -199,7 +199,8 @@ test('placeholder', async ({ page }) => {
     .getByRole('rowheader', { name: 'Other Card (not itemised)', exact: true })).toBeVisible();
 
   await openScreen(page, 'Accounts');
-  const byMonth = page.getByRole('table', { name: 'Accounts by month' });
+  await openSection(page, 'Months covered');
+  const byMonth = page.getByRole('table', { name: 'Months covered' });
   const cells = byMonth.getByRole('row').filter({ has: page.getByRole('rowheader', { name: 'Other Card', exact: true }) }).getByRole('cell');
   await expect(cells.first()).toHaveText('Not itemised');
   expect(new Set(await cells.allTextContents())).toEqual(new Set(['Not itemised']));

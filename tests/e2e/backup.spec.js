@@ -5,7 +5,7 @@ import fs from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import {
   expectNoAxeViolations, trackCspViolations, setupFixtureApp, openScreen, importFiles, FIXTURE_ACCOUNTS, readStore,
-  pickFiles, openSection, sectionTab,
+  pickFiles, chooseFiles, openSection, sectionTab,
 } from './helpers.js';
 import defaults from '../../src/default-categories.js';
 import { DATA_VERSION } from '../../src/version.js';
@@ -207,6 +207,7 @@ test('restore replaces', async ({ browser, baseURL }, testInfo) => {
   await expect(subscriptionsPerMonth(page)).toHaveText('£89.97');
   // Import batches came back, so each import can still be undone.
   await openScreen(page, 'Accounts');
+  await openSection(page, 'Your accounts');
   await expect(page.getByRole('button', { name: /^Undo / }).first()).toBeVisible();
   expect(await page.evaluate(() => /** @type {any} */ (window).__csp)).toEqual([]);
   await second.close();
@@ -461,6 +462,8 @@ test('delete loaded data: accepting leaves exactly a first visit', async ({ page
   await openScreen(page, 'Backup');
   await expect(page.getByText('Not backed up yet.', { exact: true })).toBeVisible();
   await openScreen(page, 'Accounts');
+  await openSection(page, 'Your accounts');
+  await expect(page.getByText('No accounts yet.')).toBeVisible();
   await expect(page.getByRole('button', { name: /^Undo / })).toHaveCount(0);
 
   // And after a reload, which must not seed the defaults a second time.
@@ -483,7 +486,7 @@ async function leaveImportHalfDone(page) {
 /** Accounts shows the file picker, with no import in progress. @param {Page} page */
 async function expectNoImportInProgress(page) {
   await openScreen(page, 'Accounts');
-  await expect(page.getByLabel('Choose CSV files')).toBeVisible();
+  await expect(chooseFiles(page)).toBeVisible();
   await expect(page.getByRole('group', { name: 'Which account is this?' })).toHaveCount(0);
 }
 

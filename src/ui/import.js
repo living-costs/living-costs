@@ -7,7 +7,7 @@
 /** @import {PreparedFile, MappedFile, PlannedFile, ImportPlan} from '../import.js' */
 import { h } from '../dom.js';
 import { shownName } from '../bucket-name.js';
-import { checkboxField, focusKey, field, help, plural } from './form.js';
+import { checkboxField, focusKey, field, filePicker, help, plural } from './form.js';
 import { whileSaving } from './saving.js';
 import { ACCOUNT_KIND_LABELS, MAPPED_KINDS } from './accounts.js';
 import { cmp } from '../order.js';
@@ -175,17 +175,20 @@ function renderPick(root, app) {
       zone.classList.remove('over');
       take(e.dataTransfer?.files ?? null);
     },
-  }, 'Or drop CSV files here.');
-  put(root,
-    stepHeading('Choose files'),
-    messages(),
-    help('Choose one or more CSV statements for one account. Each file is checked before anything is saved.'),
-    field('Choose CSV files', h('input', {
-      type: 'file', multiple: true, accept: '.csv,text/csv', 'data-focus-key': 'import-files',
+  },
+  h('p', null, h('strong', null, 'Drop CSV files here')),
+  help("One account at a time. Nothing is saved until you've checked it."),
+  filePicker({
+    label: 'Choose CSV files', button: 'Choose files…', main: true,
+    props: {
+      multiple: true, accept: '.csv,text/csv', 'data-focus-key': 'import-files',
       onChange: (/** @type {Event} */ e) => take(/** @type {HTMLInputElement} */ (e.target).files),
-    })),
-    zone,
-  );
+    },
+  }));
+  const heading = stepHeading('Choose files');
+  // The card says what to do, so this is for screen readers and for focus after an import.
+  heading.classList.add('visually-hidden');
+  put(root, heading, messages(), zone);
 }
 
 /**

@@ -134,6 +134,12 @@ export const fixturePath = (name) => (path.isAbsolute(name) ? name : path.join(F
 /** The import flow's current step heading (h4 inside the import section). */
 export const stepHeading = (page, name) => page.getByRole('heading', { name, exact: true });
 
+/** The button that opens the file chooser. Its file input is hidden. */
+export const chooseFiles = (page) => page.getByRole('button', { name: 'Choose files…', exact: true });
+
+/** Import on the Summary step, not the section tab of the same name. */
+export const importButton = (page) => page.locator('#screen .card').getByRole('button', { name: 'Import', exact: true });
+
 /** Open Accounts (from anywhere) and pick files. */
 export async function pickFiles(page, files) {
   const heading = page.locator('#screen h2');
@@ -141,6 +147,8 @@ export async function pickFiles(page, files) {
     await page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: 'Accounts' }).click();
     await expect(heading).toHaveText('Accounts');
   }
+  if (await sectionTab(page, 'Import').getAttribute('aria-pressed') !== 'true') await openSection(page, 'Import');
+  await expect(chooseFiles(page)).toBeVisible();
   await page.getByLabel('Choose CSV files').setInputFiles(files.map(fixturePath));
 }
 
@@ -214,10 +222,9 @@ export async function importFiles(page, opts) {
   await confirmPeriods(page, opts.covers);
   await answerReview(page, opts.review);
   await expect(stepHeading(page, 'Summary')).toBeVisible();
-  const importButton = page.getByRole('button', { name: 'Import', exact: true });
-  if (await importButton.count()) await importButton.click();
+  if (await importButton(page).count()) await importButton(page).click();
   else await page.getByRole('button', { name: 'Done' }).click();
-  await expect(page.getByLabel('Choose CSV files')).toBeVisible();
+  await expect(chooseFiles(page)).toBeVisible();
 }
 
 // --- Categorise card -------------------------------------------------------------------------
