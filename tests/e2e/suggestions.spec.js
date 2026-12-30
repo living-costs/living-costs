@@ -3,8 +3,8 @@ import {
   expectNoAxeViolations, trackCspViolations, importFiles, readStore, openScreen, navButton, setBucketCategory, FIXTURE_ACCOUNTS, skipToCard, cardHeading, shown,
 } from './helpers.js';
 
-/** The row of a bucket, found by its select's name. */
-const rowOf = (page, name) => page.getByRole('row').filter({ has: page.getByRole('combobox', { name: `Category for ${name}`, exact: true }) });
+/** The row of a bucket, found by its name. */
+const rowOf = (page, name) => page.getByRole('row').filter({ has: page.getByRole('button', { name, exact: true }) });
 const categoryOf = async (page, name) => (await readStore(page, 'buckets')).find((b) => b.displayName === name)?.categoryId;
 
 test.beforeEach(async ({ page }) => {
@@ -25,20 +25,20 @@ test.afterEach(async ({ page }) => {
   expect(await page.evaluate(() => window.__csp)).toEqual([]);
 });
 
-test('nav count, Suggested column and Accept', async ({ page }) => {
+test('nav count, suggestion and Accept', async ({ page }) => {
   const nav = navButton(page, 'Buckets');
   await expect(nav).toHaveAccessibleName('Buckets, 5 suggestions');
   await expect(nav).toHaveClass(/\battention\b/);
 
   await openScreen(page, 'Buckets');
   await expect(page.getByRole('columnheader'))
-    .toHaveText(['Select', 'Name', 'Suggested', 'Total', 'Transactions', 'Category']);
+    .toHaveText(['Select', 'Name', 'Total ↓', 'Transactions', 'Category']);
   const tesco = rowOf(page, 'Tesco Stores');
-  // The name is a row header, so Suggested is the second cell after Select.
-  const suggestedCell = (row) => row.getByRole('cell').nth(1);
-  await expect(suggestedCell(tesco)).toContainText('Groceries');
+  const chip = (/** @type {string} */ name) => rowOf(page, name).locator('.suggested-chip');
+  await expect(chip('Tesco Stores')).toHaveText('Groceries');
   await expect(tesco.getByRole('button', { name: 'Accept Groceries for Tesco Stores' })).toBeVisible();
-  await expect(suggestedCell(rowOf(page, 'Parking Meter'))).toHaveText('');
+  await expect(tesco.getByRole('combobox')).toHaveCount(0);
+  await expect(chip('Parking Meter')).toHaveCount(0);
   await expectNoAxeViolations(page);
 
   await tesco.getByRole('button', { name: 'Accept Groceries for Tesco Stores' }).click();
@@ -47,7 +47,7 @@ test('nav count, Suggested column and Accept', async ({ page }) => {
   await expect(page.getByRole('combobox', { name: 'Category for Tesco Stores', exact: true })).toHaveValue(groceries);
   await expect(page.getByRole('combobox', { name: 'Category for Tesco Stores', exact: true })).toBeFocused();
   await expect(nav).toHaveAccessibleName('Buckets, 4 suggestions');
-  await expect(suggestedCell(rowOf(page, 'Tesco Stores'))).toHaveText('');
+  await expect(chip('Tesco Stores')).toHaveCount(0);
 
   await setBucketCategory(page, 'SPOTIFY', 'Entertainment');
   await expect(nav).toHaveAccessibleName('Buckets, 3 suggestions');
@@ -60,9 +60,37 @@ test('Accept buttons line up after names of different lengths', async ({ page })
   const lefts = await accepts.evaluateAll((els) => els.map((el) => Math.round(el.getBoundingClientRect().left)));
   expect(new Set(lefts).size).toBe(1);
   // The chip still comes first.
-  const cell = rowOf(page, 'Tesco Stores').getByRole('cell').nth(1);
-  await expect(cell).toHaveText(/^Groceries\s*Accept$/);
+  await expect(rowOf(page, 'Tesco Stores').getByRole('cell').last()).toHaveText(/^Groceries\s*Accept\s*Choose another$/);
   if (process.env.SHOT_PATH) await page.getByRole('table').screenshot({ path: process.env.SHOT_PATH });
+});
+
+test('a suggestion can be swapped for another category', async ({ page }) => {
+  await openScreen(page, 'Buckets');
+  const spotify = rowOf(page, 'Spotify');
+  await spotify.getByRole('button', { name: 'Choose another category for Spotify', exact: true }).click();
+  const select = spotify.getByRole('combobox', { name: 'Category for Spotify', exact: true });
+  await expect(select).toBeFocused();
+  await expect(select.locator('option:checked')).toHaveText('Choose a category');
+  await expect(spotify.locator('.suggested-chip')).toHaveCount(0);
+  await select.selectOption({ label: 'Entertainment' });
+  const entertainment = (await readStore(page, 'categories')).find((c) => c.name === 'Entertainment').id;
+  await expect.poll(() => categoryOf(page, 'SPOTIFY')).toBe(entertainment);
+  await expect(select).toBeFocused();
+  // Taking the category away brings the suggestion back.
+  await select.selectOption({ label: '(none)' });
+  await expect(spotify.locator('.suggested-chip')).toHaveText('Subscriptions');
+  await expect(spotify.getByRole('button', { name: 'Accept Subscriptions for Spotify' })).toBeFocused();
+});
+
+test('accepting under Suggested moves to the next row', async ({ page }) => {
+  await openScreen(page, 'Buckets');
+  await show(page, 'Suggested').click();
+  const accepts = page.getByRole('table').getByRole('button', { name: /^Accept / });
+  const second = await accepts.nth(1).getAttribute('aria-label');
+  await accepts.first().click();
+  await expect(accepts).toHaveCount(4);
+  await expect(accepts.first()).toHaveAccessibleName(String(second));
+  await expect(accepts.first()).toBeFocused();
 });
 
 /** One of the Show buttons on Buckets: All, Uncategorised or Suggested. */
@@ -78,7 +106,7 @@ test('quick double Accept with the filter on', async ({ page }) => {
   await expect.poll(() => categoryOf(page, 'AMAZON.CO.UK')).toBe(shopping);
   await expect.poll(() => categoryOf(page, 'TRAINLINE')).toBe(transport);
   const focused = page.locator(':focus');
-  await expect(focused).toHaveAttribute('aria-label', /^Category for /);
+  await expect(focused).toHaveAttribute('aria-label', /^(Category|Accept .+) for /);
   await expect(navButton(page, 'Buckets')).toHaveAccessibleName('Buckets, 3 suggestions');
 });
 
@@ -99,7 +127,7 @@ test('Show Suggested lists only buckets with a suggestion', async ({ page }) => 
   // Accepting hides the row and hands focus to a neighbour; the count drops.
   await page.getByRole('button', { name: 'Accept Groceries for Tesco Stores' }).click();
   await expect(rowOf(page, 'Tesco Stores')).toHaveCount(0);
-  await expect(page.locator(':focus')).toHaveAttribute('aria-label', /^Category for /);
+  await expect(page.locator(':focus')).toHaveAttribute('aria-label', /^(Category|Accept .+) for /);
   await expect(show(page, 'Suggested')).toHaveAccessibleName('Suggested, 4 suggestions');
 
   // A bucket categorised another way leaves the list too.

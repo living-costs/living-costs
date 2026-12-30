@@ -279,6 +279,9 @@ export async function setBucketCategory(page, bucketName, categoryName) {
   expect(categoryId, `a category named ${categoryName}`).toBeTruthy();
   const bucket = async () => (await readStore(page, 'buckets')).find((b) => b.displayName === bucketName);
   const name = shownName(await bucket(), tuning.keepCapitals);
+  // A bucket with a suggestion shows it in place of the dropdown.
+  const other = page.getByRole('button', { name: `Choose another category for ${name}`, exact: true });
+  if (await other.count()) await other.click();
   await page.getByRole('combobox', { name: `Category for ${name}`, exact: true }).selectOption({ label: categoryName });
   await expect.poll(async () => (await bucket())?.categoryId).toBe(categoryId);
 }
