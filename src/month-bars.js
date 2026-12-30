@@ -2,17 +2,17 @@
 
 /**
  * For each cell, 0 to 1 of the largest bar, or null for no bar: a month not covered, or one whose
- * total runs the other way, such as a refund. The main direction is the sign with the larger total
- * over all the cells, so one large refund doesn't take the bars from many ordinary months.
- * @param {{cells: {total: number|null}[]}[]} series
+ * money goes the other way, such as a refund. That is either marked (`against`), where totals are
+ * absolute, or a total against its account's main direction: the sign with the larger total over
+ * the account, so one large refund doesn't take the bars from many ordinary months.
+ * @param {{cells: {total: number|null, against?: 'in'|'out'}[]}[]} series
  * @returns {(number|null)[][]}
  */
 export function barShares(series) {
-  const totals = series.flatMap((a) => a.cells.map((c) => c.total ?? 0));
-  const sign = totals.reduce((sum, t) => sum + t, 0) < 0 ? -1 : 1;
-  const largest = Math.max(1, ...totals.map((t) => t * sign));
-  return series.map((a) => a.cells.map(({ total }) => {
-    if (total === null || total * sign < 0) return null;
-    return Math.abs(total) / largest;
-  }));
+  const heights = series.map((a) => {
+    const sign = a.cells.reduce((sum, c) => sum + (c.total ?? 0), 0) < 0 ? -1 : 1;
+    return a.cells.map(({ total, against }) => (total === null || against || total * sign < 0 ? null : Math.abs(total)));
+  });
+  const largest = Math.max(1, ...heights.flat().map((x) => x ?? 0));
+  return heights.map((cells) => cells.map((x) => (x === null ? null : x / largest)));
 }

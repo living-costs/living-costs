@@ -1,6 +1,6 @@
 import { test, expect } from '@playwright/test';
 import {
-  expectNoAxeViolations, trackCspViolations, importFiles, skipToCard, cardHeading, readStore, navButton, expectBesideHeading, shown,
+  expectNoAxeViolations, trackCspViolations, importFiles, skipToCard, cardHeading, readStore, navButton, expectBesideHeading, shown, writeStore,
 } from './helpers.js';
 
 const BANK_A = { new: { name: 'Bank A current', kind: 'bank' }, mapping: 'bankA' };
@@ -72,11 +72,68 @@ test('largest first', async ({ page }) => {
 test('every category is visible at once', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 800 });
   await openCategorise(page);
+  // The app's font is on every Mac but not on CI, whose fallback is wider. These two have the same
+  // widths, so the check means the same in both places.
+  await page.evaluate(() => { document.documentElement.style.fontFamily = 'Arial, "Liberation Sans"'; });
   const buttons = question(page).getByRole('group').getByRole('button');
   await expect(buttons).toHaveCount((await readStore(page, 'categories')).length);
-  const bottoms = await buttons.evaluateAll((els) => els.map((el) => el.getBoundingClientRect().bottom));
-  expect(Math.max(...bottoms)).toBeLessThanOrEqual(800);
-  expect(await page.evaluate(() => scrollY)).toBe(0);
+  const lowest = async () => Math.max(...await buttons.evaluateAll((els) => els.map((el) => el.getBoundingClientRect().bottom)));
+  expect(await lowest()).toBeLessThanOrEqual(800);
+  // Long statement texts don't push them down.
+  await skipToCard(page, 'CHB CHILD BENEFIT');
+  await page.evaluate(() => scrollTo(0, 0));
+  expect(await lowest()).toBeLessThanOrEqual(800);
+  const example = card(page).getByRole('list', { name: 'Example transactions' }).locator('.raw').first();
+  await expect(example).toHaveAttribute('title', String(await example.textContent()));
+});
+
+test('a long category name wraps, and does not widen the page', async ({ page }) => {
+  await openCategorise(page);
+  const add = page.getByRole('button', { name: 'New category…' });
+  await add.click();
+  await card(page).getByLabel('Name', { exact: true }).fill('Reimbursements/Expenses'.repeat(2));
+  await card(page).getByRole('button', { name: 'Add and use' }).click();
+  await expect(question(page).getByRole('button', { name: /^Reimbursements/ })).toBeVisible();
+  for (const width of [1280, 960, 600, 320]) {
+    await page.setViewportSize({ width, height: 800 });
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+  }
+});
+
+test('a month reached by keyboard shows its whole exact amount, though the bars scroll', async ({ page }) => {
+  await openCategorise(page);
+  await skipToCard(page, 'TESCO STORES');
+  for (const width of [1000, 320]) {
+    await page.setViewportSize({ width, height: 800 });
+    const months = section(page, 'Each month').getByRole('button');
+    await months.first().focus();
+    // By key, as only keyboard focus shows the amount.
+    await page.keyboard.press('Shift+Tab');
+    await page.keyboard.press('Tab');
+    for (let i = 0; i < 12; i++) {
+      await expect(months.nth(i)).toBeFocused();
+      const clipped = await months.nth(i).evaluate((el) => {
+        const [box, exact] = [el.closest('.month-grid'), el.querySelector('.exact')].map((x) => /** @type {Element} */ (x).getBoundingClientRect());
+        return Math.max(box.left - exact.left, exact.right - box.right, 0);
+      });
+      expect(clipped, `month ${i + 1} at ${width}`).toBeLessThan(1);
+      await page.keyboard.press('Tab');
+    }
+  }
+});
+
+test('a refund month is an outlined stub that says which way the money went', async ({ page }) => {
+  const tesco = (await readStore(page, 'buckets')).find((b) => b.displayName === 'TESCO STORES');
+  const march = (await readStore(page, 'transactions')).filter((t) => t.bucketId === tesco.id && t.date.startsWith('2026-03'));
+  await writeStore(page, 'transactions', march.map((t) => ({ ...t, amountMinor: -t.amountMinor })));
+  await page.reload();
+  await openCategorise(page);
+  await skipToCard(page, 'TESCO STORES');
+  const months = section(page, 'Each month');
+  const mar = months.getByRole('button', { name: /^Mar 2026/ });
+  await expect(mar).toHaveAccessibleName('Mar 2026 £280.18, money in');
+  await expect(mar.locator('.month-bar')).toHaveClass(/stub/);
+  await expect(months.locator('.stub')).toHaveCount(1);
 });
 
 test('number key assigns', async ({ page }) => {

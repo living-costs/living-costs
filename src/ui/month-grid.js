@@ -13,7 +13,9 @@ const BAR_REM = 3;
 /** @typedef {{month: string, accountId: string}} PressedMonth */
 /**
  * total null: not covered. partial: the account covers the month only in part (the explorer only).
- * @typedef {{month: string, total: number|null, unusual?: boolean, partial?: boolean}} GridCell
+ * against: the total is absolute (the categorise card's), and this month's money went this way,
+ * unlike most of the account's.
+ * @typedef {{month: string, total: number|null, unusual?: boolean, partial?: boolean, against?: 'in'|'out'}} GridCell
  */
 
 /**
@@ -46,13 +48,19 @@ export function monthGrid(o) {
         const bar = h('span', { class: `month-bar${share === null ? ' stub' : ''}`, 'aria-hidden': 'true' });
         if (share !== null) bar.style.height = `${share * BAR_REM}rem`;
         const exact = o.money(c.total);
+        const way = c.against ? `, money ${c.against}` : '';
         const note = c.unusual ? ', unusual' : c.partial ? ', part covered' : '';
         return h('button', {
           type: 'button', class: `month${c.unusual ? ' unusual' : c.partial ? ' partial' : ''}`, 'aria-pressed': String(on),
           'data-focus-key': `${o.prefix}-month-${a.accountId}-${c.month}`,
+          // Too many bars for the window scroll sideways, and Tab alone leaves the exact amount cut off.
+          onFocus: (/** @type {Event} */ e) => {
+            const el = /** @type {HTMLElement} */ (e.currentTarget);
+            if (el.matches(':focus-visible')) el.scrollIntoView({ block: 'nearest', inline: 'center' });
+          },
           onClick: () => o.onToggle(on ? null : { month: c.month, accountId: a.accountId }),
         },
-        h('span', { class: 'visually-hidden' }, `${name} ${year} ${exact}${note}`),
+        h('span', { class: 'visually-hidden' }, `${name} ${year} ${exact}${way}${note}`),
         c.partial ? h('span', { class: 'part', 'aria-hidden': 'true' }, 'part') : null,
         h('span', { class: 'amount', 'aria-hidden': 'true' },
           h('span', { class: 'whole' }, formatWhole(c.total, o.currency)), h('span', { class: 'exact' }, exact)),

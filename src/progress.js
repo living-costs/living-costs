@@ -182,12 +182,13 @@ const moved = (t, ctx) => {
  * one series per account with counted transactions in the bucket (moved ones included, so the
  * account's cells stay while a move can still be undone), in account order. Each cell is a
  * window month: the absolute total of the kept transactions, or null when the account doesn't
- * fully cover it. Unusual flags are worked out as on the category view, over covered months only.
+ * fully cover it. `against` marks a month whose money went the other way from most of the
+ * account's, such as a refund, since an absolute total can't show it. Unusual flags are worked out as on the category view, over covered months only.
  * @param {State} state
  * @param {ProgressTuning & {unusualMonthPercent:number}} tuning
  * @param {BucketCount} count from bucketCounts
  * @returns {{months:string[], accountMonths:Map<string,Set<string>>, kept:BucketCount|undefined,
- *   accounts:{accountId:string, cells:MonthCell[]}[]}}
+ *   accounts:{accountId:string, cells:(MonthCell & {against?: 'in'|'out'})[]}[]}}
  */
 export function bucketMonths(state, tuning, count) {
   const { months, accountMonths } = analysisWindow(state, tuning);
@@ -198,12 +199,21 @@ export function bucketMonths(state, tuning, count) {
   const accounts = state.accounts.filter((a) => inBucket.has(a.id)).map((a) => {
     /** @type {Map<string, number>} */
     const sums = new Map();
+    /** @type {Map<string, number>} */
+    const signed = new Map();
     for (const t of txns) {
       if (t.accountId !== a.id) continue;
       const m = monthOf(t.date);
       sums.set(m, (sums.get(m) ?? 0) + Math.abs(t.amountMinor));
+      signed.set(m, (signed.get(m) ?? 0) + t.amountMinor);
     }
-    return { accountId: a.id, cells: monthCells(months, accountMonths.get(a.id) ?? new Set(), sums, tuning.unusualMonthPercent) };
+    const covered = accountMonths.get(a.id) ?? new Set();
+    const main = months.reduce((sum, m) => sum + (covered.has(m) ? signed.get(m) ?? 0 : 0), 0);
+    const cells = monthCells(months, covered, sums, tuning.unusualMonthPercent).map((c) => {
+      const net = signed.get(c.month) ?? 0;
+      return c.total !== null && net * main < 0 ? { ...c, against: /** @type {'in'|'out'} */ (net > 0 ? 'in' : 'out') } : c;
+    });
+    return { accountId: a.id, cells };
   });
   return { months, accountMonths, kept, accounts };
 }

@@ -286,7 +286,7 @@ function examples(all) {
   const picked = [...distinct, ...newest.filter((t) => !distinct.includes(t))].slice(0, 3);
   return h('ul', { class: 'plain-list examples', 'aria-label': 'Example transactions' },
     ...picked.map((t) => h('li', null,
-      h('span', { class: 'muted' }, formatDate(t.date)), ' ', h('span', { class: 'raw' }, t.rawText), ' ',
+      h('span', { class: 'muted' }, formatDate(t.date)), ' ', h('span', { class: 'raw', title: t.rawText }, t.rawText), ' ',
       h('span', { class: 'num' }, absMoney(t)))));
 }
 

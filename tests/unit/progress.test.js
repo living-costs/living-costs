@@ -210,6 +210,15 @@ test('bucketMonths: a month far from the median is unusual, as on the category v
   assert.deepEqual(accounts[1].cells.map((c) => c.unusual), [false, false, false]);
 });
 
+test('bucketMonths: a month whose money goes the other way says which way, and its total stays absolute', () => {
+  const s = shopState();
+  for (const t of s.transactions.filter((x) => x.accountId === 'a1' && x.date.startsWith('2026-09') && shopCount(s)?.txns.includes(x))) t.amountMinor = Math.abs(t.amountMinor);
+  const { accounts } = bucketMonths(s, tuning, shopCount(s));
+  assert.deepEqual(accounts[0].cells.map((c) => c.total), [1000, 1000, 10000]);
+  assert.deepEqual(accounts[0].cells.map((c) => c.against), [undefined, 'in', undefined]);
+  assert.deepEqual(accounts[1].cells.map((c) => c.against), [undefined, undefined, undefined]);
+});
+
 test('bucketMonths: a transaction moved by override or split no longer counts, but its account keeps a series', () => {
   const s = shopState();
   const big = s.transactions.find((t) => t.amountMinor === -9000);

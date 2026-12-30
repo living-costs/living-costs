@@ -82,7 +82,7 @@ test('imports Bank A with a new mapping', async ({ page }) => {
 
   await fillMapping(page, BANK_A.new, 'bankA', { submit: false });
   // The Amount cell of the ACME LETTINGS row, matched exactly so a sign change is caught.
-  const acmeAmount = preview.getByRole('row').filter({ hasText: 'Acme Lettings' }).getByRole('cell').nth(2);
+  const acmeAmount = preview.getByRole('row').filter({ hasText: 'ACME LETTINGS' }).getByRole('cell').nth(2);
   await expect(acmeAmount).toHaveText('-£900.00');
   await expect(preview.getByRole('row')).toHaveCount(6);
   // Live: switching to a single column with the wrong sign flips the preview at once.
@@ -175,7 +175,7 @@ test('suggests the matching account', async ({ page }) => {
   const cont = page.getByRole('button', { name: 'Continue' });
   await expect(cont).toBeDisabled();
   await expect(page.getByRole('group').filter({ hasText: 'TESCO STORE 2041' }).first()).toBeVisible();
-  await expect(page.getByText('CARD PURCHASE Tesco Stores 2041').first()).toBeVisible();
+  await expect(page.getByText('CARD PURCHASE TESCO STORES 2041').first()).toBeVisible();
   await expect(page.getByRole('radio', { name: 'Same transaction' })).not.toBeChecked();
   await expect(page.getByRole('radio', { name: 'Both are real' })).not.toBeChecked();
   await expectNoAxeViolations(page);
