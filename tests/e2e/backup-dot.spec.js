@@ -161,11 +161,11 @@ test('the dot is shown and named', async ({ page }) => {
   await page.addInitScript(noPicker);
   await firstVisit(page);
   const backup = navButton(page, 'Backup');
-  await expect(backup).not.toHaveClass(/\bunbacked\b/);
+  await expect(backup).not.toHaveClass(/\bdot\b/);
   await expect(backup).toHaveAccessibleName('Backup');
 
   const expectDot = async () => {
-    await expect(backup).toHaveClass(/\bunbacked\b/);
+    await expect(backup).toHaveClass(/\bdot\b/);
     await expect(backup).toHaveAccessibleName('Backup, changes not backed up');
   };
   await changeInsurance(page);
@@ -177,7 +177,7 @@ test('the dot is shown and named', async ({ page }) => {
 
   await saveBackup(page);
   const shown = await todayShown(page);
-  await expect(backup).not.toHaveClass(/\bunbacked\b/);
+  await expect(backup).not.toHaveClass(/\bdot\b/);
   await expect(backup).toHaveAccessibleName('Backup');
   await expect(page.locator('#backup-last')).toHaveText(`Last backup: ${shown}`);
 
