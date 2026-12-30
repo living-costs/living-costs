@@ -209,7 +209,7 @@ test('moving a row to another category removes it and puts focus on Transactions
   await search.fill('73.92');
   const select = shop(listRows()).getByLabel(label);
   await select.selectOption({ label: "Use bucket's category (Groceries)" });
-  await expect(select.locator('option:checked')).toHaveText("Use bucket's category (Groceries)");
+  await expect(select.locator('option:checked')).toHaveText('Groceries');
   await search.fill('');
   await openScreen(page, 'Typical month');
 });

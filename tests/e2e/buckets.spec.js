@@ -261,7 +261,7 @@ test('drill in', async ({ page }) => {
   await countsAs.focus();
   await countsAs.selectOption({ label: 'Gifts' });
   await expect(page.getByRole('heading', { name: 'Amazon.co.uk', level: 3 })).toBeVisible();
-  await expect(page.getByRole('row').nth(1).locator('.source')).toHaveText('override');
+  await expect(page.getByRole('row').nth(1).locator('.source')).toHaveText('Moved by you, bucket is uncategorised');
   await expect(countsAs).toBeFocused();
   await expect(txnSearch).toHaveValue('24/09');
 

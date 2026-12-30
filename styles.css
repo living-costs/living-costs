@@ -354,7 +354,15 @@ button.pick.suggested:not(:disabled):hover { background: var(--attention); }
 
 /* Transactions */
 .filters { align-items: flex-start; }
-.counts-as { display: flex; flex-wrap: wrap; align-items: center; gap: 0.25rem 0.5rem; }
+.counts-as .detail { padding: 0.25rem 0 0 0.375rem; }
+/* One width for most, so their chevrons line up. A split's parts can take more. */
+.counts-as .select-box { min-width: 18rem; max-width: 28rem; }
+.counts-as select { width: 100%; }
+table.transactions td > .source { display: block; padding: 0.2rem 0.4375rem; }
+table.transactions { width: 100%; }
+table.transactions td { vertical-align: top; }
+/* The text beside a dropdown sits level with the dropdown's. */
+table.transactions td:not(:last-child) { padding-top: 0.6rem; }
 dialog {
   max-width: min(40rem, calc(100vw - 2rem));
   border: 1px solid var(--control);
@@ -548,6 +556,11 @@ tr.stopped { opacity: .75; }
 .titlebar > * { margin-block: 0; }
 /* One line of filters above a list. */
 .toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 0.75rem 1rem; margin-bottom: 1rem; }
+.toolbar input.search { width: 17.5rem; }
+.toolbar select { width: 12rem; }
+/* A date's label is beside it, so all the filters share a line. */
+.toolbar .field:has(input[type="date"]) { display: flex; align-items: center; gap: 0.5rem; }
+.toolbar .field:has(input[type="date"]) > label { margin: 0; font-weight: 500; }
 .toolbar .field { margin: 0; min-width: 0; max-width: 100%; }
 #typical-window { margin: 0; font-size: 1.15rem; font-weight: 600; }
 details > summary { cursor: pointer; color: var(--accent); font-weight: 600; font-size: 0.93rem; }

@@ -59,14 +59,17 @@ export function forgetListView(key) {
  * @returns {void}
  */
 export function render(root, app) {
-  root.append(h('h2', { tabindex: '-1' }, 'Transactions'));
+  const titlebar = h('div', { class: 'titlebar' }, h('h2', { tabindex: '-1' }, 'Transactions'));
+  root.append(titlebar);
   if (app.store.state.transactions.length === 0) {
     root.append(
       h('p', null, 'No transactions yet. Add your statements on the Accounts screen first.'),
       h('div', { class: 'actions' }, h('button', { type: 'button', onClick: () => app.navigate('accounts') }, 'Go to Accounts')));
     return;
   }
-  renderTransactionList(root, app, {});
+  const card = h('section', { class: 'card', 'aria-label': 'All transactions' });
+  root.append(card);
+  renderTransactionList(card, app, { countIn: titlebar });
 }
 
 /**
@@ -74,8 +77,9 @@ export function render(root, app) {
  * redraws only the results, so focus and text are kept.
  * @param {HTMLElement} root
  * @param {App} app
- * @param {{bucketId?: string, only?: Only}} filters a fixed bucket hides the Bucket filter; `only` limits the list to
- *   some transactions and the Bucket filter to some buckets
+ * @param {{bucketId?: string, only?: Only, countIn?: HTMLElement}} filters a fixed bucket hides the Bucket filter; `only` limits the list to
+ *   some transactions and the Bucket filter to some buckets; `countIn` takes the count line, which is
+ *   otherwise above the table
  * @returns {void}
  */
 export function renderTransactionList(root, app, filters) {
@@ -92,7 +96,7 @@ export function renderTransactionList(root, app, filters) {
   if (v.bucketId && (!state.buckets.some((b) => b.id === v.bucketId) || (only && !only.bucketIds.includes(v.bucketId)))) v.bucketId = '';
   const p = only ? `txns-${only.key}` : fixed ? `txns-${fixed}` : 'txns';
 
-  const countEl = h('p', { 'aria-live': 'polite' });
+  const countEl = h('p', { class: 'muted', 'aria-live': 'polite' });
   const results = h('div');
   const update = () => drawResults(app, results, countEl, v, fixed, p, only);
   /**
@@ -103,21 +107,23 @@ export function renderTransactionList(root, app, filters) {
 
   const buckets = state.buckets.filter((b) => (!only || only.bucketIds.includes(b.id)) && (!groupBucketIds || groupBucketIds.has(b.id))).sort((a, b) => compareNames(a.displayName, b.displayName) || cmp(a.id, b.id));
   root.append(
-    h('div', { role: 'search', class: 'row filters' },
+    h('div', { role: 'search', class: 'toolbar' },
       field('Search transactions', h('input', {
         type: 'search', class: 'search', value: v.query, autocomplete: 'off', 'data-focus-key': `${p}-search`, onInput: set('query'),
-      }), { hint: 'Text, an amount such as 60.69, or a date such as 24/09.' }),
+        placeholder: 'Text, amount (60.69) or date (24/09)',
+      }), { quiet: true }),
       filtered ? categoryFilterField(state, {
-        value: v.category, uncategorised: true, focusKey: `${p}-category`,
+        value: v.category, uncategorised: true, quiet: true, focusKey: `${p}-category`,
         onChange: (value) => { v.category = value; app.rerender(); },
       }) : null,
       fixed ? null : field('Bucket', h('select', { 'data-focus-key': `${p}-bucket`, onChange: set('bucketId') },
         h('option', { value: '', selected: v.bucketId === '' }, 'All buckets'),
-        ...buckets.map((b) => h('option', { value: b.id, selected: b.id === v.bucketId }, shownName(b, app.tuning.keepCapitals))))),
+        ...buckets.map((b) => h('option', { value: b.id, selected: b.id === v.bucketId }, shownName(b, app.tuning.keepCapitals)))), { quiet: true }),
       field('From', h('input', { type: 'date', value: v.from, 'data-focus-key': `${p}-from`, onInput: set('from') })),
       field('To', h('input', { type: 'date', value: v.to, 'data-focus-key': `${p}-to`, onInput: set('to') }))),
-    countEl,
+    filters.countIn ? '' : countEl,
     results);
+  filters.countIn?.append(countEl);
   update();
   appendSplitDialog(root, app, p);
 }
@@ -168,17 +174,16 @@ function drawResults(app, results, countEl, v, fixed, prefix, only) {
    */
   const row = (t, i) => h('tr', null,
     h('td', null, formatDate(t.date)),
-    h('td', null, accounts.get(t.accountId) ?? ''),
-    h('td', null, h('span', { class: 'raw' }, t.rawText)),
+    h('td', null, h('span', { class: 'raw' }, t.rawText), h('span', { class: 'detail' }, accounts.get(t.accountId) ?? '')),
     h('td', { class: 'num' }, formatMoney(t.amountMinor, t.currency)),
     h('td', null, countsAsCell(app, t, ctx, cats, prefix, (id) => leaving(t, i, id)),
       only?.partMinor.has(t.id) && resolve(t, ctx).source === 'split'
-        ? h('span', { class: 'muted' }, `${formatMoney(only.partMinor.get(t.id) ?? 0, t.currency)} of this counts as ${only.categoryName}`)
+        ? h('span', { class: 'detail' }, `${formatMoney(only.partMinor.get(t.id) ?? 0, t.currency)} of this counts as ${only.categoryName}`)
         : null));
   results.replaceChildren(h('div', { class: 'scroll', tabindex: '0', role: 'region', 'aria-label': 'Matching transactions' },
-    h('table', null,
+    h('table', { class: 'transactions' },
       h('thead', null, h('tr', null,
-        h('th', { scope: 'col' }, 'Date'), h('th', { scope: 'col' }, 'Account'), h('th', { scope: 'col' }, 'Description'),
+        h('th', { scope: 'col' }, 'Date'), h('th', { scope: 'col' }, 'Description'),
         h('th', { scope: 'col', class: 'num' }, 'Amount'), h('th', { scope: 'col' }, 'Counts as'))),
       h('tbody', null, ...shown.map(row)))));
 }

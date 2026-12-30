@@ -41,13 +41,20 @@ test('the Category select sits between Search and Bucket, with the groups first'
   await expectNoAxeViolations(page);
 });
 
+test('all the filters are on one line at 1280px', async () => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  const tops = await page.locator('#screen [role="search"]').locator('input, select').evaluateAll((els) => els.map((el) => Math.round(el.getBoundingClientRect().top)));
+  expect(tops).toHaveLength(5);
+  expect(new Set(tops).size).toBe(1);
+});
+
 test('Uncategorised shows only uncategorised rows; a kind narrows the Bucket options', async () => {
   await categorySelect().selectOption({ label: 'Uncategorised' });
   await expect(categorySelect()).toBeFocused();
   await expect(rows().first()).toBeVisible();
-  const sources = await rows().locator('.source').allInnerTexts();
+  const sources = await rows().locator('.source').allTextContents();
   expect(sources.length).toBeGreaterThan(0);
-  expect(new Set(sources)).toEqual(new Set(['uncategorised']));
+  expect(new Set(sources)).toEqual(new Set(['Uncategorised']));
 
   await categorySelect().selectOption({ label: 'By kind: Income' });
   await expect(bucketSelect().locator('option', { hasText: 'Example Employer LTD Salary' })).toHaveCount(1);
