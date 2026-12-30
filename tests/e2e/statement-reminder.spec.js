@@ -2,9 +2,10 @@
 // should be out by the monthly check on the 7th.
 /** @import {Page} from '@playwright/test' */
 import { test, expect } from '@playwright/test';
+import fs from 'node:fs';
 import {
   trackCspViolations, importFiles, pickFiles, openScreen, readStore, writeStore, navButton,
-  expectNoAxeViolations, FIXTURE_ACCOUNTS,
+  expectNoAxeViolations, fixturePath, FIXTURE_ACCOUNTS,
 } from './helpers.js';
 
 const BANK = 'Bank A current';
@@ -92,17 +93,18 @@ test('the list hides during an import, and goes with the dot once nothing is rea
   await expectReady(page, []);
 });
 
-test('an import through the screen updates the dot without a reload', async ({ page }) => {
+test('importing the last account listed clears the list and the dot without a reload', async ({ page }, testInfo) => {
   await setDay(page, '2027-01-07');
   await page.goto('./');
   await importFiles(page, { files: ['card.csv'], account: FIXTURE_ACCOUNTS.card, covers: ['01/11/2025', '05/12/2026'] });
   await expectReady(page, [CARD]);
-  page.on('dialog', (dialog) => dialog.accept());
-  await page.getByRole('button', { name: 'Undo card.csv' }).click();
+
+  const file = testInfo.outputPath('card-2027-01.csv');
+  const header = fs.readFileSync(fixturePath('card.csv'), 'utf8').split(/\r?\n/)[0];
+  fs.writeFileSync(file, `${header}\n"20/12/2026","21/12/2026","Purchase","EXAMPLE BOOKSHOP","12.50"\n"04/01/2027","05/01/2027","Purchase","EXAMPLE CAFE","4.20"\n`);
+  await importFiles(page, { files: [file], account: { existing: CARD }, covers: ['06/12/2026', '05/01/2027'] });
+  await expect(page.getByText('06/12/2026 to 05/01/2027')).toBeVisible();
   await expectReady(page, []);
-  await importFiles(page, { files: ['card.csv'], account: { existing: CARD }, covers: ['01/11/2025', '05/01/2027'] });
-  await expectReady(page, []);
-  await expect(page.getByText('01/11/2025 to 05/01/2027')).toBeVisible();
 });
 
 test('skip lasts until the next check', async ({ page }) => {

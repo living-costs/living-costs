@@ -29,7 +29,7 @@ Ready to import
 Only the covered dates stored with each import are used. CSV files carry no statement date.
 
 1. **Covered to** is the latest covered date across all the account's imports.
-2. **Usual end day** comes from the end dates of all the account's imports. It is the day of the month that most of them end near, within 5 days either way and counting across month ends. It needs at least two such ends, in different months, and more than half of all the ends. Odd ones, such as a half month, are ignored. A usual day of 28 or later means the last day of the month.
+2. **Usual end day** comes from the end dates of the account's latest 6 imports, so a changed statement day soon settles. It is the day of the month that most of them end near, within 5 days either way and counting across month ends. It needs at least two such ends, in different months, and more than half of all the ends. Odd ones, such as a half month, are ignored. A usual day of 28 or later means the last day of the month.
 3. **Next statement end** is the first usual end day after "covered to". If "covered to" is within 5 days before a usual end day, that statement counts as imported and the next one is a month later. This allows for files whose last transaction falls a little before the statement ends.
 4. **No usual end day**, such as one 12-month file: the next end is "covered to" plus one month, or the last day of a shorter month.
 5. **Ready** means the next end is on or before the latest monthly check. That is the 7th of this month, or of last month if today is before the 7th. Today is the local date.
@@ -52,7 +52,7 @@ Only the covered dates stored with each import are used. CSV files carry no stat
 
 - Two optional fields on the account: the monthly check that was skipped, and reminders off. Both are in backups and validated on restore. Whether an account is ready is worked out on each redraw and never stored.
 - `DATA_VERSION` goes from 4 to 5, following the checklist in `src/migrate.js`. The step changes no data: missing fields mean not skipped, and reminders on.
-- The check day (7) and the 5-day allowance live in `src/tuning.js`.
+- The check day (7), the 5-day allowance and the 6 imports live in `src/tuning.js`.
 - `CLAUDE.md` gains an In scope line and the two account fields. The main design doc's model, tuning and navigation sections are updated to match.
 - The PR description ends with the reminder to tag `data-v5`.
 
@@ -65,6 +65,7 @@ Only the covered dates stored with each import are used. CSV files carry no stat
 ## Known limits
 
 - A very quiet month, whose last transaction is more than 5 days before the statement ends, can leave an account listed after its import. Choosing "Whole month" or widening the covered period during import avoids it, and "Skip this month" clears it.
+- After a statement day changes, an account can be listed wrongly for the first month or two, until three imports have the new day. "Skip this month" clears it.
 - A file with no new transactions saves nothing, so it doesn't move "covered to". "Skip this month" clears this too.
 - Skipping or stopping changes account data, so it turns on the Backup dot.
 

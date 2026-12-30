@@ -5,7 +5,7 @@ import { skipCheck, setReminders } from '../../src/accounts.js';
 import { undoBatches } from '../../src/import.js';
 import { latestCheck, usualEndDay, nextStatementEnd, statementsReady } from '../../src/statements.js';
 
-const TUNING = { statementCheckDay: 7, statementEndDays: 5 };
+const TUNING = { statementCheckDay: 7, statementEndDays: 5, statementRecentEnds: 6 };
 const acct = (id, kind = 'bank') => ({ id, name: id, currency: 'GBP', kind, repaymentBucketIds: [] });
 
 /** State with one account per entry, and one batch per end date. @param {Record<string, string[]>} ends */
@@ -98,4 +98,19 @@ test('undoing the latest import lists the account again', () => {
   assert.deepEqual(ready(s, '2027-01-07'), []);
   applyToState(s, undoBatches(s, ['A2']));
   assert.deepEqual(ready(s, '2027-01-07'), ['A']);
+});
+
+test('a changed statement day settles by the third new statement', () => {
+  const ends = Array.from({ length: 12 }, (_, i) => `2026-${String(i + 1).padStart(2, '0')}-05`);
+  // The card moves to the 20th. Each check comes after the newest statement was imported.
+  for (const [end, check] of [
+    ['2026-12-20', '2027-01-07'], ['2027-01-20', '2027-02-07'], ['2027-02-20', '2027-03-07'],
+    ['2027-03-20', '2027-04-07'], ['2027-04-20', '2027-05-07'], ['2027-05-20', '2027-06-07'],
+  ]) {
+    ends.push(end);
+    const listed = ready(build({ A: ends }), check);
+    // Two new ends can't outvote four old ones, so it settles from the third.
+    if (end >= '2027-02-20') assert.deepEqual(listed, [], `imported to ${end}`);
+  }
+  assert.deepEqual(ready(build({ A: ends }), '2027-07-07'), ['A'], 'and a missing one is still listed');
 });

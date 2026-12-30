@@ -81,7 +81,7 @@ export function usualEndDay(ends, allowance) {
  * @returns {string}
  */
 export function nextStatementEnd(ends, allowance) {
-  const latest = latestOf(ends);
+  const latest = [...ends].sort(cmp)[ends.length - 1];
   const day = usualEndDay(ends, allowance);
   let month = monthOf(latest);
   if (day === null) return dayIn(nextMonth(month), dayOf(latest));
@@ -89,14 +89,13 @@ export function nextStatementEnd(ends, allowance) {
   return dayIn(month, day);
 }
 
-/** @param {string[]} ends @returns {string} */
-const latestOf = (ends) => [...ends].sort(cmp)[ends.length - 1];
-
 /**
  * Accounts whose next statement should have ended by the latest monthly check. Leaves out
  * placeholders, accounts with no imports, ones skipped for this check and ones with reminders off.
+ * Only each account's latest `statementRecentEnds` ends count, so a changed statement day soon
+ * settles instead of being outvoted by old imports.
  * @param {State} state
- * @param {{statementCheckDay: number, statementEndDays: number}} tuning
+ * @param {{statementCheckDay: number, statementEndDays: number, statementRecentEnds: number}} tuning
  * @param {string} today YYYY-MM-DD, the local date
  * @returns {ReadyStatement[]} in account order
  */
@@ -106,10 +105,11 @@ export function statementsReady(state, tuning, today) {
   const out = [];
   for (const account of state.accounts) {
     if (account.kind === 'placeholder' || account.remindersOff || account.skippedCheck === monthOf(check)) continue;
-    const ends = state.batches.filter((b) => b.accountId === account.id).map((b) => b.coversTo);
+    const ends = state.batches.filter((b) => b.accountId === account.id).map((b) => b.coversTo)
+      .sort(cmp).slice(-tuning.statementRecentEnds);
     if (ends.length === 0) continue;
     const nextEnd = nextStatementEnd(ends, tuning.statementEndDays);
-    if (nextEnd <= check) out.push({ account, coveredTo: latestOf(ends), nextEnd });
+    if (nextEnd <= check) out.push({ account, coveredTo: ends[ends.length - 1], nextEnd });
   }
   return out;
 }

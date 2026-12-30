@@ -161,6 +161,7 @@ export default {
   coverageGapDays: 21,        // gap between batches in one account still counted as covered
   statementCheckDay: 7,       // statement reminder: checked on this day of each month (1 to 28)
   statementEndDays: 5,        // statement reminder: a file ending within N days of the usual day is that statement
+  statementRecentEnds: 6,     // statement reminder: the usual day comes from an account's latest N imports
   unusualMultiple: 5,         // unusual amount: more than N × the bucket median…
   unusualMinMajor: 100,       // …and at least this many major currency units
   relatedMinWordLength: 3,    // "Looks related": shared whole word of at least N letters

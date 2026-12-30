@@ -19,4 +19,5 @@ export default {
   copiedMessageSeconds: 5,    // typical month: how long "Copied" shows after copying for a spreadsheet
   statementCheckDay: 7,       // statement reminder: checked on this day of each month (1 to 28)
   statementEndDays: 5,        // statement reminder: a file ending within N days of the usual day is that statement
+  statementRecentEnds: 6,     // statement reminder: the usual day comes from an account's latest N imports
 };
