@@ -142,6 +142,20 @@ test('categorise card marks the suggested category', async ({ page }) => {
   await expect(page.locator('#card button', { hasText: 'Suggested' })).toHaveCount(0);
 });
 
+test('a suggestion can be accepted from the question', async ({ page }) => {
+  await openScreen(page, 'Categorise');
+  await skipToCard(page, 'TESCO STORES');
+  const question = page.getByRole('region', { name: 'What is this for?' });
+  await expect(question).toContainText('Looks like Groceries');
+  await question.getByRole('button', { name: 'Accept Groceries', exact: true }).click();
+  const groceries = (await readStore(page, 'categories')).find((c) => c.name === 'Groceries').id;
+  await expect.poll(() => categoryOf(page, 'TESCO STORES')).toBe(groceries);
+  await expect(cardHeading(page)).not.toHaveText('Tesco Stores');
+  await expect(page.locator('#card')).toBeFocused();
+  await skipToCard(page, 'PARKING METER');
+  await expect(page.locator('#card')).not.toContainText('Looks like');
+});
+
 test('Enter on the card accepts the suggestion', async ({ page }) => {
   await openScreen(page, 'Categorise');
   await skipToCard(page, 'TESCO STORES');

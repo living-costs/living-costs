@@ -49,7 +49,7 @@ test('no requests after load', async ({ page }) => {
   await openScreen(page, 'Categorise');
   const before = await categorised(page);
   const first = await cardHeading(page).textContent();
-  await page.locator('#card').getByRole('group', { name: 'Category' }).getByRole('button').first().click();
+  await page.locator('#card').getByRole('group', { name: 'Variable spending' }).getByRole('button').first().click();
   await expect(cardHeading(page)).not.toHaveText(String(first));
   await expect.poll(() => categorised(page)).toBe(before + 1);
 

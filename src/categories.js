@@ -249,3 +249,34 @@ export function orderedCategories(state) {
 export function sortedCategories(state) {
   return [...state.categories].sort((a, b) => compareNames(a.name, b.name) || cmp(a.id, b.id));
 }
+
+/** @type {[id: string, title: string][]} */
+const GROUPS = [
+  ['variable', 'Variable spending'], ['annual', 'Annual spending'], ['fixed', 'Fixed spending'],
+  ['oneoff', 'One-off spending'], ['saving', 'Savings'], ['income', 'Income and contributions'],
+  ['ignored', 'Not counted'],
+];
+
+/** @param {Category} c */
+function groupOf(c) {
+  if (c.kind === 'spend') return c.budgetType ?? 'variable';
+  if (c.kind === 'saving') return 'saving';
+  return c.kind === 'transfer' || c.kind === 'ignore' ? 'ignored' : 'income';
+}
+
+/**
+ * The categories in the groups they are chosen from, each once. Those with a number key come
+ * first in their group, in key order, and the rest are by name. Empty groups are left out.
+ * @param {Category[]} categories in position order
+ * @param {number} keys how many of the first ones have a key, up to ten: 1 to 9, then 0
+ * @returns {{id: string, title: string, items: {category: Category, key: string|null}[]}[]}
+ */
+export function categoryGroups(categories, keys) {
+  const items = categories.map((category, i) => ({ category, key: i < keys ? String((i + 1) % 10) : null }));
+  const ordered = [
+    ...items.slice(0, keys),
+    ...items.slice(keys).sort((a, b) => compareNames(a.category.name, b.category.name) || cmp(a.category.id, b.category.id)),
+  ];
+  return GROUPS.map(([id, title]) => ({ id, title, items: ordered.filter((i) => groupOf(i.category) === id) }))
+    .filter((g) => g.items.length > 0);
+}

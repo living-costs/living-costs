@@ -1,6 +1,6 @@
-// Categorise screen: progress by value, then one card per bucket, largest first. The card offers
-// every category as a button (number keys for the first ten), and shows related buckets, unusual
-// amounts, repeating amounts and flagged rows for this bucket.
+// Categorise screen: progress by value, then one bucket at a time, largest first: what it is, every
+// category in its group (number keys for the first ten), then related buckets, unusual amounts,
+// repeating amounts and flagged rows for this bucket.
 
 /** @import {App} from '../main.js' */
 /** @import {Bucket, Category, Transaction, Changes} from '../types.js' */
@@ -13,7 +13,7 @@ import { bucketCounts, cardQueue, progress, percentDone, monthlyFigure, bucketMo
 import { relatedBuckets, unusualTransactions, repeatingAmounts } from '../insights.js';
 import { createAmountRule, resolveFlag } from '../rules.js';
 import { mergeBuckets, setBucketCategory } from '../buckets.js';
-import { orderedCategories, sortedCategories } from '../categories.js';
+import { categoryGroups, orderedCategories, sortedCategories } from '../categories.js';
 import { setCategoryOverride, dismissUnusual } from '../overrides.js';
 import { combine } from '../changes.js';
 import { formatMoney, soleCurrency } from '../money.js';
@@ -101,21 +101,24 @@ export function render(root, app) {
 }
 
 /**
- * "£X of £Y categorised (Z%) · N buckets left". Amounts are left out when the counted
- * transactions use more than one currency, since they can't be added together.
+ * "Z% categorised", a bar, and "N buckets left". Only the buckets left are shown when the counted
+ * transactions use more than one currency, since their amounts can't be added together.
  * @param {App} app
  * @param {Map<string, BucketCount>} counts
  * @returns {HTMLElement}
  */
 function progressLine(app, counts) {
   const { categorisedAbs, totalAbs, bucketsLeft } = progress(app.store.state, app.tuning);
-  const left = `${plural(bucketsLeft, 'bucket', 'buckets')} left`;
+  const left = h('span', { class: 'muted' }, `${plural(bucketsLeft, 'bucket', 'buckets')} left`);
   const currency = soleCurrency([...counts.values()].flatMap((c) => c.txns));
   // The nav's Categorise tab shows the same percent, under the same conditions (categorisedPercent).
-  const text = currency && totalAbs > 0
-    ? `${formatMoney(categorisedAbs, currency)} of ${formatMoney(totalAbs, currency)} categorised (${percentDone(categorisedAbs, totalAbs)}%) · ${left}`
-    : left;
-  return h('p', { id: 'categorise-progress' }, text);
+  if (!currency || totalAbs === 0) return h('p', { id: 'categorise-progress' }, left);
+  const percent = `${percentDone(categorisedAbs, totalAbs)}%`;
+  const bar = h('span', { class: 'bar' });
+  bar.style.width = percent;
+  return h('p', { id: 'categorise-progress' },
+    h('span', null, h('strong', null, percent), ' categorised'), ' ',
+    h('span', { class: 'rail', 'aria-hidden': 'true' }, bar), ' ', left);
 }
 
 /**
@@ -166,7 +169,7 @@ function card(app, bucket, counts) {
   const suggested = suggestCategory(state, bucket);
 
   const el = h('section', {
-    id: 'card', class: 'card', tabindex: '0', 'aria-labelledby': 'card-heading', 'data-focus-key': 'card',
+    id: 'card', tabindex: '0', 'aria-labelledby': 'card-heading', 'data-focus-key': 'card',
     onKeydown: (/** @type {KeyboardEvent} */ e) => {
       if (e.key === 'Enter' && e.target === el && suggested && !e.repeat && !e.altKey && !e.ctrlKey && !e.metaKey) {
         e.preventDefault();
@@ -186,22 +189,25 @@ function card(app, bucket, counts) {
   const current = bucket.categoryId ? cats.find((c) => c.id === bucket.categoryId) : undefined;
   const count = counts.get(bucket.id);
   const months = count ? bucketMonths(state, app.tuning, count) : undefined;
+  const each = count && months ? eachMonth(app, bucket, count, months) : null;
   /** @type {(HTMLElement|null)[]} */
   const children = [
-    h('div', { class: 'view-heading' },
-      h('h3', { id: 'card-heading' }, shownName(bucket, app.tuning.keepCapitals)),
-      h('div', { class: 'heading-actions' },
-        h('button', {
-          type: 'button', class: 'secondary', 'data-focus-key': 'skip',
-          onClick: () => { app.session.skipped.add(bucket.id); app.rerender(); },
-        }, 'Skip for now'),
-        h('button', { type: 'button', class: 'secondary', onClick: () => app.navigate('typical') }, 'Stop here'))),
-    h('p', { id: 'card-summary' }, summaryText(count, months)),
-    count && months ? eachMonth(app, bucket, count, months) : null,
-    current ? h('p', null, `Category: ${current.name}`) : null,
-    examples(all),
-    categoryGroup(app, cats, assign, suggested),
-    ui.newOpen ? newCategoryForm(app, bucket, el) : null,
+    h('div', { class: 'card bucket-card' },
+      h('div', null,
+        h('h3', { id: 'card-heading' }, shownName(bucket, app.tuning.keepCapitals)),
+        h('p', { id: 'card-summary', class: 'muted' }, summaryText(count, months)),
+        current ? h('p', null, `Category: ${current.name}`) : null,
+        each && each.grid),
+      h('div', null,
+        h('div', { class: 'actions' },
+          h('button', {
+            type: 'button', class: 'secondary', 'data-focus-key': 'skip',
+            onClick: () => { app.session.skipped.add(bucket.id); app.rerender(); },
+          }, 'Skip for now'),
+          h('button', { type: 'button', class: 'secondary', onClick: () => app.navigate('typical') }, 'Stop here')),
+        examples(all)),
+      each && each.list),
+    question(app, bucket, cats, assign, suggested, el),
     related(app, bucket, counts, save),
     unusual(app, all, sortedCategories(state), save),
     repeating(app, bucket, all, save),
@@ -240,7 +246,7 @@ function summaryText(count, months) {
  * @param {Bucket} bucket
  * @param {BucketCount} count
  * @param {BucketMonths} months
- * @returns {HTMLElement|null}
+ * @returns {{grid: HTMLElement, list: HTMLElement|null}|null} the bars, and the pressed month's transactions
  */
 function eachMonth(app, bucket, count, months) {
   const currency = soleCurrency(count.txns);
@@ -249,8 +255,8 @@ function eachMonth(app, bucket, count, months) {
   if (pressed && !months.accounts.some((a) => a.accountId === pressed.accountId
     && a.cells.some((c) => c.month === pressed.month && c.total !== null))) ui.month = null;
   const accountNames = new Map(app.store.state.accounts.map((a) => [a.id, a.name]));
-  const section = h('section', { 'aria-labelledby': 'card-each-month' },
-    h('h4', { id: 'card-each-month' }, 'Each month'),
+  const grid = h('section', { 'aria-labelledby': 'card-each-month' },
+    h('h4', { id: 'card-each-month', class: 'visually-hidden' }, 'Each month'),
     monthGrid({
       prefix: 'card', series: months.accounts, pressed: ui.month, currency,
       money: (minor) => formatMoney(minor, currency),
@@ -258,14 +264,14 @@ function eachMonth(app, bucket, count, months) {
       onToggle: (next) => { ui.month = next; app.rerender(); },
     }));
   const month = ui.month;
-  if (month) {
-    const ids = new Set(count.txns.filter((t) => t.accountId === month.accountId && monthOf(t.date) === month.month).map((t) => t.id));
-    renderTransactionList(section, app, {
-      bucketId: bucket.id,
-      only: { key: `card:${bucket.id}`, ids, bucketIds: [bucket.id], categoryName: '', partMinor: new Map() },
-    });
-  }
-  return section;
+  if (!month) return { grid, list: null };
+  const ids = new Set(count.txns.filter((t) => t.accountId === month.accountId && monthOf(t.date) === month.month).map((t) => t.id));
+  const list = h('div', { class: 'month-list' });
+  renderTransactionList(list, app, {
+    bucketId: bucket.id,
+    only: { key: `card:${bucket.id}`, ids, bucketIds: [bucket.id], categoryName: '', partMinor: new Map() },
+  });
+  return { grid, list };
 }
 
 /**
@@ -278,34 +284,44 @@ function examples(all) {
   const seen = new Set();
   const distinct = newest.filter((t) => !seen.has(t.rawText) && seen.add(t.rawText));
   const picked = [...distinct, ...newest.filter((t) => !distinct.includes(t))].slice(0, 3);
-  return h('ul', { class: 'plain-list', 'aria-label': 'Example transactions' },
+  return h('ul', { class: 'plain-list examples', 'aria-label': 'Example transactions' },
     ...picked.map((t) => h('li', null,
-      `${formatDate(t.date)} · `, h('span', { class: 'raw' }, t.rawText), ` · ${absMoney(t)}`)));
+      h('span', { class: 'muted' }, formatDate(t.date)), ' ', h('span', { class: 'raw' }, t.rawText), ' ',
+      h('span', { class: 'num' }, absMoney(t)))));
 }
 
+/** The columns the groups sit in, by group id. */
+const COLUMNS = [['variable'], ['annual'], ['fixed', 'oneoff', 'saving'], ['income', 'ignored']];
+
 /**
- * One button per category, in order, with number keys for the first ten; then New category….
+ * What is this for? The suggestion with its Accept, New category…, then every category in its group.
  * @param {App} app
+ * @param {Bucket} bucket
  * @param {Category[]} cats
  * @param {(categoryId: string) => void} assign
  * @param {Category|null} suggested the category suggested from the merchant name, marked on its button
+ * @param {HTMLElement} el the card
  * @returns {HTMLElement}
  */
-function categoryGroup(app, cats, assign, suggested) {
-  return h('div', null,
-    h('h4', { id: 'card-categories' }, 'Category'),
-    h('div', { role: 'group', 'aria-labelledby': 'card-categories', class: 'category-buttons' },
-      ...cats.map((c, i) => {
-        const key = app.tuning.firstTenKeys && i < 10 ? String((i + 1) % 10) : null;
-        return h('button', {
-          type: 'button', class: 'secondary', 'data-saves': true, 'data-focus-key': `cat-${c.id}`,
-          'aria-keyshortcuts': key, title: categoryHint(c), 'aria-describedby': `cat-hint-${c.id}`,
-          onClick: () => assign(c.id),
-        }, key ? h('span', { class: 'key' }, key) : null, key ? ' ' : null, c.name,
-          suggested && c.id === suggested.id ? ' ' : null,
-          suggested && c.id === suggested.id ? h('span', { class: 'suggested' }, 'Suggested') : null);
-      }),
-      ...cats.map((c) => h('span', { class: 'visually-hidden', id: `cat-hint-${c.id}` }, categoryHint(c))),
+function question(app, bucket, cats, assign, suggested, el) {
+  const groups = categoryGroups(cats, app.tuning.firstTenKeys ? 10 : 0);
+  const pick = (/** @type {{category: Category, key: string|null}} */ { category: c, key }) => {
+    const marked = suggested?.id === c.id;
+    return h('li', null,
+      h('button', {
+        type: 'button', class: `pick${marked ? ' suggested' : ''}`, 'data-saves': true, 'data-focus-key': `cat-${c.id}`,
+        'aria-keyshortcuts': key, title: categoryHint(c), 'aria-describedby': `cat-hint-${c.id}`,
+        onClick: () => assign(c.id),
+      }, key ? h('span', { class: 'key' }, key) : null, key ? ' ' : null, h('span', null, c.name),
+      marked ? h('span', { class: 'visually-hidden' }, ' Suggested') : null),
+      h('span', { hidden: true, id: `cat-hint-${c.id}` }, categoryHint(c)));
+  };
+  return h('section', { class: 'card question', 'aria-labelledby': 'card-question' },
+    h('div', { class: 'ask' },
+      h('h3', { id: 'card-question' }, 'What is this for?'),
+      suggested && h('p', null, 'Looks like ', h('strong', null, suggested.name), ' ',
+        h('button', { type: 'button', 'data-saves': true, 'data-focus-key': 'card-accept', onClick: () => assign(suggested.id) },
+          'Accept', h('span', { class: 'visually-hidden' }, ` ${suggested.name}`))),
       h('button', {
         type: 'button', class: 'secondary', 'data-focus-key': 'card-new', 'aria-expanded': ui.newOpen ? 'true' : 'false',
         onClick: () => {
@@ -313,7 +329,14 @@ function categoryGroup(app, cats, assign, suggested) {
           app.rerender();
           if (ui.newOpen) focusKey('card-new-name');
         },
-      }, 'New category…')));
+      }, 'New category…')),
+    ui.newOpen ? newCategoryForm(app, bucket, el) : null,
+    h('div', { class: 'category-columns' }, ...COLUMNS.map((ids) => {
+      const inColumn = groups.filter((g) => ids.includes(g.id));
+      return inColumn.length === 0 ? null : h('div', null, ...inColumn.map((g) => h('div', { role: 'group', 'aria-labelledby': `card-group-${g.id}` },
+        h('h4', { id: `card-group-${g.id}` }, g.title),
+        h('ul', { class: `picks ${g.id}` }, ...g.items.map(pick)))));
+    })));
 }
 
 /**
@@ -353,8 +376,8 @@ function newCategoryForm(app, bucket, el) {
  */
 function part(id, title, items) {
   if (items.length === 0) return null;
-  return h('section', { 'aria-labelledby': id },
-    h('h4', { id }, title),
+  return h('section', { class: 'card', 'aria-labelledby': id },
+    h('h3', { id }, title),
     h('ul', { class: 'plain-list' }, ...items));
 }
 

@@ -14,13 +14,15 @@ const card = (page) => page.locator('#card');
 const progressLine = (page) => page.locator('#categorise-progress');
 /** A card section by its heading. */
 const section = (page, name) => card(page).getByRole('region', { name, exact: true });
+/** Where the categories are. */
+const question = (page) => section(page, 'What is this for?');
 /** The card's "£X over N months · M transactions · …" line. */
 const summary = (page) => page.locator('#card-summary');
 
 /** @param {string} text */
-const bucketsLeft = (text) => Number(/· (\d+) buckets? left$/.exec(text)?.[1]);
+const bucketsLeft = (text) => Number(/(\d+) buckets? left$/.exec(text)?.[1]);
 /** @param {string} text */
-const percent = (text) => Number(/\((\d+)%\)/.exec(text)?.[1]);
+const percent = (text) => Number(/^(\d+)%/.exec(text)?.[1]);
 /** @param {string} text */
 const txnCount = (text) => Number(/· (\d+) transactions?/.exec(text)?.[1]);
 
@@ -43,7 +45,7 @@ test.afterEach(async ({ page }) => {
 
 test('category buttons describe their kind and type', async ({ page }) => {
   await openCategorise(page);
-  const buttons = card(page).getByRole('group', { name: 'Category' });
+  const buttons = question(page);
   const salary = buttons.getByRole('button', { name: /Salary$/ });
   const fixed = "Income · Fixed: each charge's latest amount, as often as charged, ÷ 12";
   await expect(salary).toHaveAttribute('title', fixed);
@@ -57,13 +59,24 @@ test('largest first', async ({ page }) => {
   await openCategorise(page);
   await expect(cardHeading(page)).toHaveText(shown(SALARY));
   await expect(summary(page)).toHaveText('£30,000.00 over 12 months · 12 transactions · about £2,500.00 a month');
-  await expect(progressLine(page)).toHaveText(/^£0\.00 of £[\d,]+\.\d\d categorised \(0%\) · \d+ buckets left$/);
+  await expect(progressLine(page)).toHaveText(/^0% categorised\s*\d+ buckets left$/);
   await expect(navButton(page, 'Categorise')).toHaveAccessibleName('Categorise (at 0%)');
-  const buttons = card(page).getByRole('group', { name: 'Category' }).getByRole('button');
-  await expect(buttons.first()).toHaveText('1 Coffee shops');
-  await expect(buttons.nth(9)).toHaveText('0 Holidays');
-  await expect(buttons.nth(10)).toHaveText('Subscriptions');
-  await expect(buttons.last()).toHaveText('New category…');
+  const group = (/** @type {string} */ name) => question(page).getByRole('group', { name, exact: true });
+  await expect(question(page).getByRole('group')).toHaveCount(7);
+  await expect(group('Variable spending').getByRole('button').first()).toHaveText('1 Coffee shops');
+  await expect(group('Variable spending').getByRole('button').nth(9)).toHaveText('Bank fees');
+  await expect(group('Annual spending').getByRole('button').first()).toHaveText('0 Holidays');
+  await expect(group('Not counted').getByRole('button').first()).toHaveText('Credit Card repayments');
+});
+
+test('every category is visible at once', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await openCategorise(page);
+  const buttons = question(page).getByRole('group').getByRole('button');
+  await expect(buttons).toHaveCount((await readStore(page, 'categories')).length);
+  const bottoms = await buttons.evaluateAll((els) => els.map((el) => el.getBoundingClientRect().bottom));
+  expect(Math.max(...bottoms)).toBeLessThanOrEqual(800);
+  expect(await page.evaluate(() => scrollY)).toBe(0);
 });
 
 test('number key assigns', async ({ page }) => {
@@ -72,7 +85,7 @@ test('number key assigns', async ({ page }) => {
   await card(page).focus();
   await page.keyboard.press('1');
   await expect(cardHeading(page)).not.toHaveText(shown(SALARY));
-  await expect(progressLine(page)).toHaveText(/^£30,000\.00 of /);
+  await expect.poll(async () => percent(await progressLine(page).textContent())).toBeGreaterThan(0);
   const after = await progressLine(page).textContent();
   expect(bucketsLeft(after)).toBe(bucketsLeft(before) - 1);
   // The nav tab shows the same percent as the progress line.
@@ -271,7 +284,7 @@ test('each month: press a month, move a row out, see the figures change and the 
   await expect(june).toBeFocused();
   await expect(exact).toBeVisible();
   const before = await summary(page).textContent();
-  const rows = months.getByRole('region', { name: 'Matching transactions' }).locator('tbody tr');
+  const rows = card(page).getByRole('region', { name: 'Matching transactions' }).locator('tbody tr');
   await expect(rows).toHaveCount(0);
 
   await june.click();

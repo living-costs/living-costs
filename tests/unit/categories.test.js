@@ -5,7 +5,7 @@ import defaults from '../../src/default-categories.js';
 import { DATA_VERSION } from '../../src/version.js';
 import {
   seedDefaults, firstRunChanges, pendingDefaults, acceptDefaults, dismissDefaults,
-  createCategory, updateCategory, deleteCategory, orderedCategories, sortedCategories, categoryUseCount,
+  createCategory, updateCategory, deleteCategory, orderedCategories, sortedCategories, categoryUseCount, categoryGroups,
 } from '../../src/categories.js';
 
 /** A fresh state seeded from the real defaults. */
@@ -284,4 +284,37 @@ test('sortedCategories sorts by name, ignoring case and accents, without changin
   ];
   assert.deepEqual(sortedCategories(s).map((c) => c.id), ['z', 'w', 'y', 'x']);
   assert.deepEqual(s.categories.map((c) => c.id), ['x', 'y', 'z', 'w']);
+});
+
+/** A category named after its id. */
+const cat = (id, kind, budgetType) => ({ id, name: id, kind, ...(budgetType ? { budgetType } : {}), position: 0 });
+
+test('categoryGroups: keyed categories first in their group, the rest by name, empty groups left out', () => {
+  const groups = categoryGroups([cat('Zoo', 'spend', 'variable'), cat('Rent', 'spend', 'fixed'),
+    cat('Bus', 'spend', 'variable'), cat('Art', 'spend', 'variable'), cat('Pay', 'income', 'fixed'),
+    cat('Skip', 'ignore'), cat('Move', 'transfer')], 2);
+  assert.deepEqual(groups.map((g) => [g.title, g.items.map((i) => i.category.id + (i.key ?? ''))]), [
+    ['Variable spending', ['Zoo1', 'Art', 'Bus']],
+    ['Fixed spending', ['Rent2']],
+    ['Income and contributions', ['Pay']],
+    ['Not counted', ['Move', 'Skip']],
+  ]);
+});
+
+test('categoryGroups: every kind and type has its group, and a spend category with no type is variable', () => {
+  const groups = categoryGroups([cat('a', 'ignore'), cat('b', 'contribution', 'fixed'), cat('c', 'saving', 'annual'),
+    cat('d', 'spend', 'oneoff'), cat('e', 'spend', 'fixed'), cat('f', 'spend', 'annual'), cat('g', 'spend')], 0);
+  assert.deepEqual(groups.map((g) => [g.id, g.title, ...g.items.map((i) => i.category.id)]), [
+    ['variable', 'Variable spending', 'g'], ['annual', 'Annual spending', 'f'], ['fixed', 'Fixed spending', 'e'],
+    ['oneoff', 'One-off spending', 'd'], ['saving', 'Savings', 'c'],
+    ['income', 'Income and contributions', 'b'], ['ignored', 'Not counted', 'a'],
+  ]);
+});
+
+test('categoryGroups: every default is in exactly one group, and the first ten have keys 1 to 9 then 0', () => {
+  const list = defaults.map((d, position) => ({ ...d, position }));
+  const items = categoryGroups(list, 10).flatMap((g) => g.items);
+  assert.deepEqual(items.map((i) => i.category.id).sort(), list.map((d) => d.id).sort());
+  assert.deepEqual(list.map((d) => items.find((i) => i.category.id === d.id)?.key).slice(0, 11),
+    ['1', '2', '3', '4', '5', '6', '7', '8', '9', '0', null]);
 });
