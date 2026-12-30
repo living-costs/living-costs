@@ -50,7 +50,7 @@ Two threats drive the stack: a **compromised package**, and **keeping users' tru
   - The GitHub Actions workflows are written but first run once the remote exists.
   - The owner tries the app at `http://localhost` using the same dev static server Playwright uses.
 - **Look and accessibility follow Mortgage Split** (`~/git/shared-amortization-calculator`, https://mortgage-split.org/):
-  - Style: system font stack, `#0b3d91` accent, white cards on a `#f4f4f2` page, and its colour tokens.
+  - Style: Aubergine, set out in [the redesign's design](2026-12-30-aubergine-redesign-design.md). It replaces Mortgage Split's colours and type.
   - Interaction: 3px focus outlines, 32px minimum targets (WCAG 2.2 AA asks for 24px; owner's decision, as all users are on macOS with a mouse), and reflow at 320px without horizontal scroll. One exception (owner's decision): the six small nav buttons in the Explore and Set up groups are at least 24px, the WCAG 2.2 AA minimum.
   - Tests: axe against the WCAG 2.x A and AA tags, run on every screen and state the e2e tests reach.
   - Charts: decorative bars are `aria-hidden`, and the table is the data.

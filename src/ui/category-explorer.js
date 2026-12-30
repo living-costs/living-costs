@@ -213,7 +213,7 @@ function bucketSection(app, contents, money, key, categoryColumn) {
   const bucketRow = (b) => h('tr', null,
     h('th', { scope: 'row' },
       h('button', {
-        type: 'button', class: 'secondary name', 'aria-pressed': String(chosen === b.bucketId),
+        type: 'button', class: 'link name', 'aria-pressed': String(chosen === b.bucketId),
         'data-focus-key': `explore-bucket-${b.bucketId}${b.categoryId === null ? '' : `-${b.categoryId}`}`,
         onClick: () => {
           const v = listView(key);

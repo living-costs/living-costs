@@ -38,7 +38,7 @@ export function renderUpgradeFailed(root, opened, restart) {
     status,
     h('div', { class: 'actions' },
       h('button', {
-        type: 'button', 'data-saves': true,
+        type: 'button', class: 'danger', 'data-saves': true,
         onClick: async () => {
           if (isSaving() || !window.confirm(DELETE_CONFIRM)) return;
           await whileSaving(root, async () => {

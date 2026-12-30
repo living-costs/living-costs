@@ -69,17 +69,27 @@ test('explains each kind and budget type, with thresholds from tuning', async ({
   await expectNoAxeViolations(page);
 });
 
+/** Red text and outline: a button that deletes never looks like the main action. */
+const DANGER = 'rgb(163, 24, 43)';
+
 test('selects draw their own arrow with room beside the border', async ({ page }) => {
   // Chrome's native arrow sits against the border.
   await openCategories(page);
   const style = await page.getByLabel('Kind for Insurance').evaluate((el) => {
     const s = getComputedStyle(el);
-    return { appearance: s.appearance, image: s.backgroundImage, paddingRight: parseFloat(s.paddingRight) };
+    const arrow = getComputedStyle(/** @type {HTMLElement} */ (el.parentElement), '::after');
+    return {
+      appearance: s.appearance, paddingRight: parseFloat(s.paddingRight),
+      stroke: arrow.borderRightWidth, right: parseFloat(arrow.right), width: parseFloat(arrow.width), clicks: arrow.pointerEvents,
+    };
   });
   expect(style.appearance).toBe('none');
-  expect(style.image).toContain('linear-gradient');
-  // The triangle reaches 20px in from the right edge; 28px leaves 8px before the text.
-  expect(style.paddingRight).toBeGreaterThanOrEqual(28);
+  expect(style.stroke).toBe('2px');
+  // A click on the arrow reaches the select.
+  expect(style.clicks).toBe('none');
+  // Clear of the border, and of the text.
+  expect(style.right).toBeGreaterThanOrEqual(8);
+  expect(style.paddingRight - style.right - style.width).toBeGreaterThanOrEqual(8);
 });
 
 test('create, retype and delete', async ({ page }) => {
@@ -111,6 +121,7 @@ test('create, retype and delete', async ({ page }) => {
   await expect(page.getByRole('heading', { name: 'Delete Pets' })).toBeFocused();
   await expect(page.getByLabel('Move its items to')).toHaveCount(0);
   await expectNoAxeViolations(page);
+  await expect(page.getByRole('button', { name: 'Yes, delete' })).toHaveCSS('color', DANGER);
   await page.getByRole('button', { name: 'Yes, delete' }).click();
   await expect(table(page).getByRole('rowheader', { name: 'Pets' })).toHaveCount(0);
   expect(await names(page)).toHaveLength(defaults.length);
@@ -211,6 +222,7 @@ test('deleting a category in use asks where its items go', async ({ page }) => {
   await expect(page.getByRole('button', { name: 'Delete Gifts' })).toBeFocused();
 
   await page.getByRole('button', { name: 'Delete Gifts' }).click();
+  await expect(page.getByRole('button', { name: 'Delete and move' })).toHaveCSS('color', DANGER);
   await page.getByRole('button', { name: 'Delete and move' }).click();
   await expect(page.getByText('Choose a category to move its items to.')).toBeVisible();
   await expect(page.getByLabel('Move its items to')).toBeFocused();

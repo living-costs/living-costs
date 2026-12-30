@@ -7,7 +7,7 @@
 import { h } from '../dom.js';
 import { whileSaving } from './saving.js';
 import {
-  KIND_LABELS, BUDGET_LABELS, focusKey, keyed, plural, valueOf, field, help, options, emptyDraft, categoryForm,
+  KIND_LABELS, BUDGET_LABELS, focusKey, keyed, plural, valueOf, field, help, options, selectBox, emptyDraft, categoryForm,
 } from './form.js';
 import {
   isBudgeted, updateCategory, deleteCategory, orderedCategories, sortedCategories, categoryUseCount,
@@ -160,7 +160,7 @@ function table(app, list) {
  * @returns {HTMLElement}
  */
 function row(app, c, openable) {
-  const kind = h('select', {
+  const kind = selectBox(h('select', {
     'aria-label': `Kind for ${c.name}`, 'data-focus-key': `kind-${c.id}`,
     onChange: (/** @type {Event} */ e) => {
       const next = /** @type {CategoryKind} */ (valueOf(e));
@@ -169,16 +169,16 @@ function row(app, c, openable) {
       if (isBudgeted(next) && !c.budgetType) patch.budgetType = 'variable';
       commit(app, updateCategory(app.store.state, c.id, patch));
     },
-  }, ...options(KIND_LABELS, c.kind));
+  }, ...options(KIND_LABELS, c.kind)));
 
-  const budget = isBudgeted(c.kind) ? h('select', {
+  const budget = isBudgeted(c.kind) ? selectBox(h('select', {
     'aria-label': `Budget type for ${c.name}`, 'data-focus-key': `budget-${c.id}`,
     onChange: (/** @type {Event} */ e) => commit(app, updateCategory(app.store.state, c.id, { budgetType: /** @type {BudgetType} */ (valueOf(e)) })),
-  }, ...options(BUDGET_LABELS, c.budgetType)) : h('span', { class: 'muted' }, 'None');
+  }, ...options(BUDGET_LABELS, c.budgetType))) : h('span', { class: 'muted' }, 'None');
 
   return h('tr', null,
     h('th', { scope: 'row' }, ui.renameId === c.id ? renameForm(app, c) : openable ? h('button', {
-      type: 'button', class: 'secondary name', 'data-focus-key': openKey(c.id),
+      type: 'button', class: 'link name', 'data-focus-key': openKey(c.id),
       onClick: () => {
         Object.assign(ui, { openId: c.id, renameId: null, deleteId: null });
         app.rerender();
@@ -189,7 +189,7 @@ function row(app, c, openable) {
     h('td', null, budget),
     h('td', null, h('div', { class: 'row-actions' },
       h('button', {
-        type: 'button', class: 'secondary', 'aria-label': `Rename ${c.name}`, 'data-focus-key': `rename-${c.id}`,
+        type: 'button', class: 'link', 'aria-label': `Rename ${c.name}`, 'data-focus-key': `rename-${c.id}`,
         onClick: () => {
           Object.assign(ui, { renameId: c.id, renameValue: c.name, renameError: '', deleteId: null });
           app.rerender();
@@ -197,7 +197,7 @@ function row(app, c, openable) {
         },
       }, 'Rename'),
       h('button', {
-        type: 'button', class: 'secondary', 'aria-label': `Delete ${c.name}`, 'data-focus-key': `delete-${c.id}`,
+        type: 'button', class: 'link danger', 'aria-label': `Delete ${c.name}`, 'data-focus-key': `delete-${c.id}`,
         onClick: () => {
           Object.assign(ui, { deleteId: c.id, deleteTarget: '', deleteError: '', renameId: null });
           app.rerender();
@@ -287,7 +287,7 @@ function deletePanel(app, c, list) {
     panel.append(
       h('p', null, `Nothing uses ${c.name}, so nothing needs to move.`),
       h('div', { class: 'actions' },
-        h('button', { type: 'button', 'data-focus-key': 'delete-confirm', 'data-saves': true, onClick: () => remove() }, 'Yes, delete'),
+        h('button', { type: 'button', class: 'danger', 'data-focus-key': 'delete-confirm', 'data-saves': true, onClick: () => remove() }, 'Yes, delete'),
         h('button', { type: 'button', class: 'secondary', onClick: cancel }, 'Cancel')));
     return panel;
   }
@@ -306,7 +306,7 @@ function deletePanel(app, c, list) {
     field('Move its items to', target, { error: ui.deleteError }),
     h('div', { class: 'actions' },
       h('button', {
-        type: 'button', 'data-focus-key': 'delete-confirm', 'data-saves': true, onClick: () => remove(ui.deleteTarget || undefined),
+        type: 'button', class: 'danger', 'data-focus-key': 'delete-confirm', 'data-saves': true, onClick: () => remove(ui.deleteTarget || undefined),
       }, 'Delete and move'),
       h('button', { type: 'button', class: 'secondary', onClick: cancel }, 'Cancel')));
   return panel;

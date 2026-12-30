@@ -84,6 +84,14 @@ export function showModalWhenConnected(dialog) {
  */
 export const help = (text, props = {}) => h('p', { ...props, class: 'help' }, text);
 
+/**
+ * A dropdown in the box that draws its chevron (a select can't have one of its own in CSS).
+ * field() does this itself.
+ * @param {HTMLElement} select
+ * @returns {HTMLElement}
+ */
+export const selectBox = (select) => h('span', { class: 'select-box' }, select);
+
 let seq = 0;
 
 /**
@@ -102,7 +110,8 @@ export function field(label, control, { hint, error } = {}) {
   const described = [errorEl?.id, hintEl?.id].filter(Boolean).join(' ');
   if (described) control.setAttribute('aria-describedby', described);
   if (error) control.setAttribute('aria-invalid', 'true');
-  return h('div', { class: 'field' }, h('label', { for: id }, label), control, hintEl, errorEl);
+  return h('div', { class: 'field' }, h('label', { for: id }, label),
+    control.tagName === 'SELECT' ? selectBox(control) : control, hintEl, errorEl);
 }
 
 /**

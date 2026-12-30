@@ -160,7 +160,7 @@ function suggestedSection(app) {
                 onClick: () => save(row, () => decidePair(s.a, s.b, 'confirmed'), nextFocus(confirmKeys, i, 'suggested-heading')),
               }, 'Confirm'),
               h('button', {
-                type: 'button', class: 'secondary', 'data-saves': true, 'data-focus-key': rejectKeys[i],
+                type: 'button', class: 'link', 'data-saves': true, 'data-focus-key': rejectKeys[i],
                 'aria-label': `Not a transfer: ${words}`,
                 onClick: () => save(row, () => decidePair(s.a, s.b, 'rejected'), nextFocus(rejectKeys, i, 'suggested-heading')),
               }, 'Not a transfer'))));
@@ -207,7 +207,7 @@ function decidedSection(app, { status, id, title, intro }) {
             h('td', { class: 'num' }, t ? formatMoney(Math.abs(t.amountMinor), t.currency) : ''),
             ...sideCells(b, accounts),
             h('td', null, h('button', {
-              type: 'button', class: 'secondary', 'data-saves': true, 'data-focus-key': keys[i],
+              type: 'button', class: 'link', 'data-saves': true, 'data-focus-key': keys[i],
               'aria-label': `Undo ${pairWords(a, b, accounts)}`,
               onClick: () => whileSaving(row, () => app.store.apply(unpair(pair.key)),
                 keyed(nextFocus(keys, i, headingId)) ?? heading),

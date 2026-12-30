@@ -53,11 +53,11 @@ function readyList(app) {
     h('span', null, h('strong', null, account.name), ` covered to ${formatDate(coveredTo)}, next to about ${formatDate(nextEnd)}`),
     h('div', { class: 'actions' },
       h('button', {
-        type: 'button', class: 'secondary', 'aria-label': `Skip this month, ${account.name}`, 'data-saves': true,
+        type: 'button', class: 'link', 'aria-label': `Skip this month, ${account.name}`, 'data-saves': true,
         onClick: () => whileSaving(section, () => app.store.apply(skipCheck(app.store.state, account.id, check))),
       }, 'Skip this month'),
       h('button', {
-        type: 'button', class: 'secondary', 'aria-label': `Stop reminding, ${account.name}`, 'data-saves': true,
+        type: 'button', class: 'link', 'aria-label': `Stop reminding, ${account.name}`, 'data-saves': true,
         onClick: () => whileSaving(section, () => app.store.apply(setReminders(app.store.state, account.id, false))),
       }, 'Stop reminding'))))));
   return section;
@@ -152,7 +152,7 @@ function accountCard(app, account, own) {
       h('td', null, `${formatDate(b.coversFrom)} to ${formatDate(b.coversTo)}`),
       h('td', { class: 'num' }, String(b.rowCount)),
       h('td', null, h('button', {
-        type: 'button', class: 'secondary', 'aria-label': `Undo ${b.fileName}`, 'data-focus-key': `undo-${b.id}`, 'data-saves': true,
+        type: 'button', class: 'link', 'aria-label': `Undo ${b.fileName}`, 'data-focus-key': `undo-${b.id}`, 'data-saves': true,
         onClick: () => undo(app, [b], card),
       }, 'Undo')))))));
 

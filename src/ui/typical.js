@@ -14,7 +14,7 @@ import { completeMonths } from '../coverage.js';
 import { formatMoney } from '../money.js';
 import { spreadsheetText } from '../spreadsheet.js';
 import { formatDate, formatMonth } from '../dates.js';
-import { help, plural, focusKey, keyed } from './form.js';
+import { help, plural, focusKey, keyed, selectBox } from './form.js';
 import { renderCategoryView, reset as resetCategoryView } from './category-view.js';
 import { renderPartView } from './part-view.js';
 import { reset as resetExplorer } from './category-explorer.js';
@@ -193,7 +193,7 @@ function compareControls(app, complete) {
     onChange: () => { ui.compare = select.value || null; app.rerender(); },
   }, h('option', { value: '', selected: ui.compare === null }, 'No month'),
   ...[...complete].reverse().map((m) => h('option', { value: m, selected: m === ui.compare }, formatMonth(m)))));
-  return h('div', { class: 'typical-controls' }, h('label', { for: 'typical-compare' }, 'Compare with'), select);
+  return h('div', { class: 'typical-controls' }, h('label', { for: 'typical-compare' }, 'Compare with'), selectBox(select));
 }
 
 /**
@@ -230,7 +230,7 @@ function windowControls(tm, app, complete) {
     const select = /** @type {HTMLSelectElement} */ (h('select', {
       id: key, 'data-focus-key': key, onChange: () => onPick(select.value),
     }, ...[...months].reverse().map((m) => h('option', { value: m, selected: m === selected }, formatMonth(m)))));
-    return select;
+    return selectBox(select);
   };
   /** @param {string} a @param {string} b */
   const choose = (a, b) => { ui.range = { from: a, to: b }; app.rerender(); };
@@ -319,7 +319,7 @@ function summaryList(tm, money, ticked, onOpenPart) {
   const name = (line) => {
     const { part } = line;
     return part && line.typical !== null
-      ? h('button', { type: 'button', class: 'secondary name', 'data-focus-key': `typical-part-${part}`, onClick: () => onOpenPart(part) }, line.label)
+      ? h('button', { type: 'button', class: 'link name', 'data-focus-key': `typical-part-${part}`, onClick: () => onOpenPart(part) }, line.label)
       : line.label;
   };
   const which = h('p', { class: 'ticked-which' },
@@ -443,7 +443,7 @@ function rowsTable(id, title, rows, money, onOpen, onTick, month, beside) {
             onChange: (/** @type {Event} */ e) => onTick(r.categoryId, /** @type {HTMLInputElement} */ (e.target).checked),
           })),
           h('th', { scope: 'row' }, r.monthOnly || r.accountId ? r.name : h('button', {
-            type: 'button', class: 'secondary name', 'data-focus-key': openKey(r.categoryId),
+            type: 'button', class: 'link name', 'data-focus-key': openKey(r.categoryId),
             onClick: () => onOpen(r.categoryId),
           }, r.name)),
           h('td', null, typeText(r, money)),

@@ -217,7 +217,7 @@ function bucketSection(app, root, detail, money, several, accountNames, bucketNa
     const charged = line.count > 0;
     return h('tr', { class: line.stopped ? 'stopped' : null },
       h('th', { scope: 'row' }, h('button', {
-        type: 'button', class: 'secondary name', 'aria-pressed': String(chosen === line.bucketId),
+        type: 'button', class: 'link name', 'aria-pressed': String(chosen === line.bucketId),
         'data-focus-key': `category-bucket-${line.bucketId}-${line.accountId}`,
         onClick: () => {
           const v = listView(listKey);

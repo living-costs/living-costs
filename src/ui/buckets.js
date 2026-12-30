@@ -19,7 +19,7 @@ import { cmp, compareNames } from '../order.js';
 import { analysisWindow } from '../coverage.js';
 import { formatMonth } from '../dates.js';
 import { whileSaving, queueSave } from './saving.js';
-import { field, focusKey, help, plural, valueOf, showModalWhenConnected } from './form.js';
+import { field, focusKey, help, plural, selectBox, valueOf, showModalWhenConnected } from './form.js';
 import { bucketSuggestions } from '../suggest.js';
 import { renderTransactionList } from './transactions.js';
 import { showing, back } from './subview.js';
@@ -278,7 +278,7 @@ function drawList(app, results, rows, cats, suggestions) {
   const header = (key) => h('th', {
     scope: 'col', class: key === 'name' ? null : 'num', 'aria-sort': ui.sortKey === key ? ui.sortDir : null,
   }, h('button', {
-    type: 'button', class: 'secondary sort', 'data-focus-key': `buckets-sort-${key}`,
+    type: 'button', class: 'link sort', 'data-focus-key': `buckets-sort-${key}`,
     onClick: () => {
       ui.sortDir = ui.sortKey === key ? (ui.sortDir === 'ascending' ? 'descending' : 'ascending') : FIRST_DIR[key];
       ui.sortKey = key;
@@ -354,7 +354,7 @@ function bucketRow(app, r, cats, shown, i, suggestions) {
       },
     })),
     h('th', { scope: 'row' }, h('button', {
-      type: 'button', class: 'secondary name', 'data-focus-key': nameKey(b.id),
+      type: 'button', class: 'link name', 'data-focus-key': nameKey(b.id),
       onClick: () => {
         ui.drillId = b.id;
         app.rerender();
@@ -372,7 +372,7 @@ function bucketRow(app, r, cats, shown, i, suggestions) {
     }, 'Accept'))] : [])),
     h('td', { class: 'num total' }, totalText(r)),
     h('td', { class: 'num count' }, String(r.count)),
-    h('td', null, select));
+    h('td', null, selectBox(select)));
 }
 
 /**
