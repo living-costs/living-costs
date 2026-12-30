@@ -71,13 +71,14 @@ function showError(err) {
 }
 
 /**
- * First run (no categories and nothing offered yet): add every default category.
+ * First run (no categories and nothing offered yet): add every default category. Not the user's
+ * change, so it doesn't count as something to back up.
  * @param {Store} store
  * @returns {Promise<void>}
  */
 async function seed(store) {
   const changes = seedDefaults(defaults, store.state);
-  if (changes.put) await store.apply(changes);
+  if (changes.put) await store.apply(changes, { userChange: false });
 }
 
 /** Pending default ids the notice currently shows, so it is only rebuilt when they change. */

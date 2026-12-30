@@ -84,12 +84,15 @@ export function render(root, app) {
 function save(app, root, focusTo) {
   return whileSaving(root, async () => {
     const now = new Date();
+    const savedAt = app.store.userChanges;
     const text = JSON.stringify(buildBackup(app.store.state, now), null, 2);
     const outcome = await writeFile(backupFileName(now), text);
     if (outcome === 'cancelled') return;
     const status = outcome === 'fallback' ? 'Backup saved to your Downloads folder instead.' : 'Backup saved.';
     view = { status, errors: [] };
-    await app.store.apply({ put: { settings: [{ ...app.store.state.settings, lastBackupAt: now.toISOString() }] } });
+    // Other screens still work while the save dialog is open. A change made then isn't in the file.
+    const unbackedChanges = app.store.userChanges !== savedAt;
+    await app.store.apply({ put: { settings: [{ ...app.store.state.settings, lastBackupAt: now.toISOString(), unbackedChanges }] } });
   }, focusTo);
 }
 

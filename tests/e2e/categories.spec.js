@@ -1,11 +1,6 @@
-import fs from 'node:fs';
-import path from 'node:path';
-import { fileURLToPath } from 'node:url';
 import { test, expect } from '@playwright/test';
-import { expectNoAxeViolations, trackCspViolations, readStore } from './helpers.js';
+import { expectNoAxeViolations, trackCspViolations, readStore, withExtraDefaults } from './helpers.js';
 import defaults from '../../src/default-categories.js';
-
-const DEFAULTS_FILE = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../src/default-categories.js');
 
 /** @param {import('@playwright/test').Page} page */
 const screenHeading = (page) => page.locator('#screen h2');
@@ -22,20 +17,6 @@ async function openCategories(page) {
   await page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: 'Categories' }).click();
   await expect(screenHeading(page)).toHaveText('Categories');
   await expect(table(page)).toBeVisible();
-}
-
-/**
- * Serve default-categories.js with extra entries appended. The app still loads it from its own
- * origin under the same CSP; only the file content differs, as if the owner had edited it.
- */
-async function withExtraDefaults(page, entries) {
-  const source = fs.readFileSync(DEFAULTS_FILE, 'utf8');
-  const extra = entries.map((e) => `  ${JSON.stringify(e)},\n`).join('');
-  const body = source.replace(/\];\s*$/, `${extra}];\n`);
-  expect(body).not.toBe(source);
-  await page.route('**/src/default-categories.js', (route) => route.fulfill({
-    status: 200, contentType: 'text/javascript', body,
-  }));
 }
 
 /** Put rows into an IndexedDB store (test setup only; the app reads it on the next load). */

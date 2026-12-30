@@ -103,6 +103,22 @@ export async function patchSettings(page, patch) {
   await writeStore(page, 'settings', [{ ...settings, ...patch }]);
 }
 
+const DEFAULTS_FILE = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../src/default-categories.js');
+
+/**
+ * Serve default-categories.js with extra entries appended. The app still loads it from its own
+ * origin under the same CSP; only the file content differs, as if the owner had edited it.
+ */
+export async function withExtraDefaults(page, entries) {
+  const source = fs.readFileSync(DEFAULTS_FILE, 'utf8');
+  const extra = entries.map((e) => `  ${JSON.stringify(e)},\n`).join('');
+  const body = source.replace(/\];\s*$/, `${extra}];\n`);
+  expect(body).not.toBe(source);
+  await page.route('**/src/default-categories.js', (route) => route.fulfill({
+    status: 200, contentType: 'text/javascript', body,
+  }));
+}
+
 // --- Import flow -----------------------------------------------------------------------------
 // These drive the Accounts screen's import flow using its pinned labels. Fixture names are
 // relative to tests/fixtures/; absolute paths (for temp files) are used as given.

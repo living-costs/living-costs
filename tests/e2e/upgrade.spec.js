@@ -25,7 +25,7 @@ test('version 1 data upgrades silently on load', async ({ page }) => {
   await setupFixtureApp(page);
   const subscriptions = await subscriptionsPerMonth(page).textContent();
   const lastBackupAt = '2026-10-01T09:30:00.000Z';
-  await patchSettings(page, { schemaVersion: 1, lastBackupAt });
+  await patchSettings(page, { schemaVersion: 1, lastBackupAt, unbackedChanges: true });
   const rules = await readStore(page, 'rules');
   expect(rules.length).toBeGreaterThan(0);
   await writeStore(page, 'rules', rules.map((r) => ({ ...r, normaliserVersion: 1 })));
@@ -37,10 +37,22 @@ test('version 1 data upgrades silently on load', async ({ page }) => {
   await expect(subscriptionsPerMonth(page)).toHaveText(/** @type {string} */ (subscriptions));
 
   const [settings] = await readStore(page, 'settings');
-  expect(settings).toMatchObject({ schemaVersion: 4, lastBackupAt, helpDismissed: true });
+  expect(settings).toMatchObject({ schemaVersion: 4, lastBackupAt, unbackedChanges: true, helpDismissed: true });
   expect((await readStore(page, 'rules')).some((r) => 'normaliserVersion' in r)).toBe(false);
   expect(await readStore(page, 'transactions')).toHaveLength(transactions);
   expect(await page.evaluate(() => /** @type {any} */ (window).__csp)).toEqual([]);
+});
+
+test('an unusable unbackedChanges is dropped by an upgrade', async ({ page }) => {
+  await page.goto('./');
+  await expect(heading(page)).toHaveText('Help');
+  await patchSettings(page, { schemaVersion: 3, unbackedChanges: 'yes' });
+
+  await page.reload();
+  await expect(heading(page)).toHaveText('Help');
+  const [settings] = await readStore(page, 'settings');
+  expect(settings.schemaVersion).toBe(4);
+  expect('unbackedChanges' in settings).toBe(false);
 });
 
 test('data with no settings row is treated as version 1', async ({ page }) => {

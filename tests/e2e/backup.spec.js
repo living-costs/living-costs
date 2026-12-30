@@ -525,7 +525,8 @@ test('clear categorisation: accepting keeps what was loaded and drops every deci
   const expectCleared = async () => {
     const after = await snapshotAll(page);
     for (const name of ['rules', 'overrides', 'transferPairs']) expect(after[name], name).toEqual([]);
-    for (const name of ['settings', 'categories', 'batches']) expect(after[name], name).toEqual(before[name]);
+    for (const name of ['categories', 'batches']) expect(after[name], name).toEqual(before[name]);
+    expect(after.settings).toEqual([{ .../** @type {any} */ (before.settings[0]), unbackedChanges: true }]);
     expect(after.accounts).toEqual(before.accounts.map((/** @type {any} */ a) => ({ ...a, repaymentBucketIds: [] })));
     const ids = (/** @type {any[]} */ ts) => ts.map((t) => t.id).toSorted();
     expect(ids(after.transactions)).toEqual(ids(before.transactions));

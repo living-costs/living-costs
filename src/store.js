@@ -7,10 +7,17 @@ import { applyToState, emptyState } from './changes.js';
 import { DATA_VERSION } from './version.js';
 import { storedVersion, rowsAsBackup } from './migrate.js';
 import { validateBackup, restoreChanges } from './backup.js';
+import { markUnbacked, touchesData } from './unbacked.js';
 
 /** @typedef {(changes: Changes) => void} Listener */
-/** @typedef {{state: State, apply(changes: Changes): Promise<void>,
- *   replaceAll(changes: Changes): Promise<void>, subscribe(fn: Listener): void}} Store */
+/**
+ * `apply` marks changes to the user's data as not backed up, unless `userChange` is false (the app's
+ * own set-up). `userChanges` counts those changes since the page loaded. `replaceAll` writes exactly
+ * what it is given.
+ * @typedef {{state: State, userChanges: number,
+ *   apply(changes: Changes, options?: {userChange?: boolean}): Promise<void>,
+ *   replaceAll(changes: Changes): Promise<void>, subscribe(fn: Listener): void}} Store
+ */
 /**
  * What opening the saved data gave: a store to start the app on, data from a newer version of the
  * app (left alone), or older data that could not be upgraded (left alone). `copy` is that data as
@@ -63,8 +70,8 @@ export async function openStore(now = new Date()) {
 }
 
 /**
- * The parts of the stored settings row that restoreChanges keeps: helpDismissed, and lastBackupAt
- * when it is a readable date. Defaults when there is no row.
+ * The parts of the stored settings row that restoreChanges keeps: helpDismissed, lastBackupAt when
+ * it is a readable date, and unbackedChanges when it is true. Defaults when there is no row.
  * @param {Record<StoreName, any[]>} rows
  * @returns {Settings}
  */
@@ -75,6 +82,7 @@ function thisBrowser(rows) {
   settings.helpDismissed = row.helpDismissed === true;
   const last = row.lastBackupAt;
   if (typeof last === 'string' && !Number.isNaN(Date.parse(last))) settings.lastBackupAt = last;
+  if (row.unbackedChanges === true) settings.unbackedChanges = true;
   return settings;
 }
 
@@ -93,10 +101,13 @@ function makeStore(db, state) {
   /** @type {Store} */
   const store = {
     state,
-    async apply(changes) {
-      await write(db, changes);
-      applyToState(store.state, changes);
-      notify(changes);
+    userChanges: 0,
+    async apply(changes, { userChange = true } = {}) {
+      const marked = userChange ? markUnbacked(store.state, changes) : changes;
+      await write(db, marked);
+      applyToState(store.state, marked);
+      if (userChange && touchesData(changes)) store.userChanges++;
+      notify(marked);
     },
     async replaceAll(changes) {
       await write(db, changes, STORE_NAMES);
