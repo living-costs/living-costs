@@ -31,11 +31,11 @@ const button = () => page.getByRole('button', { name: 'Copy for a spreadsheet', 
 const status = () => page.locator('section[aria-labelledby="typical-living"]').getByRole('status');
 const clipboard = () => page.evaluate(() => navigator.clipboard.readText());
 const FAILED = "Couldn't copy. Your browser blocked access to the clipboard.";
-/** The table's name and typical amount cells, as the copied text should have them. */
+/** The table's names and typical amounts, as the copied text should have them. */
 const fromTable = async () => {
   const rows = await page.getByRole('table', { name: 'Regular spending', exact: true }).locator('tbody tr')
-    .evaluateAll((trs) => trs.map((r) => [r.querySelector('th')?.textContent ?? '',
-      (r.querySelectorAll('td')[2].textContent ?? '').replace(/[£,]/g, '')]));
+    .evaluateAll((trs) => trs.map((r) => [r.querySelector('th')?.firstChild?.textContent ?? '',
+      (r.querySelectorAll('td')[1].textContent ?? '').replace(/[£,]/g, '')]));
   return rows.sort((a, b) => a[0].localeCompare(b[0], 'en-GB', { sensitivity: 'base' })).map((r) => r.join('\t'));
 };
 

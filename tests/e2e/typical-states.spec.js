@@ -63,7 +63,9 @@ test('fewer complete months than the window, and a stale account', async ({ page
   });
   await openScreen(page, 'Typical month');
 
-  await expect(page.locator('#typical-window')).toHaveText('Based on 3 complete months, Jan 2026 to Mar 2026');
+  await expect(page.locator('#typical-window')).toHaveText('3 complete months');
+  await expect(page.getByLabel('From', { exact: true })).toHaveValue('2026-01');
+  await expect(page.getByLabel('to', { exact: true })).toHaveValue('2026-03');
   await expect(page.getByText('Only 3 complete months so far. Yearly figures are scaled to 12 months.', { exact: true }))
     .toBeVisible();
   await expect(page.getByText("Joint has no statements after 28/02/2026. Its spending there isn't included.", { exact: true }))
@@ -82,7 +84,6 @@ test('no complete months yet', async ({ page }, testInfo) => {
   await expect(page.locator('#typical-window'))
     .toHaveText('No complete months yet. These figures use every month with transactions, Jan 2026.');
   await expect(page.getByText('complete months so far')).toHaveCount(0);
-  await expect(page.locator('#typical-window')).not.toContainText('Based on');
   await expectNoAxeViolations(page);
 });
 
@@ -99,11 +100,10 @@ test('mixed currencies are not added together', async ({ page }, testInfo) => {
   await openScreen(page, 'Typical month');
   await expect(page.getByText("Your accounts use more than one currency (EUR, GBP). They aren't added together.", { exact: true }))
     .toBeVisible();
-  // Only the message: no window, summary, tables or uncategorised line.
+  // Only the message: no window, summary or tables.
   await expect(page.locator('#typical-window')).toHaveCount(0);
   await expect(page.locator('dl.summary')).toHaveCount(0);
   await expect(page.getByRole('table')).toHaveCount(0);
-  await expect(page.locator('#typical-uncategorised')).toHaveCount(0);
   await expectNoAxeViolations(page);
 });
 

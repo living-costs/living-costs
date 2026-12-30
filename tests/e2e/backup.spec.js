@@ -37,7 +37,7 @@ const today = (page) => page.evaluate(() => {
 
 /** The Per month cell of Subscriptions in the typical month's Regular spending table. @param {Page} page */
 const subscriptionsPerMonth = (page) => page.getByRole('table', { name: 'Regular spending', exact: true }).getByRole('row')
-  .filter({ has: page.getByRole('rowheader', { name: 'Subscriptions', exact: true }) }).getByRole('cell').nth(2);
+  .filter({ has: page.getByRole('checkbox', { name: 'Tick Subscriptions', exact: true }) }).getByRole('cell').nth(1);
 
 /** Fresh app, on the Backup screen. @param {Page} page */
 async function openBackup(page) {

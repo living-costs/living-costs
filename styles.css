@@ -198,7 +198,7 @@ h4 { margin: 1rem 0 0.25rem; font-size: 0.95rem; font-weight: 600; }
    text for names that open something and small row actions. */
 button.secondary { background: var(--surface); border-color: var(--control); color: var(--ink); font-weight: 500; }
 button.danger { background: var(--surface); border-color: var(--danger); color: var(--danger); font-weight: 500; }
-button.link { border-color: transparent; background: none; color: var(--accent); padding-inline: 0; text-align: left; }
+button.link { border-color: transparent; border-inline-width: 0; background: none; color: var(--accent); padding-inline: 0; text-align: left; }
 button.link.name { color: var(--ink); }
 button.link.danger { color: var(--danger); }
 button.link:not(:disabled):hover { text-decoration: underline; text-underline-offset: 3px; }
@@ -333,44 +333,54 @@ table.buckets .suggestion { display: flex; flex-wrap: wrap; align-items: center;
 
 /* Typical month */
 hgroup p { margin: 0 0 0.5rem; }
-/* The summary card: the screen's main figures. Remaining sits under a solid rule with its parts
-   below it; Ticked is a second total, set apart by a gap and a dashed accent rule. Each row is
-   one of two sizes: the main lines, Remaining and Ticked included, and the smaller sub lines. */
+/* The summary beside the tables, or above them when there's no room or a month is compared. */
+.typical-layout { display: grid; gap: 1.25rem 1.5rem; }
+.typical-layout > * { min-width: 0; }
+.typical-details > .card { margin: 0 0 1.25rem; }
 .summary-panel {
-  display: inline-block;
-  max-width: 100%;
-  margin: 1rem 0;
-  padding: 0.75rem 1.5rem 1rem 1.25rem;
+  padding: 1.25rem 1.5rem;
   background: var(--surface);
   border: 1px solid var(--line);
   border-radius: 10px;
-  font-size: 1.1rem;
 }
+@media (min-width: 60rem) {
+  .typical-layout:not(.comparing) { grid-template-columns: 22rem 1fr; align-items: start; }
+}
+/* It stays in view while the tables scroll. Taller than the window, it scrolls within itself, but
+   in a short window that would leave a slit, so there it scrolls away with the page. */
+@media (min-width: 60rem) and (min-height: 36rem) {
+  .typical-layout:not(.comparing) > .summary-panel { position: sticky; top: 1rem; max-height: calc(100vh - 2rem); overflow-y: auto; }
+}
+/* The summary card: the screen's main figures. Remaining sits under a solid rule with its parts
+   below it; Ticked is a second total, set apart by a gap and a dashed accent rule. Remaining is
+   the largest line, and the parts are smaller than the main lines. */
 .summary-cap { margin: 0 0 0.5rem; font-size: 0.95rem; font-weight: 600; }
 /* Takes the card's width without widening it, so a long list of names wraps. */
 .ticked-which { width: 0; min-width: 100%; margin: 0.25rem 0 0; font-size: 0.9rem; color: var(--muted); }
 /* No column gap: the dd's padding makes it, so the total rules run unbroken across both columns. */
-dl.summary { display: grid; grid-template-columns: auto auto; justify-content: start; align-items: baseline; gap: 0.2rem 0; margin: 0; }
+dl.summary { display: grid; grid-template-columns: 1fr auto; align-items: baseline; gap: 0.2rem 0; margin: 0; }
 dl.summary dt { font-weight: 600; }
-dl.summary dd { margin: 0; padding-left: 2.5rem; text-align: right; font-variant-numeric: tabular-nums; }
-dl.summary .sub { font-weight: normal; font-size: 1rem; color: var(--muted); }
+dl.summary dd { margin: 0; padding-left: 1rem; text-align: right; font-variant-numeric: tabular-nums; }
+dl.summary .sub { font-weight: normal; font-size: 0.95rem; color: var(--muted); }
 dl.summary dt.sub { padding-left: 1rem; }
 dl.summary .rule, dl.summary .ticked { margin-top: 0.25rem; padding-top: 0.4rem; }
-dl.summary .rule { border-top: 2px solid var(--ink); }
+dl.summary .rule { border-top: 2px solid var(--ink); font-size: 1.35rem; font-weight: 600; }
 dl.summary .ticked { margin-top: 1.25rem; border-top: 2px dashed var(--accent); color: var(--accent); }
 /* A narrow window: less padding, so the list fits a 320px screen unscrolled. */
 @media (max-width: 30rem) {
   .summary-panel { padding: 0.5rem 0.75rem 0.75rem; }
-  dl.summary dd { padding-left: 1rem; }
 }
-.uncategorised { align-items: center; }
-.uncategorised p { margin: 0; }
-.typical-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 0.75rem; margin: 0 0 0.5rem; }
+.typical-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 1.5rem; }
+.control-group { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 0.75rem; }
 .typical-controls label { font-weight: 600; }
 table.typical td.num { font-variant-numeric: tabular-nums; }
 table.typical td, table.typical th { vertical-align: middle; }
 table.typical input.select { display: block; width: 1.125rem; height: 1.125rem; min-height: 0; margin: 0; }
-table.typical td.bar-cell { width: 8rem; min-width: 8rem; vertical-align: middle; }
+table.typical td.bar-cell { min-width: 8rem; }
+/* Once its columns have their widths, a table fills its card. A card too narrow for them scrolls:
+   squeezed instead, each table would give way by a different amount and stop lining up. */
+table.typical.aligned { width: 100%; min-width: max-content; }
+table.typical tbody th { font-weight: 600; }
 .bars { display: grid; gap: 2px; }
 .bars .bar { height: 0.75rem; }
 .bar.month { background: transparent; border: 2px solid var(--bar); }
@@ -381,7 +391,7 @@ table.typical td.bar-cell { width: 8rem; min-width: 8rem; vertical-align: middle
 table.summary-compare { margin: 0; border-collapse: collapse; }
 table.summary-compare th, table.summary-compare td { padding: 0.125rem 0 0.125rem 2rem; border: 0; background: none; text-align: left; font-weight: 600; }
 table.summary-compare td.num, table.summary-compare th.num { text-align: right; font-variant-numeric: tabular-nums; }
-table.summary-compare td.num { font-weight: normal; }
+table.summary-compare tr:not(.rule) td.num { font-weight: normal; }
 table.summary-compare thead th { font-size: 0.85rem; color: var(--muted); }
 table.summary-compare th[scope=row] { padding-left: 0; }
 table.summary-compare tr.sub :is(th, td) { font-weight: normal; font-size: 1rem; color: var(--muted); }
@@ -389,7 +399,7 @@ table.summary-compare tr.sub th { padding-left: 1rem; }
 /* Baseline, so each figure lines up with the first line of its label. */
 table.summary-compare :is(th, td) { vertical-align: baseline; }
 table.summary-compare tr:is(.rule, .ticked) :is(th, td) { padding-top: 0.4rem; }
-table.summary-compare tr.rule :is(th, td) { border-top: 2px solid var(--ink); }
+table.summary-compare tr.rule :is(th, td) { border-top: 2px solid var(--ink); font-size: 1.35rem; font-weight: 600; }
 /* The gap before Ticked is the row above's bottom padding, since a row's own padding sits inside its rule. */
 table.summary-compare tr:has(+ tr.ticked) :is(th, td) { padding-bottom: 1.25rem; }
 table.summary-compare tr.ticked :is(th, td) { border-top: 2px dashed var(--accent); color: var(--accent); }
@@ -450,3 +460,6 @@ tr.stopped { opacity: .75; }
 /* One line of filters above a list. */
 .toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 0.75rem 1rem; margin-bottom: 1rem; }
 .toolbar .field { margin: 0; }
+#typical-window { margin: 0; font-size: 1.15rem; font-weight: 600; }
+details > summary { cursor: pointer; color: var(--accent); font-weight: 600; font-size: 0.93rem; }
+.summary-panel details { margin-top: 1rem; }

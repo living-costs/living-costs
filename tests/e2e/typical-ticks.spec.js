@@ -23,7 +23,7 @@ const table = (name) => page.getByRole('table', { name, exact: true });
 
 /** The names of the ticked categories, or the hint, under the summary. */
 const which = () => page.locator('.summary-panel .ticked-which');
-const HINT = 'Tick categories below to add them up here.';
+const HINT = 'Tick categories to add them up here.';
 
 /** One category's tick box. */
 const tick = (category) => page.getByRole('checkbox', { name: `Tick ${category}`, exact: true });
@@ -87,9 +87,21 @@ test('each tick box sits before its category, centred in the row', async () => {
 test('columns line up across the three tables', async () => {
   const lefts = await columnLefts();
   expect(lefts).toHaveLength(3);
-  expect(lefts[0]).toHaveLength(6);
+  expect(lefts[0]).toHaveLength(5);
   expect(lefts[1]).toEqual(lefts[0]);
   expect(lefts[2]).toEqual(lefts[0]);
+});
+
+test('columns still line up when the cards are narrower than the tables', async () => {
+  await page.setViewportSize({ width: 960, height: 800 });
+  await page.reload();
+  const lefts = await columnLefts();
+  expect(lefts[1]).toEqual(lefts[0]);
+  expect(lefts[2]).toEqual(lefts[0]);
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.reload();
+  await tick('Groceries').check();
+  await tick('Housing (rent or mortgage)').check();
 });
 
 test('ticks survive opening a category', async () => {
@@ -104,8 +116,8 @@ test('comparing a month: the Ticked row has the month and Change too, and column
   await page.getByLabel('to', { exact: true }).selectOption('2026-06');
   // Bank B starts in Aug, so Contributions has gone from the window and isn't counted.
   await expect(table('Contributions')).toHaveCount(0);
-  // Cells: tick, Type, Per month, Per year, bar. Groceries' typical figure differs in this window.
-  const windowGroceries = await table('Regular spending').getByRole('row').filter({ has: tick('Groceries') }).getByRole('cell').nth(2).textContent();
+  // Cells: tick, Per month, Per year, bar. Groceries' typical figure differs in this window.
+  const windowGroceries = await table('Regular spending').getByRole('row').filter({ has: tick('Groceries') }).getByRole('cell').nth(1).textContent();
   expect((await summaryLines()).at(-1)).toBe(`Ticked (2 categories): ${gbp(90000 + minor(/** @type {string} */ (windowGroceries)))}`);
   await page.getByLabel('Compare with').selectOption('2026-10');
   // Contributions comes back as a month-only row (typical £0.00, Oct £550.00), still ticked.
@@ -115,16 +127,16 @@ test('comparing a month: the Ticked row has the month and Change too, and column
   // Housing £900.00 and Contributions £0.00 typical, and £900.00 and £550.00 in Oct, plus Groceries.
   const [typical, month, change] = await ticked.getByRole('cell').allTextContents();
   const groceries = await table('Regular spending').getByRole('row').filter({ has: tick('Groceries') }).getByRole('cell').allTextContents();
-  // Cells: tick, Type, Typical, Oct 2026, Change, bar.
-  expect(minor(typical)).toBe(90000 + minor(groceries[2]));
-  expect(minor(month)).toBe(90000 + 55000 + minor(groceries[3]));
-  const diff = 55000 + minor(groceries[3]) - minor(groceries[2]);
+  // Cells: tick, Typical, Oct 2026, Change, bar.
+  expect(minor(typical)).toBe(90000 + minor(groceries[1]));
+  expect(minor(month)).toBe(90000 + 55000 + minor(groceries[2]));
+  const diff = 55000 + minor(groceries[2]) - minor(groceries[1]);
   expect(change).toBe(diff === 0 ? 'same' : `${gbp(Math.abs(diff))} ${diff < 0 ? 'less' : 'more'}`);
   await expect(summary.getByRole('rowheader').last()).toHaveText('Ticked (3 categories)');
   await expect(which()).toHaveText('Housing (rent or mortgage), Groceries, Contributions from others');
   const lefts = await columnLefts();
   expect(lefts).toHaveLength(3);
-  expect(lefts[0]).toHaveLength(7);
+  expect(lefts[0]).toHaveLength(6);
   expect(lefts[1]).toEqual(lefts[0]);
   expect(lefts[2]).toEqual(lefts[0]);
 });

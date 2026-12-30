@@ -30,7 +30,7 @@ test.beforeAll(async ({ browser, baseURL }) => {
   await trackCspViolations(page);
   await setupFixtureApp(page);
   remainingBefore = await line('Remaining');
-  savedBefore = await line('saved');
+  savedBefore = await line('Saved');
   const accounts = await readStore(page, 'accounts');
   await writeStore(page, 'accounts', accounts.map((a) => (a.name === 'Bank A savings' ? { ...a, kind: 'savings' } : a)));
   await page.reload();
@@ -46,23 +46,25 @@ test('a Savings table follows Contributions, with the account as plain text', as
   await expect(table('Savings')).toBeVisible();
   const names = await page.locator('section > h3').allTextContents();
   expect(names.indexOf('Savings')).toBe(names.indexOf('Contributions') + 1);
-  await expect(savingsRow().getByRole('rowheader', { name: 'Bank A savings', exact: true })).toBeVisible();
+  await expect(savingsRow().getByRole('rowheader', { name: /^Bank A savings/ })).toBeVisible();
   await expect(savingsRow().getByRole('button')).toHaveCount(0);
-  const perMonth = await savingsRow().getByRole('cell').nth(2).textContent();
+  // Plain, but no heavier than the names that open.
+  await expect(savingsRow().getByRole('rowheader')).toHaveCSS('font-weight', '600');
+  const perMonth = await savingsRow().getByRole('cell').nth(1).textContent();
   expect(minor(perMonth ?? '')).not.toBe(0);
 });
 
 test('saved under Remaining is the Savings table, and Remaining is unchanged', async () => {
   expect(savedBefore).toBe('—none');
   const lines = await summaryLines();
-  expect(lines.indexOf(`saved: ${await line('saved')}`)).toBe(lines.indexOf(`Remaining: ${remainingBefore}`) + 1);
-  const perMonth = await savingsRow().getByRole('cell').nth(2).textContent();
-  expect(await line('saved')).toBe(perMonth);
+  expect(lines.indexOf(`Saved: ${await line('Saved')}`)).toBe(lines.indexOf(`Remaining: ${remainingBefore}`) + 1);
+  const perMonth = await savingsRow().getByRole('cell').nth(1).textContent();
+  expect(await line('Saved')).toBe(perMonth);
   expect(lines.some((l) => l.startsWith('Savings: '))).toBe(false);
 });
 
 test('ticking the savings row adds it to Ticked', async () => {
-  const perMonth = await savingsRow().getByRole('cell').nth(2).textContent();
+  const perMonth = await savingsRow().getByRole('cell').nth(1).textContent();
   await tick('Bank A savings').check();
   expect(await line('Ticked (1 category)')).toBe(perMonth);
 });
@@ -70,7 +72,7 @@ test('ticking the savings row adds it to Ticked', async () => {
 test('comparing a month gives saved the month and Change', async () => {
   await page.getByLabel('Compare with').selectOption('2026-10');
   const row = page.getByRole('table', { name: 'Summary per month' }).getByRole('row')
-    .filter({ has: page.getByRole('rowheader', { name: 'saved', exact: true }) });
+    .filter({ has: page.getByRole('rowheader', { name: 'Saved', exact: true }) });
   const cells = await row.getByRole('cell').allTextContents();
   expect(cells).toHaveLength(3);
   expect(cells[0]).toMatch(/£/);

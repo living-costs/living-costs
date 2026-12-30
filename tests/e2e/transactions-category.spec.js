@@ -97,7 +97,7 @@ test('an opened bucket and an opened view have no Category select', async () => 
   await expect(categorySelect()).toHaveCount(0);
 
   await openScreen(page, 'Typical month');
-  await page.locator('#screen dl.summary').getByRole('button', { name: 'uncategorised', exact: true }).click();
+  await page.locator('#screen dl.summary').getByRole('button', { name: 'Uncategorised', exact: true }).click();
   await expect(page.getByLabel('Search transactions')).toBeVisible();
   await expect(categorySelect()).toHaveCount(0);
 });
