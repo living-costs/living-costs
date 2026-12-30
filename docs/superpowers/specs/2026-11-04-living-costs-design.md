@@ -329,23 +329,23 @@ This is the payoff screen.
 
 ### Window
 
-The window is up to the latest **`windowMonths` complete months** (12 to start), stated in the heading, for example "Based on 12 complete months, Nov 2025 to Oct 2026".
+The window is up to the latest **`windowMonths` complete months** (12 to start). The top line counts them, for example "12 complete months", and the From and to pickers beside it show which. The layout and wording follow [the Aubergine redesign](2026-12-30-aubergine-redesign-design.md).
 
 A month is complete when at least one non-placeholder account covers the whole of it, by the table's rule above. A gap in one account doesn't remove the month for the others: each account counts only the months it covers itself (D1). (Owner's decision, 2026-11-06. It replaces Claude's earlier rule, under which one account's partial month removed that month for every account.) If fewer than `windowMonths` complete months exist, the heading says so, and annual figures are scaled by 12 ÷ n.
 
 ### Layout
 
-- **Summary:** figures at the top: **Income**, **Regular spending**, and **Remaining** (income minus regular spending). When any contribution-kind category has transactions, Regular spending expands to three lines: "Regular spending £X", "less contributions from others £Y", and "your share £Z". Remaining is then income minus your share. Remaining is the same size as Regular spending, under a solid rule. (Owner's decision, 2026-11-07: "Regular spending" and "Remaining" replace "Living costs" and "Left over", which no longer described the figures once savings were counted. The main table's heading follows. The app is still called Living Costs.)
+- **Summary:** a card beside the tables that stays in view as they scroll, or above them in a narrow window or when comparing a month. It has **Income**, **Regular spending**, and **Remaining** (income minus regular spending). When any contribution-kind category has transactions, Regular spending expands to three lines: "Regular spending £X", "Contributions from others -£Y", and "Your share £Z". Remaining is then income minus your share. Remaining is the largest figure, under a solid rule. (Owner's decision, 2026-11-07: "Regular spending" and "Remaining" replace "Living costs" and "Left over", which no longer described the figures once savings were counted. The main table's heading follows. The app is still called Living Costs.)
 - **Remaining's parts:** under Remaining, always shown, each net money out per month:
-  - **saved:** the Savings table's total
-  - **one-offs:** One-off categories, net of one-off income
-  - **uncategorised:** uncategorised spending minus uncategorised income
-  - **ignored:** Ignore-kind categories
-  - **not accounted for:** Remaining minus the four parts above. It can be negative. Help text below the card explains it: "not accounted for: typical month vs actual months, and money in accounts not tracked". (Owner's decision, 2026-11-10: a note inside the card made it look cluttered.)
+  - **Saved:** the Savings table's total
+  - **One-offs:** One-off categories, net of one-off income
+  - **Uncategorised:** uncategorised spending minus uncategorised income
+  - **Ignored:** Ignore-kind categories
+  - **Not accounted for:** Remaining minus the four parts above. It can be negative. "What is 'not accounted for'?" at the foot of the card folds out to explain it.
 
   A part with no transactions shows a dash, read as "none", not £0.00. One-offs, uncategorised and ignored follow D1: each account's total over its own months, added up. When comparing a month, each part shows that month's figure and the change. A part with no transactions in either counts as 0 against the other, and with none in both, every column shows a dash. Transfers are in no part. A transfer to an account that isn't tracked counts under "ignored" only when it's in an Ignore category. Otherwise it falls into "not accounted for". The owner checks by eye that "not accounted for" isn't large, and there's no warning. (Owner's decision, 2026-11-07. It replaces the separate Savings line, which counted saving outside Left over.)
 - **Main table:** one row per spend category, largest first, with:
-  - the budget type, plus the typical range for Variable or the yearly total for Annual
+  - the budget type, plus the typical range for Variable, under the category's name
   - **Per month** and **Per year**
   - a decorative proportional bar
 
@@ -353,7 +353,7 @@ A month is complete when at least one non-placeholder account covers the whole o
 - **Copy for a spreadsheet:** a button beside the Regular spending heading copies each category and its typical per-month figure to the clipboard, in alphabetical order. See `2026-12-25-copy-regular-spending-design.md`. (Owner's request, 2026-12-25.)
 - **Ticked total:** each row starts with a tick box. Ticked is the same size as Regular spending, set apart by a dashed accent rule. While any are ticked, the summary ends with "Ticked (n categories)", the plain sum of the ticked rows' per-month figures, whichever table they are in (and their month figure and change when comparing a month). A ticked category that isn't in the tables for the current window isn't counted. Ticks aren't saved: like the window, they survive opening a category, changing the window and the nav, and clear when the page reloads. (Owner's request, 2026-11-06.)
 - **One-offs:** a separate list below the main table. Each row shows the transaction, its category, its month and its amount. One-offs are excluded from Regular spending, and shown as a part of Remaining.
-- **Uncategorised line:** "Uncategorised: £X spending and £Y income over the window are not included", linking to the categorise card. It covers income too, so "Remaining" never looks complete while income is missing.
+- **Uncategorised:** no line of its own. The Uncategorised part of Remaining opens the items behind it, income included. (The redesign, 2026-12-30.)
 - **Excluded:** transfers and incomplete months. Ignore-kind categories are left out of the tables and shown only as a part of Remaining.
 
 ### Calculation per category

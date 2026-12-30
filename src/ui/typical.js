@@ -1,5 +1,6 @@
-// Typical month screen: the window, stale-account notices, the summary, the uncategorised line,
-// one table each for regular spending, income, contributions and savings, and the one-offs list.
+// Typical month screen: the window, stale-account notices, the summary, one table each for regular
+// spending, income, contributions and savings, and the one-offs list. The summary sits beside the
+// tables and stays in view, or above them while a month is compared.
 // Every figure comes from typicalMonth; this only lays it out. A category name opens that
 // category's view (category-view.js) in place of the tables, and one-offs, uncategorised and
 // ignored on the summary open their buckets and transactions (part-view.js).
@@ -102,11 +103,10 @@ export function render(root, app) {
   /** @param {number} minor */
   const money = (minor) => formatMoney(minor, tm.currency);
 
-  root.append(h('hgroup', null, heading, h('p', { id: 'typical-window' }, windowText(tm))));
-  if (tm.complete) {
-    const complete = completeMonths(state, app.tuning);
-    root.append(windowControls(tm, app, complete), compareControls(app, complete));
-  }
+  const complete = tm.complete ? completeMonths(state, app.tuning) : [];
+  root.append(h('div', { class: 'titlebar' },
+    h('hgroup', null, heading, h('p', { id: 'typical-window' }, windowText(tm))),
+    tm.complete ? h('div', { class: 'typical-controls' }, windowControls(tm, app, complete), compareControls(app, complete)) : null));
   const n = tm.months.length;
   if (tm.isDefault && tm.complete && n < app.tuning.windowMonths) {
     root.append(h('p', null, `Only ${plural(n, 'complete month', 'complete months')} so far. Yearly figures are scaled to 12 months.`));
@@ -130,15 +130,9 @@ export function render(root, app) {
     app.rerender();
     focusKey('explore-heading');
   };
-  root.append(summaryList(tm, money, ui.ticked, onOpenPart), help(UNACCOUNTED_HELP));
-
-  const { spending, income } = tm.uncategorised;
-  if (spending !== 0 || income !== 0) {
-    root.append(h('div', { class: 'actions uncategorised' },
-      h('p', { id: 'typical-uncategorised' },
-        `Uncategorised: ${money(spending)} spending and ${money(income)} income over the window are not included.`),
-      h('button', { type: 'button', 'aria-describedby': 'typical-uncategorised', onClick: () => app.navigate('categorise') }, 'Categorise')));
-  }
+  const details = h('div', { class: 'typical-details' });
+  root.append(h('div', { class: cmp ? 'typical-layout comparing' : 'typical-layout' },
+    summaryList(tm, money, ui.ticked, onOpenPart), details));
 
   /** @param {string} id */
   const onOpen = (id) => {
@@ -159,17 +153,19 @@ export function render(root, app) {
     rowsTable('typical-contributions', 'Contributions', tm.contribution, money, onOpen, onTick, cmp?.month),
     rowsTable('typical-savings', 'Savings', tm.saving, money, onOpen, onTick, cmp?.month),
   ];
-  for (const part of tables) if (part) root.append(part);
+  for (const part of tables) if (part) details.append(part);
   alignColumns([...root.querySelectorAll('table.typical')]);
-  if (cmp) root.append(help('Annual categories use the typical figure in the month too, so a yearly bill doesn\'t skew it.'));
+  if (cmp) details.append(help('Annual categories use the typical figure in the month too, so a yearly bill doesn\'t skew it.'));
   const oneOffs = oneOffList(state, tm, money);
-  if (oneOffs) root.append(oneOffs);
+  if (oneOffs) details.append(oneOffs);
 }
 
 /**
  * Give each column the width of its widest cell across the tables, so Regular spending, Income and
  * Contributions line up. Cells don't wrap, so the screen (in the document while it renders) can
- * measure them here. Widths are set through the CSSOM, which the CSP's style-src allows.
+ * measure them here. The last column, the bars, has no width of its own
+ * and takes what is left of the card. Widths are set through the CSSOM, which the CSP's
+ * style-src allows.
  * @param {Element[]} tables all with the same columns
  * @returns {void}
  */
@@ -178,7 +174,8 @@ function alignColumns(tables) {
   /** @type {number[]} */
   const widest = [];
   for (const cells of heads) cells.forEach((c, i) => { widest[i] = Math.max(widest[i] ?? 0, c.getBoundingClientRect().width); });
-  for (const cells of heads) cells.forEach((c, i) => { c.style.width = `${Math.ceil(widest[i])}px`; });
+  for (const cells of heads) cells.slice(0, -1).forEach((c, i) => { c.style.width = `${Math.ceil(widest[i])}px`; });
+  for (const t of tables) t.classList.add('aligned');
 }
 
 /**
@@ -193,7 +190,7 @@ function compareControls(app, complete) {
     onChange: () => { ui.compare = select.value || null; app.rerender(); },
   }, h('option', { value: '', selected: ui.compare === null }, 'No month'),
   ...[...complete].reverse().map((m) => h('option', { value: m, selected: m === ui.compare }, formatMonth(m)))));
-  return h('div', { class: 'typical-controls' }, h('label', { for: 'typical-compare' }, 'Compare with'), selectBox(select));
+  return h('div', { class: 'control-group' }, h('label', { for: 'typical-compare' }, 'Compare with'), selectBox(select));
 }
 
 /**
@@ -211,7 +208,7 @@ export function changeText(diff, money) {
 const changeClass = (diff) => (diff === 0 ? 'num same' : 'num change');
 
 /**
- * "Typical from [month] to [month]", and a button back to the latest months once a window is chosen.
+ * "From [month] to [month]", and a button back to the latest months once a window is chosen.
  * @param {TypicalMonth} tm
  * @param {App} app
  * @param {string[]} complete complete months, oldest first
@@ -234,8 +231,8 @@ function windowControls(tm, app, complete) {
   };
   /** @param {string} a @param {string} b */
   const choose = (a, b) => { ui.range = { from: a, to: b }; app.rerender(); };
-  return h('div', { class: 'typical-controls' },
-    h('label', { for: 'typical-from' }, 'Typical from'),
+  return h('div', { class: 'control-group' },
+    h('label', { for: 'typical-from' }, 'From'),
     picker('typical-from', complete.filter((m) => m <= to), from, (m) => choose(m, to)),
     h('label', { for: 'typical-to' }, 'to'),
     picker('typical-to', complete.filter((m) => m >= from), to, (m) => choose(from, m)),
@@ -246,18 +243,18 @@ function windowControls(tm, app, complete) {
 }
 
 /**
- * "Based on 12 complete months, Nov 2025 to Oct 2026". With no complete month yet, the figures
- * use every month that has transactions, and it says so.
+ * "12 complete months"; the pickers beside it say which. With no complete month yet there are no
+ * pickers, and the figures use every month that has transactions, so it names them.
  * @param {TypicalMonth} tm
  * @returns {string}
  */
 function windowText(tm) {
   const n = tm.months.length;
+  if (tm.complete) return plural(n, 'complete month', 'complete months');
   const first = formatMonth(tm.months[0]);
   const last = formatMonth(tm.months[n - 1]);
   const span = first === last ? first : `${first} to ${last}`;
-  if (!tm.complete) return `No complete months yet. These figures use every month with transactions, ${span}.`;
-  return `Based on ${plural(n, 'complete month', 'complete months')}, ${span}`;
+  return `No complete months yet. These figures use every month with transactions, ${span}.`;
 }
 
 /**
@@ -271,15 +268,15 @@ function lastCovered(state, accountId) {
     .reduce((m, b) => (b.coversTo > m ? b.coversTo : m), '');
 }
 
-/** What "not accounted for" holds, shown as help below the summary card. */
-const UNACCOUNTED_HELP = 'not accounted for: typical month vs actual months, and money in accounts not tracked';
+/** What "not accounted for" holds, folded away at the foot of the summary card. */
+const UNACCOUNTED_HELP = "The gap between a typical month and your actual months, and money in accounts you don't track.";
 
 /**
  * The summary card: Income, Regular spending and Remaining, then Remaining's parts, then Ticked
- * as a second total of its own. With contributions, Regular spending is followed by "less
- * contributions from others" and "your share". Remaining's parts are always there: saved,
- * one-offs, uncategorised and ignored, each a dash when it has no transactions, then "not
- * accounted for", explained by help below the card. Ticked is always there: the plain sum of the ticked rows shown in
+ * as a second total of its own. With contributions, Regular spending is followed by "Contributions
+ * from others", as a minus amount, and "Your share". Remaining's parts are always there: Saved,
+ * One-offs, Uncategorised and Ignored, each a dash when it has no transactions, then "Not
+ * accounted for", explained at the foot of the card. Ticked is always there: the plain sum of the ticked rows shown in
  * the tables, whichever table they are in, with their names below; with nothing ticked, a dash
  * and a hint. Comparing a month turns the list into a table with the month and Change.
  * @param {TypicalMonth} tm
@@ -291,20 +288,21 @@ const UNACCOUNTED_HELP = 'not accounted for: typical month vs actual months, and
 function summaryList(tm, money, ticked, onOpenPart) {
   const t = tm.totals;
   const c = tm.compare?.totals;
-  /** @typedef {{label:string, typical:number|null, month:number|null, cls?:string, part?:PartName}} Line */
+  /** @typedef {{label:string, typical:number|null, month:number|null, cls?:string, part?:PartName, minus?:boolean}} Line
+   *   minus: shown as a minus amount, though more of it still reads as more */
   /** @type {Line[]} */
   const lines = [{ label: 'Income', typical: t.income, month: c?.income ?? 0 },
     { label: 'Regular spending', typical: t.living, month: c?.living ?? 0 }];
   if (tm.contribution.length > 0) {
-    lines.push({ label: 'less contributions from others', typical: t.contributions, month: c?.contributions ?? 0, cls: 'sub' },
-      { label: 'your share', typical: t.share, month: c?.share ?? 0, cls: 'sub' });
+    lines.push({ label: 'Contributions from others', typical: t.contributions, month: c?.contributions ?? 0, minus: true, cls: 'sub' },
+      { label: 'Your share', typical: t.share, month: c?.share ?? 0, cls: 'sub' });
   }
   lines.push({ label: 'Remaining', typical: t.remaining, month: c?.remaining ?? 0, cls: 'rule' },
-    { label: 'saved', typical: t.saved, month: c?.saved ?? null, cls: 'sub' },
-    { label: 'one-offs', part: 'oneOffs', typical: t.oneOffs, month: c?.oneOffs ?? null, cls: 'sub' },
-    { label: 'uncategorised', part: 'uncategorised', typical: t.uncategorised, month: c?.uncategorised ?? null, cls: 'sub' },
-    { label: 'ignored', part: 'ignored', typical: t.ignored, month: c?.ignored ?? null, cls: 'sub' },
-    { label: 'not accounted for', typical: t.unaccounted, month: c?.unaccounted ?? 0, cls: 'sub' });
+    { label: 'Saved', typical: t.saved, month: c?.saved ?? null, cls: 'sub' },
+    { label: 'One-offs', part: 'oneOffs', typical: t.oneOffs, month: c?.oneOffs ?? null, cls: 'sub' },
+    { label: 'Uncategorised', part: 'uncategorised', typical: t.uncategorised, month: c?.uncategorised ?? null, cls: 'sub' },
+    { label: 'Ignored', part: 'ignored', typical: t.ignored, month: c?.ignored ?? null, cls: 'sub' },
+    { label: 'Not accounted for', typical: t.unaccounted, month: c?.unaccounted ?? 0, cls: 'sub' });
 
   const tickedRows = [...tm.spend, ...tm.income, ...tm.contribution, ...tm.saving].filter((r) => ticked.has(r.categoryId));
   const any = tickedRows.length > 0;
@@ -313,17 +311,21 @@ function summaryList(tm, money, ticked, onOpenPart) {
   const tickedMonth = tickedRows.reduce((sum, r) => sum + (r.month ?? 0), 0);
   /** A dash, read as "none": nothing ticked, or a part with no transactions. */
   const none = () => [h('span', { 'aria-hidden': 'true' }, '—'), h('span', { class: 'visually-hidden' }, 'none')];
-  /** @param {number|null} minor */
-  const figure = (minor) => (minor === null ? none() : [money(minor)]);
+  /**
+   * Subtracted from 0, not negated, so none is 0 and not -0, which would show as -£0.00.
+   * @param {Line} line @param {number|null} minor
+   */
+  const figure = (line, minor) => (minor === null ? none() : [money(line.minus ? 0 - minor : minor)]);
   /** @param {Line} line the label, a button when it opens a part */
   const name = (line) => {
     const { part } = line;
     return part && line.typical !== null
-      ? h('button', { type: 'button', class: 'link name', 'data-focus-key': `typical-part-${part}`, onClick: () => onOpenPart(part) }, line.label)
+      ? h('button', { type: 'button', class: 'link name', 'data-focus-key': `typical-part-${part}`, onClick: () => onOpenPart(part) },
+        line.label, h('span', { 'aria-hidden': 'true' }, ' ›'))
       : line.label;
   };
   const which = h('p', { class: 'ticked-which' },
-    any ? tickedRows.map((r) => r.name).join(', ') : 'Tick categories below to add them up here.');
+    any ? tickedRows.map((r) => r.name).join(', ') : 'Tick categories to add them up here.');
 
   /** @type {HTMLElement} */
   let body;
@@ -341,8 +343,8 @@ function summaryList(tm, money, ticked, onOpenPart) {
       h('tbody', null,
         ...lines.map((line) => h('tr', { class: line.cls },
           h('th', { scope: 'row' }, name(line)),
-          h('td', { class: 'num' }, ...figure(line.typical)),
-          h('td', { class: 'num' }, ...figure(line.month)),
+          h('td', { class: 'num' }, ...figure(line, line.typical)),
+          h('td', { class: 'num' }, ...figure(line, line.month)),
           change(line.typical, line.month))),
         h('tr', { class: 'ticked' },
           h('th', { scope: 'row' }, tickedLabel),
@@ -352,23 +354,27 @@ function summaryList(tm, money, ticked, onOpenPart) {
             : [h('td', { class: 'num same' }, ...none()), h('td', { class: 'num same' }, ...none()), h('td', { class: 'num same' }, ...none())])))));
   } else {
     body = h('dl', { class: 'summary', 'aria-label': 'Summary per month' },
-      ...lines.flatMap((line) => [h('dt', { class: line.cls }, name(line)), h('dd', { class: line.cls }, ...figure(line.typical))]),
+      ...lines.flatMap((line) => [h('dt', { class: line.cls }, name(line)), h('dd', { class: line.cls }, ...figure(line, line.typical))]),
       h('dt', { class: 'ticked' }, tickedLabel),
       h('dd', { class: 'ticked' }, ...(any ? [money(tickedTypical)] : none())));
   }
-  return h('div', { class: 'summary-panel' }, h('p', { class: 'summary-cap' }, 'Per month'), body, which);
+  return h('div', { class: 'summary-panel' }, h('p', { class: 'summary-cap' }, 'Per month'), body, which,
+    h('details', null, h('summary', null, "What is 'not accounted for'?"), help(UNACCOUNTED_HELP)));
 }
 
 /**
- * The Type cell: Fixed, "Variable (£a–£b)" or "Annual (£x a year)".
+ * The line under a category's name: Fixed, Annual, or "Variable, £a–£b" with its typical range,
+ * one amount when both ends are the same.
  * @param {Row} r
  * @param {(minor: number) => string} money
  * @returns {string}
  */
-function typeText(r, money) {
+export function typeText(r, money) {
   if (r.budgetType === 'fixed') return 'Fixed';
-  if (r.budgetType === 'annual') return `Annual (${money(r.perYear)} a year)`;
-  return r.range ? `Variable (${money(r.range[0])}–${money(r.range[1])})` : 'Variable';
+  if (r.budgetType === 'annual') return 'Annual';
+  if (!r.range) return 'Variable';
+  const [low, high] = r.range;
+  return `Variable, ${money(low)}${high === low ? '' : `–${money(high)}`}`;
 }
 
 /**
@@ -421,7 +427,7 @@ function rowsTable(id, title, rows, money, onOpen, onTick, month, beside) {
   const largest = Math.max(0, ...rows.flatMap((r) => (month ? [r.perMonth, r.month ?? 0] : [r.perMonth])));
   const label = month ? formatMonth(month) : '';
   const heading = h('h3', { id }, title);
-  return h('section', { 'aria-labelledby': id },
+  return h('section', { class: 'card', 'aria-labelledby': id },
     beside ? h('div', { class: 'view-heading' }, heading, beside) : heading,
     month ? h('p', { class: 'bar-key', 'aria-hidden': 'true' },
       h('span', { class: 'key' }, h('span', { class: 'bar' }), 'Typical'),
@@ -430,7 +436,7 @@ function rowsTable(id, title, rows, money, onOpen, onTick, month, beside) {
       h('table', { class: 'typical', 'aria-labelledby': id },
         h('thead', null, h('tr', null,
           h('th', { scope: 'col' }, h('span', { class: 'visually-hidden' }, 'Tick')),
-          h('th', { scope: 'col' }, 'Category'), h('th', { scope: 'col' }, 'Type'),
+          h('th', { scope: 'col' }, 'Category'),
           ...(month
             ? [h('th', { scope: 'col', class: 'num' }, 'Typical'), h('th', { scope: 'col', class: 'num' }, label),
               h('th', { scope: 'col', class: 'num' }, 'Change')]
@@ -445,8 +451,7 @@ function rowsTable(id, title, rows, money, onOpen, onTick, month, beside) {
           h('th', { scope: 'row' }, r.monthOnly || r.accountId ? r.name : h('button', {
             type: 'button', class: 'link name', 'data-focus-key': openKey(r.categoryId),
             onClick: () => onOpen(r.categoryId),
-          }, r.name)),
-          h('td', null, typeText(r, money)),
+          }, r.name), h('span', { class: 'detail' }, typeText(r, money))),
           ...(month
             ? [h('td', { class: 'num' }, money(r.perMonth)), h('td', { class: 'num' }, money(r.month ?? 0)),
               h('td', { class: changeClass((r.month ?? 0) - r.perMonth) }, changeText((r.month ?? 0) - r.perMonth, money))]
@@ -480,7 +485,7 @@ function bar(value, largest, extra) {
 function oneOffList(state, tm, money) {
   if (tm.oneOffs.length === 0) return null;
   const names = new Map(state.categories.map((c) => [c.id, c.name]));
-  return h('section', { 'aria-labelledby': 'typical-oneoffs' },
+  return h('section', { class: 'card', 'aria-labelledby': 'typical-oneoffs' },
     h('h3', { id: 'typical-oneoffs' }, 'One-offs'),
     help('Not included in regular spending.'),
     h('ul', { class: 'plain-list', 'aria-labelledby': 'typical-oneoffs' }, ...tm.oneOffs.map((o) => h('li', null,

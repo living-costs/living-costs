@@ -108,7 +108,7 @@ for (const name of SCREENS) {
 test('One-offs opened from Typical month: axe, target size and 320px width', async () => {
   await page.setViewportSize({ width: 1280, height: 720 });
   await openScreen(page, 'Typical month');
-  await page.locator('#screen dl.summary').getByRole('button', { name: 'one-offs', exact: true }).click();
+  await page.locator('#screen dl.summary').getByRole('button', { name: 'One-offs', exact: true }).click();
   await expect(page.getByRole('heading', { level: 3, name: 'One-offs', exact: true }).and(page.locator('.category-explorer h3'))).toBeFocused();
   await inBothThemes(() => expectNoAxeViolations(page));
   expect(await shortTargets(page)).toEqual([]);

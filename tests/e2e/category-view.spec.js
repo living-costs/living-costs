@@ -15,7 +15,7 @@ let page;
 
 /** A row of a typical-month table by its category name. */
 const row = (tableName, category) => page.getByRole('table', { name: tableName, exact: true }).getByRole('row')
-  .filter({ has: page.getByRole('rowheader', { name: category, exact: true }) });
+  .filter({ has: page.getByRole('checkbox', { name: `Tick ${category}`, exact: true }) });
 
 /** The opened category's heading. */
 const viewHeading = (name) => page.getByRole('heading', { level: 3, name, exact: true });
@@ -266,7 +266,7 @@ test('Stopped lowers the figure here and on Typical month, and unticking restore
   await expectNoAxeViolations(page);
 
   await back().click();
-  await expect(row('Regular spending', 'Subscriptions').getByRole('cell').nth(2)).toHaveText(lowered);
+  await expect(row('Regular spending', 'Subscriptions').getByRole('cell').nth(1)).toHaveText(lowered);
 
   await open('Regular spending', 'Subscriptions');
   await stopped.uncheck();
@@ -275,7 +275,7 @@ test('Stopped lowers the figure here and on Typical month, and unticking restore
   await expect(explanationLine()).toContainText('Spending · Fixed · £89.97 a month');
   await expect(bucketRow('SPOTIFY')).not.toHaveClass(/stopped/);
   await back().click();
-  await expect(row('Regular spending', 'Subscriptions').getByRole('cell').nth(2)).toHaveText('£89.97');
+  await expect(row('Regular spending', 'Subscriptions').getByRole('cell').nth(1)).toHaveText('£89.97');
 });
 
 test('Back returns focus to the category button', async () => {

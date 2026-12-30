@@ -81,8 +81,8 @@ test('works offline', async ({ page, context }) => {
 
   await importFiles(page, { files: ['bank-a-current.csv'], account: FIXTURE_ACCOUNTS.bankA, covers: WHOLE_YEAR });
   await openScreen(page, 'Typical month');
-  await expect(page.locator('#typical-window')).toHaveText('Based on 12 complete months, Nov 2025 to Oct 2026');
+  await expect(page.locator('#typical-window')).toHaveText('12 complete months');
   await expect(page.locator('dl.summary dd').first()).toHaveText(/^£[\d,]+\.\d\d$/);
-  await expect(page.locator('#typical-uncategorised')).toContainText(/£[1-9][\d,]*\.\d\d spending/);
+  await expect(page.locator('dl.summary').getByRole('button', { name: 'Uncategorised', exact: true })).toBeVisible();
   expect(await page.evaluate(() => window.__csp)).toEqual([]);
 });

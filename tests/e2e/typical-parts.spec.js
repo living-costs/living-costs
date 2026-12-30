@@ -24,7 +24,7 @@ const bucketTable = () => page.getByRole('table', { name: 'By bucket', exact: tr
 const listRows = () => page.getByRole('region', { name: 'Matching transactions' }).locator('tbody tr');
 const monthButton = (label) => page.locator('#screen .month-cells').getByRole('button', { name: new RegExp(`^${label}`) });
 /** The card's figure for a part, read from its definition. */
-const cardFigure = (label) => page.locator('#screen dl.summary dt').filter({ hasText: new RegExp(`^${label}$`) })
+const cardFigure = (label) => page.locator('#screen dl.summary dt').filter({ hasText: new RegExp(`^${label}( ›)?$`) })
   .locator('xpath=following-sibling::dd[1]').innerText();
 
 /** Open a part from the card. */
@@ -47,17 +47,17 @@ test.afterAll(async () => {
 });
 
 test('one-offs and uncategorised are buttons; ignored is a dash and plain text', async () => {
-  await expect(partButton('one-offs')).toBeVisible();
-  await expect(partButton('uncategorised')).toBeVisible();
-  await expect(partButton('ignored')).toHaveCount(0);
-  await expect(page.locator('#screen dl.summary dt').filter({ hasText: /^ignored$/ })).toBeVisible();
-  expect(await cardFigure('ignored')).toContain('—');
+  await expect(partButton('One-offs')).toBeVisible();
+  await expect(partButton('Uncategorised')).toBeVisible();
+  await expect(partButton('Ignored')).toHaveCount(0);
+  await expect(page.locator('#screen dl.summary dt').filter({ hasText: /^Ignored$/ })).toBeVisible();
+  expect(await cardFigure('Ignored')).toContain('—');
 });
 
 test('one-offs opens with its summary naming the card\'s figure', async () => {
-  const figure = (await cardFigure('one-offs')).trim();
+  const figure = (await cardFigure('One-offs')).trim();
   expect(figure).toBe('£200.00');
-  await open('one-offs', 'One-offs');
+  await open('One-offs', 'One-offs');
   await expectBesideHeading(viewHeading('One-offs'), back());
   await expect(summary()).toContainText(`That is ${figure} a month on Typical month`);
   await expect(summary()).toContainText('One-off categories · ');
@@ -76,15 +76,15 @@ test('Back returns focus to one-offs; reopening shows no filters', async () => {
   await bucketTable().getByRole('button', { name: 'BIG BOILER CO', exact: true }).click();
   await monthButton('Jan 2026').click();
   await back().click();
-  await expect(partButton('one-offs')).toBeFocused();
-  await open('one-offs', 'One-offs');
+  await expect(partButton('One-offs')).toBeFocused();
+  await open('One-offs', 'One-offs');
   await expect(page.locator('#screen .month-cells button[aria-pressed="true"]')).toHaveCount(0);
   await expect(bucketTable().getByRole('button', { name: 'BIG BOILER CO', exact: true })).toHaveAttribute('aria-pressed', 'false');
   await monthButton('Jan 2026').click();
   await page.goBack();
   await expect(viewHeading('One-offs')).toHaveCount(0);
-  await expect(partButton('one-offs')).toBeFocused();
-  await open('one-offs', 'One-offs');
+  await expect(partButton('One-offs')).toBeFocused();
+  await open('One-offs', 'One-offs');
   await expect(page.locator('#screen .month-cells button[aria-pressed="true"]')).toHaveCount(0);
   await back().click();
 });
@@ -93,9 +93,9 @@ test('ignored opens after a bucket is set to Ignore', async () => {
   await openScreen(page, 'Buckets');
   await setBucketCategory(page, 'GAMESHOP', 'Ignore');
   await openScreen(page, 'Typical month');
-  const figure = (await cardFigure('ignored')).trim();
+  const figure = (await cardFigure('Ignored')).trim();
   expect(figure).not.toContain('—');
-  await open('ignored', 'Ignored');
+  await open('Ignored', 'Ignored');
   await expect(summary()).toContainText('Ignore categories · ');
   await expect(summary()).toContainText(`That is ${figure} a month on Typical month`);
   const bucket = bucketTable().getByRole('button', { name: 'GAMESHOP', exact: true });
@@ -114,7 +114,7 @@ test('ignored opens after a bucket is set to Ignore', async () => {
 });
 
 test('uncategorised: categorise in place and it leaves; the last one leaves the empty line focused', async () => {
-  await open('uncategorised', 'Uncategorised');
+  await open('Uncategorised', 'Uncategorised');
   await expect(bucketTable().getByRole('columnheader', { name: 'Category', exact: true })).toHaveCount(0);
   for (let left = await listRows().count(); left > 0; left--) {
     const select = listRows().first().getByRole('combobox', { name: /^Counts as for / });
@@ -127,18 +127,18 @@ test('uncategorised: categorise in place and it leaves; the last one leaves the 
   await expect(empty).toBeVisible();
   await expect(empty).toBeFocused();
   await back().click();
-  await expect(partButton('uncategorised')).toHaveCount(0);
+  await expect(partButton('Uncategorised')).toHaveCount(0);
   await expect(page.locator('#screen h2')).toBeFocused();
 });
 
 test('changing the window, opening and Back keep the window', async () => {
-  const from = page.getByLabel('Typical from', { exact: true });
+  const from = page.getByLabel('From', { exact: true });
   // Options run newest first; the second oldest drops Nov 2025 from the window, keeping Jan 2026.
   await from.selectOption('2025-12');
   const chosen = 'Dec 2025';
   await expect(from.locator('option:checked')).toHaveText(chosen);
   const window = await page.locator('#typical-window').textContent();
-  await open('one-offs', 'One-offs');
+  await open('One-offs', 'One-offs');
   await expect(summary()).toContainText('Dec 2025 to Oct 2026');
   await back().click();
   await expect(page.locator('#typical-window')).toHaveText(window ?? '');
@@ -147,27 +147,27 @@ test('changing the window, opening and Back keep the window', async () => {
 
 test('comparing a month: one-offs still opens, with the same figure; Back works', async () => {
   await page.getByLabel('Compare with').selectOption('2026-10');
-  await expect(partButton('one-offs')).toBeVisible();
+  await expect(partButton('One-offs')).toBeVisible();
   const typicalCell = page.locator('#screen table.summary-compare tbody tr')
-    .filter({ has: page.getByRole('button', { name: 'one-offs', exact: true }) }).getByRole('cell').first();
+    .filter({ has: page.getByRole('button', { name: 'One-offs', exact: true }) }).getByRole('cell').first();
   const figure = (await typicalCell.innerText()).trim();
   expect(figure).toMatch(/^£/);
-  await open('one-offs', 'One-offs');
+  await open('One-offs', 'One-offs');
   await expect(summary()).toContainText(`That is ${figure} a month on Typical month`);
   await back().click();
-  await expect(partButton('one-offs')).toBeFocused();
+  await expect(partButton('One-offs')).toBeFocused();
   await page.getByLabel('Compare with').selectOption('');
   await expect(page.getByLabel('Compare with').locator('option:checked')).toHaveText('No month');
 });
 
 test('leaving and returning shows the card; reopening a part has no filters', async () => {
-  await open('one-offs', 'One-offs');
+  await open('One-offs', 'One-offs');
   await bucketTable().getByRole('button', { name: 'BIG BOILER CO', exact: true }).click();
   await openScreen(page, 'Buckets');
   await openScreen(page, 'Typical month');
   await expect(viewHeading('One-offs')).toHaveCount(0);
-  await expect(partButton('one-offs')).toBeVisible();
-  await open('one-offs', 'One-offs');
+  await expect(partButton('One-offs')).toBeVisible();
+  await open('One-offs', 'One-offs');
   await expect(bucketTable().getByRole('button', { name: 'BIG BOILER CO', exact: true })).toHaveAttribute('aria-pressed', 'false');
   const total = await listRows().count();
   await bucketTable().getByRole('button', { name: 'BIG BOILER CO', exact: true }).click();
