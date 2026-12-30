@@ -191,6 +191,29 @@ test('the merge bar shows once something is ticked', async ({ page }) => {
   await expect(search(page)).toBeFocused();
 });
 
+test('ticking a bucket moves no row, and the merge bar stays in view without covering focus', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 500 });
+  const boxes = page.getByRole('checkbox');
+  const top = async (i) => (await boxes.nth(i).boundingBox())?.y;
+  await boxes.first().scrollIntoViewIfNeeded();
+  const before = await top(1);
+  await boxes.first().check();
+  const bar = page.locator('.merge-bar');
+  await expect(bar).toBeInViewport({ ratio: 1 });
+  expect(await top(1)).toBe(before);
+  // Tab through a windowful of rows: none is hidden behind the bar.
+  for (let i = 0; i < 40; i++) {
+    await page.keyboard.press('Tab');
+    const clear = await page.evaluate(() => {
+      const el = /** @type {HTMLElement} */ (document.activeElement);
+      const b = /** @type {HTMLElement} */ (document.querySelector('.merge-bar'));
+      return b.contains(el) || !el.closest('#screen') || el.getBoundingClientRect().bottom <= b.getBoundingClientRect().top;
+    });
+    expect(clear, `tab ${i + 1}`).toBe(true);
+  }
+  await expect(bar).toBeInViewport({ ratio: 1 });
+});
+
 test('merge', async ({ page }) => {
   const merge = page.getByRole('button', { name: 'Merge…' });
   await expect(merge).toHaveCount(0);

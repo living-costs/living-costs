@@ -139,8 +139,8 @@ test('find by amount and split', async ({ page }) => {
 
   await save.click();
   await expect(dialog).toHaveCount(0);
-  await expect(source(page, AMAZON)).toHaveText('Split by you');
-  await expect(page.getByLabel(AMAZON_LABEL).locator('option:checked')).toHaveText('Split: Household maintenance £40.00, Gifts £20.69');
+  await expect(source(page, AMAZON)).toHaveText('Split by you: Household maintenance £40.00, Gifts £20.69');
+  await expect(page.getByLabel(AMAZON_LABEL).locator('option:checked')).toHaveText('Split into 2');
   await expect(page.getByLabel(AMAZON_LABEL)).toBeFocused();
   await expect(search(page)).toHaveValue('£60.69');
 
@@ -161,6 +161,22 @@ test('find by amount and split', async ({ page }) => {
   await expect(part(2).getByLabel('Amount')).toHaveValue('20.69');
   await expect(part(2).getByLabel('Category').locator('option:checked')).toHaveText('Gifts');
   await expectNoAxeViolations(page);
+});
+
+test('type-ahead landing on the wording for what a row has now stores nothing', async ({ page }) => {
+  await find(page, '£60.69');
+  const select = page.getByLabel(AMAZON_LABEL);
+  const now = select.locator('option:checked');
+  await expect(now).toHaveText('Choose a category');
+  await expect(now).toHaveAttribute('hidden', '');
+  // Disabled as well: Chrome's type-ahead can pick a hidden option, but not a disabled one.
+  await expect(now).toHaveAttribute('disabled', '');
+  await select.evaluate((/** @type {HTMLSelectElement} */ el) => {
+    el.value = '@bucket-now';
+    el.dispatchEvent(new Event('change', { bubbles: true }));
+  });
+  expect(await readStore(page, 'overrides')).toEqual([]);
+  await expect(now).toHaveText('Choose a category');
 });
 
 test('cancelling a split leaves the row unchanged', async ({ page }) => {
@@ -309,7 +325,7 @@ test('cancelling on a split row leaves the split unchanged', async ({ page }) =>
   await part(2).getByLabel('Amount').fill('20.69');
   await part(2).getByLabel('Category').selectOption({ label: 'Gifts' });
   await dialog.getByRole('button', { name: 'Save split' }).click();
-  await expect(source(page, AMAZON)).toHaveText('Split by you');
+  await expect(source(page, AMAZON)).toHaveText('Split by you: Household maintenance £40.00, Gifts £20.69');
   const before = await readStore(page, 'overrides');
 
   await page.getByLabel(AMAZON_LABEL).selectOption({ label: 'Split…' });
@@ -319,8 +335,8 @@ test('cancelling on a split row leaves the split unchanged', async ({ page }) =>
   await dialog.getByRole('button', { name: 'Cancel' }).click();
   await expect(dialog).toHaveCount(0);
   await expect(page.getByLabel(AMAZON_LABEL)).toBeFocused();
-  await expect(source(page, AMAZON)).toHaveText('Split by you');
-  await expect(page.getByLabel(AMAZON_LABEL).locator('option:checked')).toHaveText('Split: Household maintenance £40.00, Gifts £20.69');
+  await expect(source(page, AMAZON)).toHaveText('Split by you: Household maintenance £40.00, Gifts £20.69');
+  await expect(page.getByLabel(AMAZON_LABEL).locator('option:checked')).toHaveText('Split into 2');
   expect(await readStore(page, 'overrides')).toEqual(before);
 
   // Reopening shows the saved parts, not the cancelled edits.

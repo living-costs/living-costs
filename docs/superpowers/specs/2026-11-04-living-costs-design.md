@@ -214,7 +214,7 @@ Each card shows:
 A searchable, sortable list of every bucket. Show narrows it to uncategorised buckets, or to those with a suggested category. This list also covers `CLAUDE.md`'s "simple list of uncategorised items".
 
 - **Uses:** working through the long tail, changing a category later, and merging buckets the card didn't link. For example, `AMAZON.CO.UK` and `AMZNMKTPLACE` share no word.
-- **Merging:** select buckets, choose "Merge…" in the bar that appears, then pick the name and category to keep. Merged keys and rules point to the surviving bucket. Overrides survive.
+- **Merging:** select buckets, choose "Merge…" in the bar that appears at the bottom of the window, then pick the name and category to keep. Merged keys and rules point to the surviving bucket. Overrides survive.
 - **Suggestions** show in the Category column in place of the dropdown, with Accept, and Choose another, which brings the dropdown back.
 - **Drilling in:** opening a bucket shows its transactions.
 

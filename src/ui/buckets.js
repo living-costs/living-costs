@@ -145,8 +145,8 @@ export function render(root, app) {
         value: ui.category, uncategorised: false, quiet: true, focusKey: 'buckets-category',
         onChange: (value) => { ui.category = value; app.rerender(); },
       })),
-    bar.el,
-    results));
+    results,
+    bar.el));
   update();
   if (ui.merge) appendMergeDialog(root, app, ui.merge, rows, cats);
 }
@@ -261,7 +261,8 @@ function shownRows(app, rows, suggestions) {
 
 /**
  * How many buckets are ticked, Merge… and Clear. The count is always in the page, empty when none
- * are ticked, and changes in place, so it is announced. The buttons show once one is ticked.
+ * are ticked, and changes in place, so it is announced. The buttons show once one is ticked. The bar
+ * comes after the table and sticks to the bottom of the window, so it moves no row and stays in view.
  * @param {App} app
  * @returns {{el: HTMLElement, update: () => void}}
  */
@@ -412,6 +413,8 @@ function bucketRow(app, r, cats, shown, i, suggestions, onSelect) {
         h('button', {
           type: 'button', class: 'link', 'aria-label': `Accept ${suggestion.name} for ${name}`,
           'data-focus-key': acceptKey(b.id), 'data-saves': true,
+          // Focus moves to the next Accept, so holding Enter would accept them all, unseen.
+          onKeydown: (/** @type {KeyboardEvent} */ e) => { if (e.key === 'Enter' && e.repeat) e.preventDefault(); },
           onClick: () => {
             // A row that stays keeps focus, on its dropdown; choose() hands it on from one that goes.
             if (!hides(app, suggestion.id)) showSelect();

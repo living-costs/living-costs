@@ -93,6 +93,23 @@ test('accepting under Suggested moves to the next row', async ({ page }) => {
   await expect(accepts.first()).toBeFocused();
 });
 
+test('holding Enter on Accept accepts one suggestion', async ({ page }) => {
+  await openScreen(page, 'Buckets');
+  await show(page, 'Suggested').click();
+  const accepts = page.getByRole('table').getByRole('button', { name: /^Accept / });
+  await expect(accepts).toHaveCount(5);
+  await accepts.first().focus();
+  // Without keyup, each further down is a repeat.
+  await page.keyboard.down('Enter');
+  await expect(accepts).toHaveCount(4);
+  await expect(accepts.first()).toBeFocused();
+  for (let i = 0; i < 3; i++) await page.keyboard.down('Enter');
+  await page.keyboard.up('Enter');
+  await expect(accepts).toHaveCount(4);
+  await page.keyboard.press('Enter');
+  await expect(accepts).toHaveCount(3);
+});
+
 /** One of the Show buttons on Buckets: All, Uncategorised or Suggested. */
 const show = (page, name) => page.getByRole('group', { name: 'Show' }).getByRole('button', { name: new RegExp(`^${name}`) });
 

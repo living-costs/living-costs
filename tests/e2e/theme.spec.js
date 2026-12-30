@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { expectNoAxeViolations, openScreen, trackCspViolations } from './helpers.js';
+import { expectNoAxeViolations, openScreen, trackCspViolations, importFiles, FIXTURE_ACCOUNTS } from './helpers.js';
 
 const bodyBg = (page) => page.evaluate(() => getComputedStyle(document.body).backgroundColor);
 
@@ -69,4 +69,20 @@ test('ticked boxes use the accent, not the browser blue', async ({ page }) => {
   expect(await accent()).toBe('rgb(123, 45, 128)');
   await page.getByRole('button', { name: 'Dark', exact: true }).click();
   expect(await accent()).toBe('rgb(223, 166, 227)');
+});
+
+test('search hints are as dark as other secondary text', async ({ page }) => {
+  await page.goto('./');
+  await importFiles(page, { files: ['card.csv'], account: FIXTURE_ACCOUNTS.card });
+  for (const screen of ['Buckets', 'Transactions']) {
+    await openScreen(page, screen);
+    // Axe doesn't check placeholders.
+    for (const [theme, muted] of [['Light', 'rgb(106, 88, 112)'], ['Dark', 'rgb(187, 169, 192)']]) {
+      await page.getByRole('button', { name: theme, exact: true }).click();
+      expect(await page.getByRole('searchbox').evaluate((el) => {
+        const { color, opacity } = getComputedStyle(el, '::placeholder');
+        return { color, opacity };
+      })).toEqual({ color: muted, opacity: '1' });
+    }
+  }
 });

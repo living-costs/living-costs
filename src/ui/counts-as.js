@@ -19,8 +19,8 @@ import { focusKey, valueOf, field, selectBox, showModalWhenConnected } from './f
 // Option values that are not category ids (those are UUIDs).
 const BUCKET = '@bucket';
 const SPLIT = '@split';
-// What a row has now, when that isn't one of the listed choices, is a hidden option: the split's
-// parts, or the name of the bucket's category. So picking the visible Split… is a real change (a
+// What a row has now, when that isn't one of the listed choices, is a hidden option: that it is
+// split, or the name of the bucket's category. So picking the visible Split… is a real change (a
 // select fires no change when its selected option is picked again).
 const SPLIT_NOW = '@split-now';
 const BUCKET_NOW = '@bucket-now';
@@ -86,19 +86,26 @@ export function countsAsCell(app, t, ctx, cats, prefix, before) {
   const bucketCategory = bucketCategoryId ? ctx.categories.get(bucketCategoryId) : undefined;
   const selected = selectedFor(t, ctx);
   // The bucket deciding is the usual case, so only screen readers hear it.
-  const note = r.source === 'split' ? 'Split by you'
+  const note = r.source === 'split' ? `Split by you: ${r.parts.map((part) => `${ctx.categories.get(part.categoryId ?? '')?.name ?? 'Uncategorised'} ${
+    formatMoney(Math.abs(part.amountMinor), t.currency)}`).join(', ')}`
     : r.source === 'override' ? `Moved by you, bucket is ${bucketCategory?.name ?? 'uncategorised'}` : '';
   const sourceId = `${prefix}-source-${t.id}`;
   const sourceEl = h('span', { class: note ? 'source detail note' : 'source visually-hidden', id: sourceId },
     note || (r.source === 'bucket' ? 'From its bucket' : 'Uncategorised'));
-  /** The hidden option for what the row has now. @param {string} value @param {string} text */
-  const now = (value, text) => h('option', { value, selected: true, hidden: true }, text);
+  /** The hidden option for what the row has now. Disabled too, as Chrome's type-ahead picks hidden ones.
+   *  @param {string} value @param {string} text */
+  const now = (value, text) => h('option', { value, selected: true, hidden: true, disabled: true }, text);
   const cell = h('div', { class: 'counts-as' });
   const select = h('select', {
     'aria-label': `Counts as for ${t.rawText} on ${formatDate(t.date)}`,
     'aria-describedby': sourceId, 'data-focus-key': selectKey(prefix, t),
     onChange: (/** @type {Event} */ e) => {
       const value = valueOf(e);
+      if (value === BUCKET_NOW || value === SPLIT_NOW) {
+        // Only wording for what the row has, never a category to store.
+        app.rerender();
+        return;
+      }
       if (before && value !== SPLIT) before(value === BUCKET ? bucketCategoryId : value);
       choose(app, t, value, prefix);
     },
@@ -107,8 +114,7 @@ export function countsAsCell(app, t, ctx, cats, prefix, before) {
   h('option', { value: BUCKET }, `Use bucket's category (${bucketCategory?.name ?? 'none'})`),
   h('option', { value: SPLIT }, 'Split…'),
   selected === BUCKET ? now(BUCKET_NOW, bucketCategory?.name ?? 'Choose a category') : null,
-  selected === SPLIT_NOW ? now(SPLIT_NOW, `Split: ${r.parts.map((part) => `${ctx.categories.get(part.categoryId ?? '')?.name ?? 'Uncategorised'} ${
-    formatMoney(Math.abs(part.amountMinor), t.currency)}`).join(', ')}`) : null);
+  selected === SPLIT_NOW ? now(SPLIT_NOW, `Split into ${r.parts.length}`) : null);
   cell.append(selectBox(select), sourceEl);
   return cell;
 }
