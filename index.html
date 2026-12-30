@@ -28,26 +28,23 @@
 <main id="screen" tabindex="-1"></main>
 <footer class="site-footer"><p>Copyright © 2026 Oliver Gorwits. Free software under the <a href="https://www.gnu.org/licenses/agpl-3.0.html" target="_blank" rel="noopener noreferrer">AGPL-3.0</a>. <a href="https://github.com/living-costs/living-costs" target="_blank" rel="noopener noreferrer">Source code</a></p></footer>
 <section id="help-content" hidden>
-  <h3>What this app is for</h3>
-  <p>This app shows where your money goes in a typical month.</p>
-  <p>It reads your bank statements, groups payments that repeat, and lets you say what each group is for.</p>
-  <h3>What you'll need</h3>
-  <p>Several months, ideally a year, of statements for each current, savings and credit card account, saved as CSV files.</p>
-  <p>Most banks allow you to download your statements as CSV files.</p>
-  <h3>Privacy</h3>
-  <p>Everything stays in this browser on your device. Nothing is uploaded or sent anywhere.</p>
-  <p>This also means that opening the app in another browser app or on another computer won't carry over your data. The backup facility can be used for this.</p>
-  <p>Closing and reopening the app works just fine, though, and will preserve your data, even across reboots and browser sessions.</p>
-  <p>Backups are plain files and are not encrypted. Keep them somewhere safe.</p>
-  <h3>The steps</h3>
-  <ol>
-    <li>Import each account (you can drag and drop several statements for the same account at once).</li>
-    <li>Confirm transfers between your accounts (optional).</li>
-    <li>Categorise the biggest buckets until the progress looks good enough (either in Categories or on the Categorise screen).</li>
-    <li>Read your Typical month.</li>
-    <li>Back up.</li>
-    <li>Later, import new statements and update your categories.</li>
-  </ol>
+  <div class="card">
+    <h3>See where your money goes in a typical month</h3>
+    <p class="muted">This app reads your bank statements, groups payments that repeat, and lets you say what each group is for.</p>
+    <ol class="steps">
+      <li><strong>Import your statements</strong> CSV files from each current, savings and credit card account. Most banks let you download them. A year is ideal. You can drop in several files for one account at once.</li>
+      <li><strong>Confirm transfers</strong> Optional. Stops money moving between your own accounts counting as spending.</li>
+      <li><strong>Categorise the biggest buckets</strong> A bucket is a group of matching payments. Stop when the percentage looks good enough.</li>
+      <li><strong>Read your Typical month</strong></li>
+      <li><strong>Back up</strong> Come back later with new statements and carry on.</li>
+    </ol>
+  </div>
+  <aside aria-labelledby="help-privacy">
+    <h3 id="help-privacy">Your data stays here</h3>
+    <p>Everything is kept in this browser, on this device. Nothing is uploaded or sent anywhere.</p>
+    <p>It's still here after you close the app or restart. It won't appear in another browser or on another computer. Use a backup to move it.</p>
+    <p>Backups aren't encrypted, so keep them somewhere safe.</p>
+  </aside>
 </section>
 </body>
 </html>

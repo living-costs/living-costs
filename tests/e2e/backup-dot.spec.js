@@ -5,7 +5,7 @@ import fs from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import {
   trackCspViolations, importFiles, openScreen, readStore, patchSettings, withExtraDefaults, navButton,
-  expectNoAxeViolations, FIXTURE_ACCOUNTS,
+  expectNoAxeViolations, FIXTURE_ACCOUNTS, openSection, sectionTab,
 } from './helpers.js';
 
 const SCREENS = [
@@ -90,6 +90,7 @@ test('importing, backing up and undoing an import', async ({ page }) => {
 
   page.on('dialog', (dialog) => dialog.accept());
   await openScreen(page, 'Accounts');
+  await openSection(page, 'Your accounts');
   await page.getByRole('button', { name: 'Undo card.csv' }).click();
   await expect.poll(async () => (await readStore(page, 'transactions')).length).toBe(0);
   expect(await flag(page)).toBe(true);
@@ -137,6 +138,7 @@ test('restore and delete all clear the flag', async ({ page }) => {
   await changeInsurance(page);
   expect(await flag(page)).toBe(true);
   await openScreen(page, 'Backup');
+  await openSection(page, 'Restore');
   await page.getByLabel('Restore from backup', { exact: true })
     .setInputFiles(fileURLToPath(new URL('../fixtures/backups/v4.json', import.meta.url)));
   await expect(page.getByRole('status').filter({ hasText: 'Backup restored.' })).toBeVisible();
@@ -145,7 +147,8 @@ test('restore and delete all clear the flag', async ({ page }) => {
   await changeInsurance(page);
   expect(await flag(page)).toBe(true);
   await openScreen(page, 'Backup');
-  await page.getByRole('button', { name: 'Delete loaded data', exact: true }).click();
+  await openSection(page, 'Start again');
+  await page.getByRole('button', { name: 'Delete…', exact: true }).click();
   await expect(page.getByRole('status').filter({ hasText: 'All data deleted.' })).toBeVisible();
   expect(await flag(page)).toBeUndefined();
 });
@@ -179,12 +182,16 @@ test('the dot is shown and named', async ({ page }) => {
   const shown = await todayShown(page);
   await expect(backup).not.toHaveClass(/\bdot\b/);
   await expect(backup).toHaveAccessibleName('Backup');
-  await expect(page.locator('#backup-last')).toHaveText(`Last backup: ${shown}`);
+  await expect(page.locator('#backup-last')).toHaveText(`Last backup: ${shown}.`);
+  await expect(sectionTab(page, 'Save')).toHaveAccessibleName('Save');
+  await expect(sectionTab(page, 'Save')).not.toHaveClass(/\bdot\b/);
 
   await changeInsurance(page, 'Fixed');
   await expectDot();
   await openScreen(page, 'Backup');
-  await expect(page.locator('#backup-last')).toHaveText(`Last backup: ${shown}. You've made changes since then.`);
+  await expect(page.locator('#backup-last')).toHaveText(`You've made changes since your last backup on ${shown}.`);
+  await expect(sectionTab(page, 'Save')).toHaveAccessibleName('Save, changes not backed up');
+  await expect(sectionTab(page, 'Save')).toHaveClass(/\bdot\b/);
 });
 
 test('the dot never moves a nav button', async ({ page }) => {

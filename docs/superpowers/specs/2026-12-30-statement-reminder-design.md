@@ -8,18 +8,18 @@ Success: about once a month the dot comes on, the Accounts screen says which acc
 
 ## What it does
 
-From the 7th of each month, the Accounts nav button shows a dot if any account is missing a statement that should be out by then. The Accounts screen lists those accounts first:
+From the 7th of each month, the Accounts nav button shows a dot if any account is missing a statement that should be out by then. The Accounts screen lists those accounts beside Import:
 
 ```
 Ready to import
-  Current account   covered to 30/11/2026, next to about 31/12/2026   [Skip this month] [Stop reminding]
-  Credit card       covered to 05/12/2026, next to about 05/01/2027   [Skip this month] [Stop reminding]
+  Current account   Imported to 30/11/2026   [Skip this month] [Stop reminding]
+  Credit card       Imported to 05/12/2026   [Skip this month] [Stop reminding]
 ```
 
 - **On until done:** the dot stays until each listed account is imported, skipped or stopped, including into the first days of the next month. The list and the dot always agree.
 - **Skip this month:** for a quiet account with nothing to import. It hides the account until the next monthly check. There is no undo: the account can still be imported at any time.
 - **Stop reminding:** for a closed account. Its card under "Your accounts" then says "Reminders are off" with a "Turn reminders on" button.
-- **Nothing ready:** the section isn't shown. It is also hidden during an import, like the rest of the screen.
+- **Nothing ready:** the section isn't shown. It is also hidden during an import.
 - **Never listed:** accounts with no imported statements, and placeholder cards.
 - **Look:** the Backup dot's style, in the same corner. No nav button moves or resizes.
 - **Not the dot alone:** the button's accessible name becomes "Accounts, statements ready to import".

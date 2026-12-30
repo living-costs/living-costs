@@ -20,7 +20,7 @@ Set up   [ Accounts | Backup ]     everything backed up
 - **Off:** after saving a backup, restoring one, or deleting all data. Cancelling the save dialog, or a failed save, leaves it on.
 - **Nothing moves (the owner's requirement):** the dot sits over the button's existing padding and takes up no space, so no nav button changes size or position when it appears or goes. It doesn't touch the label, including at 320px, where the padding is smaller.
 - **Look:** the existing blue accent, which has light and dark versions, and the contrasting colour while Backup is the current screen. At least 3:1 against the button in both themes. Yellow stays reserved for suggestions, where there is something to do.
-- **Not the dot alone:** the button's accessible name becomes "Backup, changes not backed up". The Backup screen says "Last backup: 03/12/2026. You've made changes since then." With no backup yet, it still says "Not backed up yet."
+- **Not the dot alone:** the button's accessible name becomes "Backup, changes not backed up". The Backup screen says "You've made changes since your last backup on 03/12/2026.", and its Save section has the dot too. With no backup yet, it still says "Not backed up yet."
 - **Reloading** keeps the dot as it was.
 
 ## Non-goals

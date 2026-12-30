@@ -59,9 +59,14 @@ test('no requests after load', async ({ page }) => {
   await expect(page.getByText('No suggestions.')).toBeVisible();
   expect((await readStore(page, 'transferPairs')).length).toBeGreaterThan(0);
 
-  for (const name of SCREENS) await openScreen(page, name);
+  for (const name of SCREENS) {
+    await openScreen(page, name);
+    const tabs = page.locator('.section-tabs button');
+    for (let i = 1; i < await tabs.count(); i++) await tabs.nth(i).click();
+  }
 
   // Save a backup through the download fallback.
+  await openScreen(page, 'Backup');
   const [download] = await Promise.all([
     page.waitForEvent('download'),
     page.getByRole('button', { name: 'Save backup', exact: true }).click(),

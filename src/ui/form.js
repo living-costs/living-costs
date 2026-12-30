@@ -98,7 +98,7 @@ let seq = 0;
  * A control with its label above it, linked by id (not by nesting, so a select's options stay out
  * of its name). An optional hint and error are linked with aria-describedby. `quiet` keeps the
  * label for screen readers only, where the control shows what it is for.
- * @param {string} label
+ * @param {string|HTMLElement} label
  * @param {HTMLElement} control
  * @param {{hint?: string, error?: string, quiet?: boolean}} [extra]
  * @returns {HTMLElement}
@@ -113,6 +113,33 @@ export function field(label, control, { hint, error, quiet } = {}) {
   if (error) control.setAttribute('aria-invalid', 'true');
   return h('div', { class: 'field' }, h('label', { for: id, class: quiet ? 'visually-hidden' : null }, label),
     control.tagName === 'SELECT' ? selectBox(control) : control, hintEl, errorEl);
+}
+
+/**
+ * Listeners for a button whose row goes when it is pressed, putting the next row's button under
+ * the pointer and in focus. The second click of a double click, or a held Enter, would press that
+ * one too, unseen, so both are ignored.
+ * @param {() => unknown} press
+ * @returns {{onClick: (e: MouseEvent) => void, onKeydown: (e: KeyboardEvent) => void}}
+ */
+export const onePress = (press) => ({
+  onClick: (e) => { if (e.detail <= 1) press(); },
+  onKeydown: (e) => { if (e.key === 'Enter' && e.repeat) e.preventDefault(); },
+});
+
+/**
+ * A button that opens the browser's file chooser, in place of Chrome's own file control. The
+ * input stays hidden and does the choosing; `label` names it.
+ * @param {{label: string, button: string, props: Record<string, unknown>, main?: boolean}} o
+ *   props: for the file input, except `data-focus-key`, which goes on the button. main: the
+ *   screen's main action, so solid.
+ * @returns {HTMLElement}
+ */
+export function filePicker({ label, button, props, main = false }) {
+  const { 'data-focus-key': key, ...rest } = props;
+  const input = h('input', { ...rest, type: 'file', hidden: true, 'aria-label': label });
+  return h('div', { class: 'file-picker' }, input,
+    h('button', { type: 'button', class: main ? null : 'secondary', 'data-focus-key': key, onClick: () => input.click() }, button));
 }
 
 /**

@@ -126,7 +126,7 @@ header .nav-row button { border-color: var(--head-line); background: var(--head)
 header .nav-row button:hover { background: color-mix(in srgb, var(--head-ink) 14%, var(--head)); }
 .nav-row button[aria-pressed="true"] { background: var(--accent); color: var(--on-accent); font-weight: 600; }
 header .nav-row button:is([aria-current="page"], [aria-pressed="true"]) { background: var(--head-ink); color: var(--head); font-weight: 500; }
-.nav-row .count {
+:is(.nav-row, .section-tabs) .count {
   padding: 0.125rem 0.4rem;
   border-radius: 999px;
   font-size: 0.75rem;
@@ -137,7 +137,7 @@ header .nav-row button:is([aria-current="page"], [aria-pressed="true"]) { backgr
 }
 /* Something to do there, such as changes not backed up or statements to import: a dot in the
    corner, over the padding, so no button moves or resizes. */
-.nav-row button.dot::after {
+:is(.nav-row, .section-tabs) button.dot::after {
   content: "";
   position: absolute;
   top: 2px;
@@ -163,6 +163,36 @@ button {
   font-weight: 600;
 }
 
+/* The sections of a screen that does several jobs: a rounded strip under its title. */
+.section-tabs {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 2px;
+  max-width: 100%;
+  padding: 3px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface);
+}
+.section-tabs button {
+  position: relative;
+  min-height: 34px;
+  padding: 0.25rem 0.95rem;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  color: var(--ink);
+  font-weight: 500;
+}
+/* Clear of the more rounded corner. */
+.section-tabs button.dot::after { top: 4px; right: 4px; }
+/* Its outline over the next tab, not under it. */
+.section-tabs button:focus-visible { z-index: 1; }
+.section-tabs button:hover { background: var(--soft); }
+.section-tabs button[aria-pressed="true"] { background: var(--accent); color: var(--on-accent); font-weight: 600; }
+/* One short piece of text and its button, not stretched across a wide window. */
+.narrow { max-width: 44rem; }
+
 .card {
   background: var(--surface);
   border: 1px solid var(--line);
@@ -170,11 +200,14 @@ button {
   padding: 1.5rem;
   margin: 1.25rem 0;
 }
-.card > :first-child { margin-top: 0; }
-.card > :last-child { margin-bottom: 0; }
+.card > :first-child, .card > .visually-hidden:first-child + * { margin-top: 0; }
+.card > :last-child, .card > form:last-child > [role="status"]:empty { margin-bottom: 0; }
 @media (max-width: 30rem) { .card { padding: 1rem; } }
 
 .banner { background: var(--soft); border-radius: 7px; padding: 0.5rem 1rem; }
+/* A long name with no spaces, such as a downloaded file's, wraps rather than widening the page. */
+.card, .banner { overflow-wrap: break-word; }
+.card :is(.titlebar > *, .account-about > *, .ready li > *, .actions > *, .add-row, .choice) { min-width: 0; }
 .muted { color: var(--muted); }
 
 .bar { display: block; height: 0.5rem; border-radius: 99px; background: var(--bar); }
@@ -194,8 +227,38 @@ h4 { margin: 1rem 0 0.25rem; font-size: 0.95rem; font-weight: 600; }
 
 /* Ready to import: each account on a line with its buttons, which wrap under it when narrow. */
 .ready { list-style: none; margin: 0; padding: 0; }
-.ready li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; column-gap: 1rem; }
-.ready .actions { margin: 0.25rem 0; }
+.ready li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; column-gap: 1rem; padding: 0.5rem 0; border-top: 1px solid var(--line); }
+.ready .actions { margin: 0; gap: 0.25rem 1rem; }
+/* Import, with Ready to import beside it when there is room. */
+.beside { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0 1.5rem; align-items: start; }
+@media (min-width: 60rem) { .beside { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+/* An account's kind, currency and reminders, on its heading line. */
+.account-about { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 1rem; }
+.account-about .field { display: flex; align-items: center; gap: 0.5rem; margin: 0; }
+.account-about .field > label { margin: 0; font-weight: 500; }
+table.statements { width: 100%; }
+table.statements :is(td, th):last-child { text-align: right; }
+table.statements :is(td, th):is(.num, :last-child) { overflow-wrap: normal; white-space: nowrap; }
+/* A narrow window: tighter, so the file name has room. */
+@media (max-width: 30rem) {
+  table.statements :is(td, th) { padding-inline: 0.25rem; }
+  table.statements td:nth-child(2) { font-size: 0.84rem; }
+  table.statements th:first-child { width: 100%; }
+}
+/* Break between dates, not inside one. */
+table.statements td:nth-child(2) { overflow-wrap: normal; }
+/* Each month's cell is a tile, with a missing month outlined. The words carry the meaning. */
+table.by-month { width: 100%; border-collapse: separate; border-spacing: 3px; }
+table.by-month :is(td, th) { border: 0; padding: 0; white-space: nowrap; overflow-wrap: normal; }
+table.by-month tbody th { padding-right: 0.75rem; }
+table.by-month :is(td, thead th:not(:first-child)) { text-align: center; }
+table.by-month thead .year { display: block; font-size: 0.75rem; }
+table.by-month thead th { vertical-align: top; }
+table.by-month td > span { display: block; padding: 0.35rem 0.4rem; border: 1px solid transparent; border-radius: 5px; background: var(--soft); font-variant-numeric: tabular-nums; }
+table.by-month .cell-partial > span { border: 1px dashed var(--control); }
+table.by-month .cell-missing > span { border-color: var(--danger); background: none; color: var(--danger); font-weight: 600; }
+table.by-month tbody td.cell-not-itemised { text-align: left; color: var(--muted); }
+table.by-month tbody tr:hover > * { background: none; }
 
 /* Solid is for the one main action. Outlined for the rest, red for what destroys work, and plain
    text for names that open something and small row actions. */
@@ -364,6 +427,62 @@ button.pick.suggested:not(:disabled):hover { background: var(--attention); }
 .plain-list > li p { margin: 0.25rem 0; }
 .plain-list .row-actions { margin-top: 0.25rem; }
 .card-form { margin: 0.5rem 0; }
+
+/* Help: the steps, with privacy beside them when there is room. */
+.help-page > .card { margin-top: 0; }
+.help-page > .card > h3 { font-size: 1.35rem; }
+.help-page > .card > p { max-width: 58ch; }
+.help-page > aside p { color: var(--muted); }
+@media (min-width: 60rem) {
+  .help-page { display: grid; grid-template-columns: 5fr 3fr; gap: 2.5rem; align-items: start; }
+  .help-page > aside { padding-top: 1.5rem; }
+  .help-page > aside > h3 { margin-top: 0; }
+}
+.steps { margin: 1.5rem 0; padding: 0; list-style: none; counter-reset: step; }
+.steps > li { counter-increment: step; position: relative; min-height: 1.8rem; padding: 0 0 0 2.75rem; margin-bottom: 1rem; color: var(--muted); }
+.steps > li > strong { display: block; color: var(--ink); }
+/* The number is drawn, so it isn't read twice: an ordered list already counts for screen readers. */
+.steps > li::before {
+  content: counter(step) / "";
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 1.8rem;
+  height: 1.8rem;
+  line-height: 1.8rem;
+  text-align: center;
+  border-radius: 50%;
+  background: var(--soft);
+  color: var(--accent);
+  font-weight: 600;
+}
+
+/* Transfers: a pair on a line, from and to either side of the amount. Stacked when narrow. */
+.pairs { margin: 0; padding: 0; list-style: none; }
+.pairs > li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 7rem minmax(0, 1fr) 14.5rem;
+  gap: 0.5rem 1rem;
+  align-items: center;
+  padding: 0.8rem 0;
+  border-top: 1px solid var(--line);
+}
+.pairs > li:last-child { padding-bottom: 0; }
+.pairs .side > * { display: block; }
+.pairs .amount { text-align: center; font-variant-numeric: tabular-nums; }
+.pairs .amount > * { display: block; line-height: 1.3; }
+.pairs .row-actions { justify-content: flex-end; gap: 1rem; }
+@media (max-width: 60rem) {
+  .pairs > li { grid-template-columns: minmax(0, 1fr); }
+  .pairs .amount { text-align: left; }
+  .pairs .amount > strong { display: inline; }
+  .pairs .amount > [aria-hidden] { display: inline-block; margin-left: 0.5rem; rotate: 90deg; }
+  .pairs .row-actions { justify-content: flex-start; }
+}
+/* A few fields and their button on a line. The padding clears the fields' labels. */
+.add-row { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 0 1.5rem; }
+.add-row > .field { min-width: 0; max-width: min(26rem, 100%); }
+@media (min-width: 60rem) { .add-row > button { margin-top: calc(1.5em + 1.1rem); } }
 
 /* Transactions */
 .filters { align-items: flex-start; }

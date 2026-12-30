@@ -23,12 +23,42 @@ test.afterEach(async ({ page }) => {
 
 test('first launch shows Help', async ({ page }) => {
   await expect(screenHeading(page)).toHaveText('Help');
-  await expect(page.getByRole('heading', { name: 'What this app is for' })).toBeVisible();
-  await expect(page.getByRole('heading', { name: 'What this app is for' })).toHaveCount(1);
+  await expect(page.getByRole('heading', { name: 'See where your money goes in a typical month' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'See where your money goes in a typical month' })).toHaveCount(1);
   await expect(page.getByRole('button', { name: 'Got it' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Import a statement' })).toBeVisible();
   await expect(nav(page).getByRole('button', { name: 'Help', exact: true })).toHaveAttribute('aria-current', 'page');
   await expectNoAxeViolations(page);
+});
+
+test('Help has the steps and privacy', async ({ page }) => {
+  const steps = page.locator('#screen').getByRole('list').getByRole('listitem');
+  await expect(steps).toHaveCount(5);
+  await expect(steps.locator('strong')).toHaveText([
+    'Import your statements', 'Confirm transfers', 'Categorise the biggest buckets', 'Read your Typical month', 'Back up',
+  ]);
+  await expect(page.locator('#screen').getByText('A bucket is a group of matching payments.')).toBeVisible();
+  const privacy = page.getByRole('heading', { name: 'Your data stays here', level: 3 });
+  await expect(privacy).toBeVisible();
+  await expect(page.locator('#screen').getByText('Nothing is uploaded or sent anywhere.')).toBeVisible();
+  await expect(page.locator('#screen').getByText("Backups aren't encrypted")).toBeVisible();
+  // One main action at a time: Got it, then Import a statement.
+  const gotIt = page.getByRole('button', { name: 'Got it' });
+  const importIt = page.getByRole('button', { name: 'Import a statement' });
+  await expect(gotIt).not.toHaveClass(/secondary/);
+  await expect(importIt).toHaveClass(/secondary/);
+  await gotIt.click();
+  await expect(gotIt).toHaveCount(0);
+  await expect(importIt).not.toHaveClass(/secondary/);
+
+  // Privacy is beside the steps, and below them in a narrow window.
+  const boxes = async () => [await steps.first().boundingBox(), await privacy.boundingBox()];
+  let [step, side] = await boxes();
+  expect(side.x).toBeGreaterThan(step.x + step.width);
+  await page.setViewportSize({ width: 320, height: 640 });
+  [step, side] = await boxes();
+  expect(side.y).toBeGreaterThan(step.y + step.height);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
 });
 
 test('Got it is remembered', async ({ page }) => {
@@ -40,7 +70,7 @@ test('Got it is remembered', async ({ page }) => {
 
   await page.reload();
   await expect(screenHeading(page)).toHaveText('Help');
-  await expect(page.getByRole('heading', { name: 'What this app is for' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'See where your money goes in a typical month' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Import a statement' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Got it' })).toHaveCount(0);
   await expectNoAxeViolations(page);

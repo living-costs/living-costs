@@ -2,7 +2,7 @@
 // Against the full fixture state; one page is set up once and shared, in order, by every test here.
 /** @import {Page, BrowserContext} from '@playwright/test' */
 import { test, expect } from '@playwright/test';
-import { trackCspViolations, setupFixtureApp, openScreen, expectNoAxeViolations, readStore, writeStore } from './helpers.js';
+import { trackCspViolations, setupFixtureApp, openScreen, expectNoAxeViolations, readStore, writeStore, openSection } from './helpers.js';
 
 test.describe.configure({ mode: 'serial' });
 
@@ -89,11 +89,12 @@ test('the Kind select on Accounts sets an account to Savings', async () => {
   await writeStore(page, 'accounts', accounts.map((a) => (a.name === 'Bank A savings' ? { ...a, kind: 'bank' } : a)));
   await page.reload();
   await openScreen(page, 'Accounts');
+  await openSection(page, 'Your accounts');
   const kind = page.getByLabel('Kind for Bank A savings', { exact: true });
   await expect(kind.locator('option')).toHaveText(['Bank', 'Card', 'Savings']);
   await kind.selectOption({ label: 'Savings' });
   await expect.poll(async () => (await readStore(page, 'accounts')).find((a) => a.name === 'Bank A savings')?.kind).toBe('savings');
-  await expect(page.getByText('Savings · GBP')).toBeVisible();
+  await expect(kind).toHaveValue('savings');
   await expectNoAxeViolations(page);
   await openScreen(page, 'Typical month');
   await expect(table('Savings')).toBeVisible();

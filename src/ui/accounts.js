@@ -1,6 +1,7 @@
-// Accounts screen: accounts with a statement ready to import, the import flow, the
-// accounts-by-month table, and each account with its imported files and Undo. While an import is in progress only the flow is shown, so nothing
-// changes underneath it.
+// Accounts screen, one section at a time: the import flow, with the accounts that have a statement
+// ready to import; the months covered by each account; and each account with its imported files and
+// Undo. An import in progress is kept while another section shows. If something there changes the
+// data under it, the flow plans again before it saves.
 
 /** @import {App} from '../main.js' */
 /** @import {Account, Batch} from '../types.js' */
@@ -13,6 +14,7 @@ import { renderImport, importActive } from './import.js';
 import { whileSaving, isSaving, queueSave } from './saving.js';
 import { cmp } from '../order.js';
 import { help, plural, field, valueOf } from './form.js';
+import { sectionTabs } from './section-tabs.js';
 import { setAccountKind, skipCheck, setReminders } from '../accounts.js';
 
 export const ACCOUNT_KIND_LABELS = { bank: 'Bank', card: 'Card', savings: 'Savings', placeholder: 'Card (not imported)' };
@@ -20,20 +22,54 @@ export const ACCOUNT_KIND_LABELS = { bank: 'Bank', card: 'Card', savings: 'Savin
 /** The kinds an account with a mapping can have, in menu order. */
 export const MAPPED_KINDS = /** @type {const} */ (['bank', 'card', 'savings']);
 
+/** @typedef {'import'|'months'|'accounts'} SectionId */
+
+/** The section on show. @type {SectionId} */
+let section = 'import';
+
+/** Entering the screen from the nav goes back to Import. An import in progress is kept. */
+export function reset() {
+  section = 'import';
+}
+
+/** @type {Record<SectionId, (app: App) => HTMLElement>} */
+const SECTIONS = { import: importSection, months: byMonth, accounts: accountList };
+
 /**
  * @param {HTMLElement} root
  * @param {App} app
  * @returns {void}
  */
 export function render(root, app) {
-  const section = h('section', { class: 'card', 'aria-labelledby': 'import-heading' },
+  root.append(
+    h('h2', { tabindex: '-1' }, 'Accounts'),
+    sectionTabs({
+      label: 'Accounts sections', prefix: 'accounts', current: section,
+      sections: [
+        { id: 'import', label: 'Import' },
+        { id: 'months', label: 'Months covered' },
+        { id: 'accounts', label: 'Your accounts' },
+      ],
+      onPick: (id) => {
+        section = /** @type {SectionId} */ (id);
+        app.rerender();
+      },
+    }),
+    SECTIONS[section](app));
+}
+
+/**
+ * The import flow, with Ready to import beside it until files are chosen.
+ * @param {App} app
+ * @returns {HTMLElement}
+ */
+function importSection(app) {
+  const card = h('section', { class: 'card', 'aria-labelledby': 'import-heading' },
     h('h3', { id: 'import-heading' }, 'Import statements'));
-  renderImport(section, app);
+  renderImport(card, app);
   // After renderImport, which can end an import that is out of date.
   const ready = importActive() ? null : readyList(app);
-  root.append(h('h2', { tabindex: '-1' }, 'Accounts'), ...(ready ? [ready] : []), section);
-  if (importActive()) return;
-  root.append(byMonth(app), accountList(app));
+  return h('div', { class: ready ? 'beside' : importActive() ? null : 'narrow' }, card, ready);
 }
 
 /**
@@ -47,20 +83,21 @@ function readyList(app) {
   const ready = statementsReady(app.store.state, app.tuning, today);
   if (ready.length === 0) return null;
   const check = monthOf(latestCheck(today, app.tuning.statementCheckDay));
-  const section = h('section', { class: 'card', 'aria-labelledby': 'ready-heading' },
-    h('h3', { id: 'ready-heading' }, 'Ready to import'));
-  section.append(h('ul', { class: 'ready' }, ...ready.map(({ account, coveredTo, nextEnd }) => h('li', null,
-    h('span', null, h('strong', null, account.name), ` covered to ${formatDate(coveredTo)}, next to about ${formatDate(nextEnd)}`),
+  const card = h('section', { class: 'card', 'aria-labelledby': 'ready-heading' },
+    h('h3', { id: 'ready-heading' }, 'Ready to import'),
+    help('A new statement should be out for these.'));
+  card.append(h('ul', { class: 'ready' }, ...ready.map(({ account, coveredTo }) => h('li', null,
+    h('div', null, h('strong', null, account.name), h('span', { class: 'detail' }, `Imported to ${formatDate(coveredTo)}`)),
     h('div', { class: 'actions' },
       h('button', {
         type: 'button', class: 'link', 'aria-label': `Skip this month, ${account.name}`, 'data-saves': true,
-        onClick: () => whileSaving(section, () => app.store.apply(skipCheck(app.store.state, account.id, check))),
+        onClick: () => whileSaving(card, () => app.store.apply(skipCheck(app.store.state, account.id, check))),
       }, 'Skip this month'),
       h('button', {
         type: 'button', class: 'link', 'aria-label': `Stop reminding, ${account.name}`, 'data-saves': true,
-        onClick: () => whileSaving(section, () => app.store.apply(setReminders(app.store.state, account.id, false))),
+        onClick: () => whileSaving(card, () => app.store.apply(setReminders(app.store.state, account.id, false))),
       }, 'Stop reminding'))))));
-  return section;
+  return card;
 }
 
 /**
@@ -88,17 +125,18 @@ async function undo(app, list, scope) {
  */
 function accountList(app) {
   const { accounts, batches } = app.store.state;
-  const section = h('section', { 'aria-labelledby': 'accounts-heading' }, h('h3', { id: 'accounts-heading' }, 'Your accounts'));
+  const list = h('section', { 'aria-labelledby': 'accounts-heading' },
+    h('h3', { id: 'accounts-heading', class: 'visually-hidden' }, 'Your accounts'));
   if (accounts.length === 0) {
-    section.append(h('p', null, 'No accounts yet.'));
-    return section;
+    list.append(h('p', null, 'No accounts yet.'));
+    return list;
   }
   for (const account of accounts) {
     const own = batches.filter((b) => b.accountId === account.id)
       .sort((a, b) => cmp(a.coversFrom, b.coversFrom));
-    section.append(accountCard(app, account, own));
+    list.append(accountCard(app, account, own));
   }
-  return section;
+  return list;
 }
 
 /**
@@ -108,11 +146,12 @@ function accountList(app) {
  * @returns {HTMLElement}
  */
 function accountCard(app, account, own) {
-  const card = h('div', { class: 'card' },
-    h('h4', null, account.name),
-    h('p', { class: 'muted' }, `${ACCOUNT_KIND_LABELS[account.kind]} · ${account.currency}`));
-  if (account.kind !== 'placeholder') {
-    card.append(field(`Kind for ${account.name}`, h('select', {
+  const about = h('div', { class: 'account-about' });
+  const card = h('div', { class: 'card' }, h('div', { class: 'titlebar' }, h('h4', null, account.name), about));
+  if (account.kind === 'placeholder') {
+    about.append(h('span', null, ACCOUNT_KIND_LABELS.placeholder));
+  } else {
+    about.append(field(h('span', null, 'Kind', h('span', { class: 'visually-hidden' }, ` for ${account.name}`)), h('select', {
       'data-focus-key': `kind-${account.id}`,
       onChange: (/** @type {Event} */ e) => {
         const kind = MAPPED_KINDS.find((k) => k === valueOf(e));
@@ -130,23 +169,22 @@ function accountCard(app, account, own) {
       },
     }, ...MAPPED_KINDS.map((k) => h('option', { value: k, selected: account.kind === k }, ACCOUNT_KIND_LABELS[k])))));
   }
+  about.append(h('span', { class: 'muted' }, account.currency));
   if (account.remindersOff) {
-    card.append(h('div', { class: 'actions' },
-      h('p', null, 'Reminders are off'),
-      h('button', {
-        type: 'button', class: 'secondary', 'aria-label': `Turn reminders on, ${account.name}`, 'data-saves': true,
-        onClick: () => whileSaving(card, () => app.store.apply(setReminders(app.store.state, account.id, true))),
-      }, 'Turn reminders on')));
+    about.append(h('span', null, 'Reminders are off'), h('button', {
+      type: 'button', class: 'secondary', 'aria-label': `Turn reminders on, ${account.name}`, 'data-saves': true,
+      onClick: () => whileSaving(card, () => app.store.apply(setReminders(app.store.state, account.id, true))),
+    }, 'Turn reminders on'));
   }
   if (own.length === 0) {
     card.append(h('p', null, 'No statements imported.'));
     return card;
   }
-  card.append(h('table', null,
-    h('caption', null, `Statements for ${account.name}`),
+  card.append(h('table', { class: 'statements' },
+    h('caption', { class: 'visually-hidden' }, `Statements for ${account.name}`),
     h('thead', null, h('tr', null,
       h('th', { scope: 'col' }, 'File'), h('th', { scope: 'col' }, 'Covers'),
-      h('th', { scope: 'col', class: 'num' }, 'Rows'), h('th', { scope: 'col' }, 'Undo'))),
+      h('th', { scope: 'col', class: 'num' }, 'Rows'), h('th', { scope: 'col' }, h('span', { class: 'visually-hidden' }, 'Undo')))),
     h('tbody', null, ...own.map((b) => h('tr', null,
       h('td', null, b.fileName),
       h('td', null, `${formatDate(b.coversFrom)} to ${formatDate(b.coversTo)}`),
@@ -176,8 +214,7 @@ function accountCard(app, account, own) {
 const CELL_TEXT = {
   covered: (n) => `✓ ${n}`,
   partial: (n) => `Partial ${n}`,
-  missing: () => 'Missing',
-  'not-itemised': () => 'Not itemised',
+  missing: () => 'None',
 };
 
 /**
@@ -186,22 +223,31 @@ const CELL_TEXT = {
  */
 function byMonth(app) {
   const { months, rows } = accountsByMonth(app.store.state, app.tuning);
-  const section = h('section', { 'aria-labelledby': 'by-month-heading' },
-    h('h3', { id: 'by-month-heading' }, 'Accounts by month'));
+  const card = h('section', { class: 'card', 'aria-labelledby': 'by-month-heading' },
+    h('h3', { id: 'by-month-heading', class: 'visually-hidden' }, 'Months covered'));
   if (months.length === 0) {
-    section.append(h('p', null, 'Nothing imported yet.'));
-    return section;
+    card.append(h('p', null, 'Nothing imported yet.'));
+    return card;
   }
-  section.append(
-    help('Each month shows whether your statements cover it, and how many transactions it has.'),
+  const first = formatMonth(months[0]);
+  const last = formatMonth(months[months.length - 1]);
+  card.append(
+    help(`Transactions in each month your statements cover, ${first === last ? first : `${first} to ${last}`}.`),
     h('div', { class: 'scroll', tabindex: '0', role: 'region', 'aria-labelledby': 'by-month-heading' },
-      h('table', { 'aria-labelledby': 'by-month-heading' },
+      h('table', { class: 'by-month', 'aria-labelledby': 'by-month-heading' },
         h('thead', null, h('tr', null,
           h('th', { scope: 'col' }, 'Account'),
-          ...months.map((m) => h('th', { scope: 'col' }, formatMonth(m))))),
+          ...months.map((m, i) => {
+            const [name, year] = formatMonth(m).split(' ');
+            // The year shows once, and again when it changes. Screen readers hear it every time.
+            return h('th', { scope: 'col' }, `${name} `,
+              h('span', { class: i === 0 || m.endsWith('-01') ? 'year' : 'visually-hidden' }, year));
+          }))),
         h('tbody', null, ...rows.map(({ account, cells }) => h('tr', null,
           h('th', { scope: 'row' }, account.name),
-          ...cells.map((c) => h('td', { class: `cell-${c.status}` }, CELL_TEXT[c.status](c.count)))))))),
+          ...(account.kind === 'placeholder'
+            ? [h('td', { colspan: String(months.length), class: 'cell-not-itemised' }, 'Not itemised')]
+            : cells.map((c) => h('td', { class: `cell-${c.status}` }, h('span', null, CELL_TEXT[c.status](c.count)))))))))),
   );
-  return section;
+  return card;
 }

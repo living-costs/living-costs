@@ -91,6 +91,17 @@ for (const name of SCREENS) {
     await openScreen(page, name);
     await inBothThemes(() => expectNoAxeViolations(page));
     expect(await shortTargets(page)).toEqual([]);
+    const tabs = page.locator('.section-tabs button');
+    for (let i = 1; i < await tabs.count(); i++) {
+      await tabs.nth(i).click();
+      await expect(tabs.nth(i)).toHaveAttribute('aria-pressed', 'true');
+      await inBothThemes(() => expectNoAxeViolations(page));
+      expect(await shortTargets(page)).toEqual([]);
+      await page.setViewportSize({ width: 320, height: 640 });
+      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
+      await page.setViewportSize({ width: 1280, height: 720 });
+    }
+    if (await tabs.count()) await openScreen(page, name);
     // Every dropdown has the drawn chevron.
     expect(await page.evaluate(() => [...document.querySelectorAll('select')]
       .filter((s) => !s.parentElement?.classList.contains('select-box')).length)).toBe(0);
@@ -125,4 +136,18 @@ test('One-offs opened from Typical month: axe, target size and 320px width', asy
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
   await page.setViewportSize({ width: 1280, height: 720 });
   await page.getByRole('button', { name: 'Back to Typical month', exact: true }).click();
+});
+
+test("a section tab's focus outline isn't covered by the current tab beside it", async ({ page }) => {
+  await page.goto('./');
+  await openScreen(page, 'Backup');
+  const tabs = page.locator('.section-tabs button');
+  await tabs.nth(1).click();
+  await page.keyboard.press('Shift+Tab');
+  await expect(tabs.first()).toBeFocused();
+  // The outline reaches past the gap, over the edge of the next tab.
+  expect(await tabs.first().evaluate((el) => {
+    const next = /** @type {HTMLElement} */ (el.nextElementSibling);
+    return Number(getComputedStyle(el).zIndex) > (Number(getComputedStyle(next).zIndex) || 0);
+  })).toBe(true);
 });

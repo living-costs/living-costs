@@ -16,6 +16,13 @@ export function render(root, app) {
     content = /** @type {HTMLElement} */ (source.cloneNode(true));
     content.removeAttribute('id');
     content.hidden = false;
+    // Not in index.html: the class's grid would show the hidden original too.
+    content.classList.add('help-page');
+    // The hidden original keeps its ids, so the copy's must differ.
+    for (const el of content.querySelectorAll('[id]')) el.id = `${el.id}-shown`;
+    for (const el of content.querySelectorAll('[aria-labelledby]')) {
+      el.setAttribute('aria-labelledby', `${el.getAttribute('aria-labelledby')}-shown`);
+    }
   }
   const { settings } = app.store.state;
   const gotIt = settings.helpDismissed ? null : h('button', {
@@ -23,13 +30,14 @@ export function render(root, app) {
     'data-focus-key': 'help-got-it',
     onClick: () => app.store.apply({ put: { settings: [{ ...app.store.state.settings, helpDismissed: true }] } }),
   }, 'Got it');
+  const actions = h('div', { class: 'actions' },
+    gotIt,
+    h('button', {
+      type: 'button', class: gotIt ? 'secondary' : null, 'data-focus-key': 'help-import',
+      onClick: () => app.navigate('accounts'),
+    }, 'Import a statement'));
   root.append(
     h('h2', { tabindex: '-1', class: 'visually-hidden' }, 'Help'),
-    content ?? h('p', null, 'Help text is missing.'),
-    h('div', { class: 'actions' },
-      gotIt,
-      h('button', { type: 'button', 'data-focus-key': 'help-import', onClick: () => app.navigate('accounts') },
-        'Import a statement'),
-    ),
-  );
+    content ?? h('p', null, 'Help text is missing.'));
+  (content?.querySelector('.card') ?? root).append(actions);
 }

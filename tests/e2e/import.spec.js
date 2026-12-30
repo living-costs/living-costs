@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import { test, expect } from '@playwright/test';
 import {
   expectNoAxeViolations, trackCspViolations, importFiles, pickFiles, chooseAccount, fillMapping,
-  confirmPeriods, answerReview, stepHeading, fixturePath, readStore,
+  confirmPeriods, answerReview, stepHeading, fixturePath, readStore, chooseFiles, importButton, openSection, sectionTab, openScreen,
 } from './helpers.js';
 
 const expected = JSON.parse(fs.readFileSync(fixturePath('expected.json'), 'utf8'));
@@ -21,9 +21,10 @@ const overflow = (page) => page.evaluate(
   () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
 );
 
-/** The accounts-by-month cell for one account and month (e.g. "Nov 2025"). */
+/** In Months covered, the cell for one account and month (e.g. "Nov 2025"). */
 async function monthCell(page, account, month) {
-  const table = page.getByRole('table', { name: 'Accounts by month' });
+  await openSection(page, 'Months covered');
+  const table = page.getByRole('table', { name: 'Months covered' });
   const headers = await table.getByRole('columnheader').allTextContents();
   const i = headers.indexOf(month);
   expect(i).toBeGreaterThan(0);
@@ -32,8 +33,11 @@ async function monthCell(page, account, month) {
     .getByRole('cell').nth(i - 1);
 }
 
-/** The row for one imported batch in the accounts list. */
-const batchRow = (page, fileName) => page.getByRole('row').filter({ hasText: fileName });
+/** In Your accounts, the row for one imported batch. */
+async function batchRow(page, fileName) {
+  await openSection(page, 'Your accounts');
+  return page.getByRole('row').filter({ hasText: fileName });
+}
 
 const BANK_A = { new: { name: 'Bank A current', kind: 'bank' }, mapping: 'bankA' };
 const BANK_B = { new: { name: 'Bank B joint', kind: 'bank' }, mapping: 'bankB' };
@@ -118,17 +122,81 @@ test('imports Bank A with a new mapping', async ({ page }) => {
   await expect(page.getByText(`Total: ${rows} new, 0 already imported, 0 to review`)).toBeVisible();
   expect(await overflow(page)).toBeLessThanOrEqual(0);
   await expectNoAxeViolations(page);
-  await page.getByRole('button', { name: 'Import', exact: true }).click();
+  await importButton(page).click();
 
-  await expect(page.getByLabel('Choose CSV files')).toBeVisible();
+  await expect(chooseFiles(page)).toBeVisible();
   await expect(page.locator('#screen h2')).toHaveText('Accounts');
-  await expect(batchRow(page, 'bank-a-current.csv')).toContainText(String(rows));
-  await expect(batchRow(page, 'bank-a-current.csv')).toContainText('01/11/2025 to 31/10/2026');
+  await expect(await batchRow(page, 'bank-a-current.csv')).toContainText(String(rows));
+  await expect(await batchRow(page, 'bank-a-current.csv')).toContainText('01/11/2025 to 31/10/2026');
   await expect(await monthCell(page, 'Bank A current', 'Nov 2025'))
     .toHaveText(`✓ ${rowsIn('bank-a-current.csv', '11/2025')}`);
   expect(await overflow(page)).toBeLessThanOrEqual(0);
   await expectNoAxeViolations(page);
 });
+
+test('one section shows at a time, and an import in progress is kept', async ({ page }) => {
+  await importFiles(page, { files: ['bank-b-2026-08.csv'], account: BANK_B });
+  const headings = page.locator('#screen h3');
+  // Ready to import sits beside it, once a statement is due by today's date.
+  await expect(headings.first()).toHaveText('Import statements');
+  await expect(page.getByRole('heading', { name: /^(Months covered|Your accounts)$/ })).toHaveCount(0);
+  await openSection(page, 'Months covered');
+  await expect(sectionTab(page, 'Months covered')).toBeFocused();
+  await expect(headings).toHaveText(['Months covered']);
+  await expect(page.getByText('Transactions in each month your statements cover, Aug 2026.')).toBeVisible();
+  await expect(page.getByRole('columnheader', { name: 'Aug 2026', exact: true })).toBeVisible();
+  await openSection(page, 'Your accounts');
+  await expect(headings).toHaveText(['Your accounts']);
+  await expect(page.getByLabel('Kind for Bank B joint')).toBeVisible();
+
+  await pickFiles(page, ['bank-b-2026-09.csv']);
+  await chooseAccount(page, { existing: 'Bank B joint' });
+  await page.getByRole('textbox', { name: /^From/ }).fill('02/09/2026');
+  const kept = async () => {
+    await expect(stepHeading(page, 'Covered period')).toBeVisible();
+    await expect(page.getByRole('textbox', { name: /^From/ })).toHaveValue('02/09/2026');
+  };
+  await openSection(page, 'Your accounts');
+  await expect(stepHeading(page, 'Covered period')).toHaveCount(0);
+  await openSection(page, 'Import');
+  await kept();
+  // From the nav it starts at Import, with the import still there.
+  await openSection(page, 'Months covered');
+  await openScreen(page, 'Buckets');
+  await openScreen(page, 'Accounts');
+  await expect(sectionTab(page, 'Import')).toHaveAttribute('aria-pressed', 'true');
+  await kept();
+});
+
+for (const step of ['Check possible duplicates', 'Summary']) {
+  test(`undoing a statement while an import is at ${step} imports each transaction once`, async ({ page }) => {
+    await importFiles(page, { files: ['bank-a-current.csv'], account: BANK_A });
+    await pickFiles(page, ['bank-a-current-2026-10-reexport.csv']);
+    await chooseAccount(page, { existing: 'Bank A current' });
+    await confirmPeriods(page);
+    if (step === 'Summary') await answerReview(page, 'same');
+    await expect(stepHeading(page, step)).toBeVisible();
+
+    page.on('dialog', (dialog) => dialog.accept());
+    await openSection(page, 'Your accounts');
+    await page.getByRole('button', { name: 'Undo bank-a-current.csv' }).click();
+    await expect.poll(async () => (await readStore(page, 'transactions')).length).toBe(0);
+    await openSection(page, 'Import');
+    if (step !== 'Summary') await answerReview(page, 'same');
+    await importButton(page).click();
+
+    // Nothing it matched is there any more, so every row is new.
+    const rows = expected.rowCounts['bank-a-current-2026-10-reexport.csv'];
+    await expect(page.getByText('Your data changed, so the summary has been updated. Check it and import again.')).toBeVisible();
+    await expect(page.getByText(`Total: ${rows} new, 0 already imported, 0 to review`)).toBeVisible();
+    expect(await readStore(page, 'transactions')).toEqual([]);
+    await importButton(page).click();
+    await expect(chooseFiles(page)).toBeVisible();
+    const stored = await readStore(page, 'transactions');
+    expect(stored).toHaveLength(rows);
+    expect(new Set(stored.map((t) => t.fingerprint)).size).toBe(rows);
+  });
+}
 
 test('asks for persistent storage after the first import only', async ({ page }) => {
   expect(await page.evaluate(() => window.__persist)).toBe(0);
@@ -188,8 +256,8 @@ test('suggests the matching account', async ({ page }) => {
   await expect(page.getByText(`Total: ${fresh} new, ${already} already imported, ${review} to review`)).toBeVisible();
   await expect(page.getByText(`bank-a-current-2026-10-reexport.csv: ${fresh} new, ${already} already imported, ${review} to review`))
     .toBeVisible();
-  await page.getByRole('button', { name: 'Import', exact: true }).click();
-  await expect(batchRow(page, 'bank-a-current-2026-10-reexport.csv')).toContainText('01/10/2026 to 02/11/2026');
+  await importButton(page).click();
+  await expect(await batchRow(page, 'bank-a-current-2026-10-reexport.csv')).toContainText('01/10/2026 to 02/11/2026');
 });
 
 test('three monthly files in one pick', async ({ page }) => {
@@ -202,10 +270,10 @@ test('three monthly files in one pick', async ({ page }) => {
   ]);
   await confirmPeriods(page, 'whole-month');
   await expect(page.getByText('Total: 25 new, 0 already imported, 0 to review')).toBeVisible();
-  await page.getByRole('button', { name: 'Import', exact: true }).click();
+  await importButton(page).click();
 
-  for (const f of files) await expect(batchRow(page, f)).toHaveCount(1);
-  await expect(batchRow(page, 'bank-b-2026-08.csv')).toContainText('01/08/2026 to 31/08/2026');
+  for (const f of files) await expect(await batchRow(page, f)).toHaveCount(1);
+  await expect(await batchRow(page, 'bank-b-2026-08.csv')).toContainText('01/08/2026 to 31/08/2026');
   await expect(await monthCell(page, 'Bank B joint', 'Aug 2026')).toHaveText(`✓ ${expected.rowCounts['bank-b-2026-08.csv']}`);
   await expect(await monthCell(page, 'Bank B joint', 'Sep 2026')).toHaveText(`✓ ${expected.rowCounts['bank-b-2026-09.csv']}`);
   await expectNoAxeViolations(page);
@@ -219,31 +287,36 @@ test('three monthly files in one pick', async ({ page }) => {
     await (accept ? dialog.accept() : dialog.dismiss());
   });
   const sep = expected.rowCounts['bank-b-2026-09.csv'];
+  await openSection(page, 'Your accounts');
   await page.getByRole('button', { name: 'Undo bank-b-2026-09.csv' }).click();
   await expect.poll(() => dialogs.length).toBe(1);
   expect(dialogs[0]).toBe(`confirm: Remove the ${sep} transactions from bank-b-2026-09.csv? You can import the file again later.`);
-  await expect(batchRow(page, 'bank-b-2026-09.csv')).toHaveCount(1);
+  await expect(await batchRow(page, 'bank-b-2026-09.csv')).toHaveCount(1);
   await expect(await monthCell(page, 'Bank B joint', 'Sep 2026')).toHaveText(`✓ ${sep}`);
   expect((await readStore(page, 'batches')).length).toBe(3);
   expect((await readStore(page, 'transactions')).length).toBe(25);
 
   // Accepted: its month goes missing, and the other two stay.
   accept = true;
+  await openSection(page, 'Your accounts');
   await page.getByRole('button', { name: 'Undo bank-b-2026-09.csv' }).click();
-  await expect(batchRow(page, 'bank-b-2026-09.csv')).toHaveCount(0);
-  await expect(await monthCell(page, 'Bank B joint', 'Sep 2026')).toHaveText('Missing');
+  await expect(await batchRow(page, 'bank-b-2026-09.csv')).toHaveCount(0);
+  await expect(await monthCell(page, 'Bank B joint', 'Sep 2026')).toHaveText('None');
   expect((await readStore(page, 'transactions')).length).toBe(25 - sep);
 
+  await openSection(page, 'Your accounts');
   await page.getByRole('button', { name: /^Undo this import/ }).click();
   await expect.poll(() => dialogs.length).toBe(3);
   expect(dialogs[2]).toBe(`confirm: Remove the ${25 - sep} transactions from bank-b-2026-08.csv, bank-b-2026-10.csv? You can import the files again later.`);
-  for (const f of files) await expect(batchRow(page, f)).toHaveCount(0);
-  await expect(page.getByRole('table', { name: 'Accounts by month' })).toHaveCount(0);
+  for (const f of files) await expect(await batchRow(page, f)).toHaveCount(0);
+  await openSection(page, 'Months covered');
+  await expect(page.getByRole('table', { name: 'Months covered' })).toHaveCount(0);
+  await expect(page.getByText('Nothing imported yet.')).toBeVisible();
   await expectNoAxeViolations(page);
 
   // The hashes went with the batches, so the files can be imported again.
   await importFiles(page, { files, account: { existing: 'Bank B joint' } });
-  for (const f of files) await expect(batchRow(page, f)).toHaveCount(1);
+  for (const f of files) await expect(await batchRow(page, f)).toHaveCount(1);
 });
 
 test('Import is disabled as soon as it is clicked, so a double click imports once', async ({ page }) => {
@@ -252,14 +325,14 @@ test('Import is disabled as soon as it is clicked, so a double click imports onc
   await fillMapping(page, BANK_A.new, 'bankA');
   await confirmPeriods(page);
   await expect(stepHeading(page, 'Summary')).toBeVisible();
-  const disabledAfterClick = await page.getByRole('button', { name: 'Import', exact: true }).evaluate((b) => {
+  const disabledAfterClick = await importButton(page).evaluate((b) => {
     /** @type {HTMLButtonElement} */ (b).click();
     const disabled = /** @type {HTMLButtonElement} */ (b).disabled;
     b.click();
     return disabled;
   });
   expect(disabledAfterClick).toBe(true);
-  await expect(batchRow(page, 'bank-a-current.csv')).toHaveCount(1);
+  await expect(await batchRow(page, 'bank-a-current.csv')).toHaveCount(1);
   expect((await readStore(page, 'batches')).length).toBe(1);
 });
 
@@ -284,7 +357,7 @@ test('warns when the columns do not match the chosen account', async ({ page }) 
   await expect(page.getByText('"card.csv" can\'t be imported: Missing column: Date')).toBeVisible();
   await expect(page.getByText('No files are left to import.')).toBeVisible();
   await expect(stepHeading(page, 'Choose files')).toBeVisible();
-  await expect(batchRow(page, 'card.csv')).toHaveCount(0);
+  await expect(await batchRow(page, 'card.csv')).toHaveCount(0);
 });
 
 test('savings covered period can be widened', async ({ page }) => {
@@ -306,8 +379,8 @@ test('savings covered period can be widened', async ({ page }) => {
 
   await confirmPeriods(page, ['01/11/2025', '31/10/2026']);
   await expect(stepHeading(page, 'Summary')).toBeVisible();
-  await page.getByRole('button', { name: 'Import', exact: true }).click();
-  await expect(batchRow(page, 'bank-a-savings.csv')).toContainText('01/11/2025 to 31/10/2026');
+  await importButton(page).click();
+  await expect(await batchRow(page, 'bank-a-savings.csv')).toContainText('01/11/2025 to 31/10/2026');
   await expect(await monthCell(page, 'Savings', 'Nov 2025'))
     .toHaveText(`✓ ${rowsIn('bank-a-savings.csv', '11/2025')}`);
 });
@@ -338,8 +411,9 @@ test('lists parse errors', async ({ page }, testInfo) => {
 
   await expect(page.getByText('No rows are left to import.')).toBeVisible();
   await expect(stepHeading(page, 'Choose files')).toBeVisible();
+  await openSection(page, 'Your accounts');
   await expect(page.getByText('No accounts yet.')).toBeVisible();
-  await expect(batchRow(page, 'bank-b-bad.csv')).toHaveCount(0);
+  await expect(await batchRow(page, 'bank-b-bad.csv')).toHaveCount(0);
 });
 
 test('HTML in a description is shown as text', async ({ page }, testInfo) => {
@@ -388,11 +462,11 @@ test('a re-download with nothing new creates no batch', async ({ page }, testInf
   await expect(stepHeading(page, 'Summary')).toBeVisible();
   await expect(page.getByText('Total: 0 new, 9 already imported, 0 to review')).toBeVisible();
   await expect(page.getByText('Nothing new to import.')).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Import', exact: true })).toHaveCount(0);
+  await expect(importButton(page)).toHaveCount(0);
   await expectNoAxeViolations(page);
   await page.getByRole('button', { name: 'Done' }).click();
-  await expect(batchRow(page, 'bank-b-2026-08-again.csv')).toHaveCount(0);
-  await expect(batchRow(page, 'bank-b-2026-08.csv')).toHaveCount(1);
+  await expect(await batchRow(page, 'bank-b-2026-08-again.csv')).toHaveCount(0);
+  await expect(await batchRow(page, 'bank-b-2026-08.csv')).toHaveCount(1);
 });
 
 /** Batches saved in IndexedDB, read directly (the accounts list is hidden during a flow). */
@@ -423,15 +497,52 @@ test('re-plans when data changed after the summary', async ({ page }) => {
   await expect(stepHeading(page, 'Summary')).toBeVisible();
 
   const rows = expected.rowCounts['bank-a-current.csv'];
-  await page.getByRole('button', { name: 'Import', exact: true }).click();
+  await importButton(page).click();
   await expect(page.getByText('Your data changed, so the summary has been updated. Check it and import again.')).toBeVisible();
   await expect(stepHeading(page, 'Summary')).toBeVisible();
   await expect(page.getByText(`Total: ${rows} new, 0 already imported, 0 to review`)).toBeVisible();
   expect(await storedBatches(page)).toEqual([]);
   await expectNoAxeViolations(page);
 
-  await page.getByRole('button', { name: 'Import', exact: true }).click();
-  await expect(page.getByLabel('Choose CSV files')).toBeVisible();
-  await expect(batchRow(page, 'bank-a-current.csv')).toContainText(String(rows));
+  await importButton(page).click();
+  await expect(chooseFiles(page)).toBeVisible();
+  await expect(await batchRow(page, 'bank-a-current.csv')).toContainText(String(rows));
   expect(await storedBatches(page)).toEqual([{ fileName: 'bank-a-current.csv', rowCount: rows }]);
+});
+
+test('long names never widen the page, and the file name has room', async ({ page }, testInfo) => {
+  await page.setViewportSize({ width: 320, height: 640 });
+  const long = 'Averyveryverylongaccountnamewithoutanyspacesinitatall';
+  const files = [`${'statement_download_'.repeat(2)}2026_08.csv`, 'bank-b-2026-09.csv'];
+  const paths = ['bank-b-2026-08.csv', 'bank-b-2026-09.csv'].map((from, i) => {
+    const to = testInfo.outputPath(files[i]);
+    fs.copyFileSync(fixturePath(from), to);
+    return to;
+  });
+  const fits = async (what) => expect(await overflow(page), what).toBeLessThanOrEqual(0);
+  await pickFiles(page, paths);
+  await expect(page.getByRole('group', { name: 'Which account is this?' })).toBeVisible();
+  await fits('Account');
+  await chooseAccount(page, { new: {} });
+  await expect(stepHeading(page, 'Set up columns')).toBeVisible();
+  await fits('columns');
+  await fillMapping(page, { ...BANK_B.new, name: long }, 'bankB');
+  await expect(stepHeading(page, 'Covered period')).toBeVisible();
+  await fits('period');
+  await confirmPeriods(page);
+  await expect(stepHeading(page, 'Summary')).toBeVisible();
+  await fits('Summary');
+  await importButton(page).click();
+  await expect(chooseFiles(page)).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Ready to import' })).toBeVisible();
+  await fits('Import');
+  await pickFiles(page, paths);
+  await expect(page.getByText('was already imported on').first()).toBeVisible();
+  await fits('already imported');
+  await openSection(page, 'Months covered');
+  await fits('Months covered');
+  await openSection(page, 'Your accounts');
+  await fits('Your accounts');
+  const name = page.getByRole('cell', { name: 'bank-b-2026-09.csv', exact: true });
+  expect((await name.boundingBox())?.width).toBeGreaterThan(70);
 });

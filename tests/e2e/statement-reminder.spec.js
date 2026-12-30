@@ -4,7 +4,7 @@
 import { test, expect } from '@playwright/test';
 import fs from 'node:fs';
 import {
-  trackCspViolations, importFiles, pickFiles, openScreen, readStore, writeStore, navButton,
+  trackCspViolations, importFiles, pickFiles, openScreen, readStore, writeStore, navButton, openSection,
   expectNoAxeViolations, fixturePath, FIXTURE_ACCOUNTS,
 } from './helpers.js';
 
@@ -67,9 +67,10 @@ test('the dot and list start on the 7th', async ({ page }) => {
   await expect(navButton(page, 'Accounts')).toHaveAccessibleName('Accounts, statements ready to import');
   await openScreen(page, 'Accounts');
   await expectReady(page, [BANK, CARD]);
-  await expect(items(page).filter({ hasText: BANK })).toContainText('covered to 30/11/2026, next to about 30/12/2026');
-  await expect(items(page).filter({ hasText: CARD })).toContainText('covered to 05/12/2026, next to about 05/01/2027');
-  await expect(page.locator('#screen h3').first()).toHaveText('Ready to import');
+  await expect(items(page).filter({ hasText: BANK })).toContainText('Imported to 30/11/2026');
+  await expect(items(page).filter({ hasText: CARD })).toContainText('Imported to 05/12/2026');
+  await expect(page.locator('#screen h3')).toHaveText(['Import statements', 'Ready to import']);
+  await expect(page.getByText('A new statement should be out for these.')).toBeVisible();
 });
 
 test('the list hides during an import, and goes with the dot once nothing is ready', async ({ page }) => {
@@ -103,8 +104,9 @@ test('importing the last account listed clears the list and the dot without a re
   const header = fs.readFileSync(fixturePath('card.csv'), 'utf8').split(/\r?\n/)[0];
   fs.writeFileSync(file, `${header}\n"20/12/2026","21/12/2026","Purchase","EXAMPLE BOOKSHOP","12.50"\n"04/01/2027","05/01/2027","Purchase","EXAMPLE CAFE","4.20"\n`);
   await importFiles(page, { files: [file], account: { existing: CARD }, covers: ['06/12/2026', '05/01/2027'] });
-  await expect(page.getByText('06/12/2026 to 05/01/2027')).toBeVisible();
   await expectReady(page, []);
+  await openSection(page, 'Your accounts');
+  await expect(page.getByText('06/12/2026 to 05/01/2027')).toBeVisible();
 });
 
 test('skip lasts until the next check', async ({ page }) => {
@@ -124,14 +126,18 @@ test('skip lasts until the next check', async ({ page }) => {
 test('stop reminding, and turn it back on', async ({ page }) => {
   await setDay(page, '2027-01-07');
   await setup(page);
+  await openSection(page, 'Your accounts');
   await expect(page.getByText('Reminders are off')).toHaveCount(0);
+  await openSection(page, 'Import');
   await page.getByRole('button', { name: `Stop reminding, ${CARD}` }).click();
   await expectReady(page, [BANK]);
+  await openSection(page, 'Your accounts');
   const card = page.locator('#screen .card', { has: page.getByRole('heading', { name: CARD, exact: true }) });
   await expect(card).toContainText('Reminders are off');
   await page.getByRole('button', { name: `Turn reminders on, ${CARD}` }).click();
-  await expectReady(page, [BANK, CARD]);
   await expect(page.getByText('Reminders are off')).toHaveCount(0);
+  await openSection(page, 'Import');
+  await expectReady(page, [BANK, CARD]);
 });
 
 test('the dot never moves a nav button', async ({ page }) => {
@@ -170,7 +176,10 @@ test('the list is accessible in both themes and at 320px', async ({ page }) => {
     await page.setViewportSize({ width, height: 720 });
     for (const colorScheme of /** @type {const} */ (['light', 'dark'])) {
       await page.emulateMedia({ colorScheme });
+      await openSection(page, 'Import');
       await expectReady(page, [BANK, CARD]);
+      await expectNoAxeViolations(page);
+      await openSection(page, 'Your accounts');
       await expect(page.getByRole('button', { name: 'Turn reminders on, Closed account' })).toBeVisible();
       await expectNoAxeViolations(page);
     }

@@ -1,10 +1,10 @@
-// Transfers screen: suggested transfer pairs to confirm or reject, confirmed and rejected pairs
-// with Undo, and cards you don't import, which are placeholder accounts, with a form to add one.
+// Transfers screen, one section at a time: suggested transfer pairs to confirm or reject, confirmed
+// and rejected pairs with Undo, and cards you don't import, which are placeholder accounts, with a
+// form to add one.
 //
-// A suggestion's From side is the money out and its To side the money in. Confirm all confirms
-// exactly the suggestions on screen when it is clicked, in one save. After a row's action removes
-// it, focus goes to the same button on the next row, else the previous row, else the section
-// heading.
+// A pair reads from the money out to the money in. Confirm all confirms exactly the suggestions on
+// screen when it is clicked, in one save. After a pair's action removes it, focus goes to the same
+// button on the next pair, else the previous pair, else the section heading.
 
 /** @import {App} from '../main.js' */
 /** @import {Transaction, TransferPair, Changes} from '../types.js' */
@@ -17,7 +17,8 @@ import { formatMoney, currenciesOf } from '../money.js';
 import { cmp, compareNames } from '../order.js';
 import { formatDate } from '../dates.js';
 import { whileSaving } from './saving.js';
-import { field, focusKey, help, keyed, plural, valueOf } from './form.js';
+import { field, focusKey, help, keyed, onePress, plural, valueOf } from './form.js';
+import { sectionTabs } from './section-tabs.js';
 
 /** The Add a card you don't import form. Not saved; it survives redraws until reset(). */
 const form = {
@@ -29,12 +30,23 @@ const form = {
   status: '',
 };
 
-/** Entering the screen from the nav starts the form afresh. */
-export function reset() {
+/** @typedef {'suggested'|'confirmed'|'rejected'|'cards'} SectionId */
+
+/** The section on show. @type {SectionId} */
+let section = 'suggested';
+
+/** Start the form afresh. */
+function resetForm() {
   form.bucketId = '';
   form.cardName = '';
   form.errors = {};
   form.status = '';
+}
+
+/** Entering the screen from the nav goes back to Suggested and starts the form afresh. */
+export function reset() {
+  section = 'suggested';
+  resetForm();
 }
 
 /**
@@ -43,35 +55,74 @@ export function reset() {
  * @returns {void}
  */
 export function render(root, app) {
+  const suggestions = suggestPairs(app.store.state, app.tuning).sort(suggestionOrder);
+  const count = suggestions.length;
+  const sections = {
+    suggested: () => suggestedSection(app, suggestions),
+    confirmed: () => decidedSection(app, {
+      status: 'confirmed', id: 'confirmed', title: 'Confirmed transfers',
+      intro: 'Left out of spending and income. Undo puts a pair back.',
+    }),
+    rejected: () => decidedSection(app, {
+      status: 'rejected', id: 'rejected', title: 'Not transfers',
+      intro: "Pairs you've said aren't transfers. Undo forgets that, so a pair may be suggested again.",
+    }),
+    cards: () => cardsSection(app),
+  };
   root.append(
     h('h2', { tabindex: '-1' }, 'Transfers'),
-    help('Money moving between your own accounts is neither spending nor income. Confirmed transfers are left out of every total, except transfers to or from a Savings account, which count in Savings.'),
-    suggestedSection(app),
-    decidedSection(app, {
-      status: 'confirmed', id: 'confirmed', title: 'Confirmed transfers',
-      intro: 'Undo puts a pair back into your totals, and it may be suggested again.',
+    sectionTabs({
+      label: 'Transfers sections', prefix: 'transfers', current: section,
+      sections: [
+        { id: 'suggested', label: 'Suggested', count, name: `Suggested, ${plural(count, 'suggestion', 'suggestions')}` },
+        { id: 'confirmed', label: 'Confirmed' },
+        { id: 'rejected', label: 'Not transfers' },
+        { id: 'cards', label: "Cards you don't import" },
+      ],
+      onPick: (id) => {
+        section = /** @type {SectionId} */ (id);
+        resetForm();
+        app.rerender();
+      },
     }),
-    decidedSection(app, {
-      status: 'rejected', id: 'rejected', title: 'Not transfers',
-      intro: 'Undo forgets that a pair is not a transfer, so it may be suggested again.',
-    }),
-    cardsSection(app));
+    sections[section](),
+    h('details', { class: 'help-group' },
+      h('summary', null, 'How do transfers count?'),
+      help('Money moving between your own accounts is neither spending nor income, so confirmed transfers are left out of every total. Transfers to or from a Savings account count in Savings.')));
 }
 
 /**
- * The cells for one side of a pair: date, account and description. A side whose transaction is no
- * longer imported shows that instead.
+ * One side of a pair: account, description and date. A side whose transaction is no longer
+ * imported says so instead.
  * @param {Transaction|undefined} t
  * @param {Map<string, string>} accounts account names by id
- * @returns {HTMLElement[]}
+ * @returns {HTMLElement}
  */
-function sideCells(t, accounts) {
-  if (!t) return [h('td', { colspan: '3', class: 'muted' }, 'Not in your imported statements')];
-  return [
-    h('td', null, formatDate(t.date)),
-    h('td', null, accounts.get(t.accountId) ?? ''),
-    h('td', null, h('span', { class: 'raw' }, t.rawText)),
-  ];
+function side(t, accounts) {
+  if (!t) return h('div', { class: 'side muted' }, 'Not in your imported statements');
+  return h('div', { class: 'side' },
+    h('strong', null, accounts.get(t.accountId) ?? ''),
+    h('span', { class: 'raw' }, t.rawText),
+    h('span', { class: 'detail' }, formatDate(t.date)));
+}
+
+/**
+ * A pair as a list item: from side, amount, to side, then its buttons.
+ * @param {Transaction|undefined} a
+ * @param {Transaction|undefined} b
+ * @param {Map<string, string>} accounts
+ * @param {...HTMLElement} actions
+ * @returns {HTMLElement}
+ */
+function pairItem(a, b, accounts, ...actions) {
+  const t = a ?? b;
+  return h('li', null,
+    side(a, accounts),
+    h('div', { class: 'amount' },
+      h('strong', null, t ? formatMoney(Math.abs(t.amountMinor), t.currency) : ''),
+      h('span', { 'aria-hidden': 'true' }, '→'), h('span', { class: 'visually-hidden' }, ' to ')),
+    side(b, accounts),
+    h('div', { class: 'row-actions' }, ...actions));
 }
 
 /**
@@ -90,17 +141,10 @@ function pairWords(a, b, accounts) {
   return `${amount} from ${from} to ${to}, ${formatDate(t.date)}`;
 }
 
-/** The column headers shared by both tables. */
-const headerRow = (/** @type {string} */ last) => h('tr', null,
-  h('th', { scope: 'col' }, 'From date'), h('th', { scope: 'col' }, 'From account'), h('th', { scope: 'col' }, 'From description'),
-  h('th', { scope: 'col', class: 'num' }, 'Amount'),
-  h('th', { scope: 'col' }, 'To date'), h('th', { scope: 'col' }, 'To account'), h('th', { scope: 'col' }, 'To description'),
-  h('th', { scope: 'col' }, last));
-
 /**
- * The key to focus after the row at `i` goes: the same button on the next row, else the
- * previous row, else `fallback`.
- * @param {string[]} keys that button's key on every row, in order
+ * The key to focus after the pair at `i` goes: the same button on the next pair, else the
+ * previous pair, else `fallback`.
+ * @param {string[]} keys that button's key on every pair, in order
  * @param {number} i
  * @param {string} fallback
  * @returns {string}
@@ -112,20 +156,31 @@ const suggestionOrder = (/** @type {Suggestion} */ x, /** @type {Suggestion} */ 
   || cmp(x.a.fingerprint, y.a.fingerprint);
 
 /**
+ * A section's card. The section's tab shows its title, so the heading is for screen readers and
+ * for focus after a pair's last button goes.
+ * @param {string} id prefix for the heading id and focus key (`<id>-heading`)
+ * @param {string} title
+ * @returns {{card: HTMLElement, heading: HTMLElement, headingId: string}}
+ */
+function sectionCard(id, title) {
+  const headingId = `${id}-heading`;
+  const heading = h('h3', { id: headingId, class: 'visually-hidden', tabindex: '-1', 'data-focus-key': headingId }, title);
+  return { card: h('section', { class: 'card', 'aria-labelledby': headingId }, heading), heading, headingId };
+}
+
+/**
  * @param {App} app
+ * @param {Suggestion[]} shown
  * @returns {HTMLElement}
  */
-function suggestedSection(app) {
+function suggestedSection(app, shown) {
   const state = app.store.state;
-  const heading = h('h3', { id: 'suggested-heading', tabindex: '-1', 'data-focus-key': 'suggested-heading' }, 'Suggested transfers');
-  const section = h('section', { 'aria-labelledby': 'suggested-heading' }, heading,
-    help(`A suggestion is the same amount out of one account and into another within ${plural(app.tuning.transactionMatchDays, 'day', 'days')}.`));
-  const shown = suggestPairs(state, app.tuning).sort(suggestionOrder);
+  const { card, heading, headingId } = sectionCard('suggested', 'Suggested transfers');
   if (shown.length === 0) {
-    section.append(h('p', null, state.transactions.length === 0
+    card.append(h('p', null, state.transactions.length === 0
       ? 'Nothing imported yet.'
       : 'No suggestions. There are no undecided matching amounts between your accounts.'));
-    return section;
+    return card;
   }
   const accounts = new Map(state.accounts.map((a) => [a.id, a.name]));
   const confirmKeys = shown.map((s) => `transfer-confirm-${s.a.fingerprint}`);
@@ -138,40 +193,32 @@ function suggestedSection(app) {
    */
   const save = (scope, build, focus) => whileSaving(scope, () => app.store.apply(build()), keyed(focus) ?? heading);
 
-  const all = h('button', {
-    type: 'button', 'data-saves': true, 'data-focus-key': 'transfers-confirm-all', 'aria-describedby': 'suggested-count',
-    onClick: () => save(section, () => combine(...shown.map((s) => decidePair(s.a, s.b, 'confirmed'))), 'suggested-heading'),
-  }, 'Confirm all');
-
-  section.append(
-    h('p', { id: 'suggested-count' }, `${plural(shown.length, 'pair', 'pairs')}.`),
-    h('div', { class: 'actions' }, all),
-    h('div', { class: 'scroll', tabindex: '0', role: 'region', 'aria-labelledby': 'suggested-heading' },
-      h('table', { 'aria-labelledby': 'suggested-heading' },
-        h('thead', null, headerRow('Decision')),
-        h('tbody', null, ...shown.map((s, i) => {
-          const words = pairWords(s.a, s.b, accounts);
-          const row = h('tr', null,
-            ...sideCells(s.a, accounts),
-            h('td', { class: 'num' }, formatMoney(Math.abs(s.a.amountMinor), s.a.currency)),
-            ...sideCells(s.b, accounts),
-            h('td', null, h('div', { class: 'row-actions' },
-              h('button', {
-                type: 'button', 'data-saves': true, 'data-focus-key': confirmKeys[i], 'aria-label': `Confirm ${words}`,
-                onClick: () => save(row, () => decidePair(s.a, s.b, 'confirmed'), nextFocus(confirmKeys, i, 'suggested-heading')),
-              }, 'Confirm'),
-              h('button', {
-                type: 'button', class: 'link', 'data-saves': true, 'data-focus-key': rejectKeys[i],
-                'aria-label': `Not a transfer: ${words}`,
-                onClick: () => save(row, () => decidePair(s.a, s.b, 'rejected'), nextFocus(rejectKeys, i, 'suggested-heading')),
-              }, 'Not a transfer'))));
-          return row;
-        })))));
-  return section;
+  card.append(
+    h('div', { class: 'titlebar' },
+      help(`The same amount left one account and reached another within ${plural(app.tuning.transactionMatchDays, 'day', 'days')}.`),
+      h('button', {
+        type: 'button', 'data-saves': true, 'data-focus-key': 'transfers-confirm-all',
+        onClick: () => save(card, () => combine(...shown.map((s) => decidePair(s.a, s.b, 'confirmed'))), headingId),
+      }, shown.length > 1 ? `Confirm all ${shown.length}` : 'Confirm all')),
+    h('ul', { class: 'pairs', 'aria-labelledby': headingId }, ...shown.map((s, i) => {
+      const words = pairWords(s.a, s.b, accounts);
+      const item = pairItem(s.a, s.b, accounts,
+        h('button', {
+          type: 'button', class: 'secondary', 'data-saves': true, 'data-focus-key': confirmKeys[i], 'aria-label': `Confirm ${words}`,
+          ...onePress(() => save(item, () => decidePair(s.a, s.b, 'confirmed'), nextFocus(confirmKeys, i, headingId))),
+        }, 'Confirm'),
+        h('button', {
+          type: 'button', class: 'link', 'data-saves': true, 'data-focus-key': rejectKeys[i],
+          'aria-label': `Not a transfer: ${words}`,
+          ...onePress(() => save(item, () => decidePair(s.a, s.b, 'rejected'), nextFocus(rejectKeys, i, headingId))),
+        }, 'Not a transfer'));
+      return item;
+    })));
+  return card;
 }
 
 /**
- * A table of decided pairs with one status, each with an Undo button that forgets the decision.
+ * A list of decided pairs with one status, each with an Undo button that forgets the decision.
  * Confirmed transfers and Not transfers share it.
  * @param {App} app
  * @param {{status: TransferPair['status'], id: string, title: string, intro: string}} opts
@@ -180,9 +227,8 @@ function suggestedSection(app) {
  */
 function decidedSection(app, { status, id, title, intro }) {
   const state = app.store.state;
-  const headingId = `${id}-heading`;
-  const heading = h('h3', { id: headingId, tabindex: '-1', 'data-focus-key': headingId }, title);
-  const section = h('section', { 'aria-labelledby': headingId }, heading, help(intro));
+  const { card, heading, headingId } = sectionCard(id, title);
+  card.append(help(intro));
   const byFingerprint = new Map(state.transactions.map((t) => [t.fingerprint, t]));
   /** @type {{pair: TransferPair, a: Transaction|undefined, b: Transaction|undefined, date: string}[]} */
   const rows = [...state.transferPairs.values()].filter((p) => p.status === status).map((pair) => {
@@ -191,31 +237,21 @@ function decidedSection(app, { status, id, title, intro }) {
     return { pair, a, b, date: a?.date ?? b?.date ?? '' };
   }).sort((x, y) => cmp(x.date, y.date) || cmp(x.pair.key, y.pair.key));
   if (rows.length === 0) {
-    section.append(h('p', null, 'None yet.'));
-    return section;
+    card.append(h('p', null, 'None yet.'));
+    return card;
   }
   const accounts = new Map(state.accounts.map((a) => [a.id, a.name]));
   const keys = rows.map((r) => `transfer-undo-${r.pair.key}`);
-  section.append(
-    h('p', null, `${plural(rows.length, 'pair', 'pairs')}.`),
-    h('div', { class: 'scroll', tabindex: '0', role: 'region', 'aria-labelledby': headingId },
-      h('table', { 'aria-labelledby': headingId },
-        h('thead', null, headerRow('Undo')),
-        h('tbody', null, ...rows.map(({ pair, a, b }, i) => {
-          const t = a ?? b;
-          const row = h('tr', null,
-            ...sideCells(a, accounts),
-            h('td', { class: 'num' }, t ? formatMoney(Math.abs(t.amountMinor), t.currency) : ''),
-            ...sideCells(b, accounts),
-            h('td', null, h('button', {
-              type: 'button', class: 'link', 'data-saves': true, 'data-focus-key': keys[i],
-              'aria-label': `Undo ${pairWords(a, b, accounts)}`,
-              onClick: () => whileSaving(row, () => app.store.apply(unpair(pair.key)),
-                keyed(nextFocus(keys, i, headingId)) ?? heading),
-            }, 'Undo')));
-          return row;
-        })))));
-  return section;
+  card.append(h('ul', { class: 'pairs', 'aria-labelledby': headingId }, ...rows.map(({ pair, a, b }, i) => {
+    const item = pairItem(a, b, accounts, h('button', {
+      type: 'button', class: 'link', 'data-saves': true, 'data-focus-key': keys[i],
+      'aria-label': `Undo ${pairWords(a, b, accounts)}`,
+      ...onePress(() => whileSaving(item, () => app.store.apply(unpair(pair.key)),
+        keyed(nextFocus(keys, i, headingId)) ?? heading)),
+    }, 'Undo'));
+    return item;
+  })));
+  return card;
 }
 
 /**
@@ -224,16 +260,15 @@ function decidedSection(app, { status, id, title, intro }) {
  */
 function cardsSection(app) {
   const state = app.store.state;
-  const section = h('section', { 'aria-labelledby': 'cards-heading' },
-    h('h3', { id: 'cards-heading', tabindex: '-1', 'data-focus-key': 'cards-heading' }, "Cards you don't import"),
-    help(`If you repay a card whose statements you don't import, its repayments count as spending in a "(not itemised)" category. `
-      + 'You can still import its statements later and confirm the new transactions as transfers.'));
+  const { card, headingId } = sectionCard('cards', "Cards you don't import");
+  card.append(help('Repayments to these cards count as spending, in a "(not itemised)" category, '
+    + "until you import the card's statements and confirm the repayments as transfers."));
   const buckets = new Map(state.buckets.map((b) => [b.id, b]));
   const placeholders = state.accounts.filter((a) => a.kind === 'placeholder');
   if (placeholders.length === 0) {
-    section.append(h('p', null, 'None yet.'));
+    card.append(h('p', null, 'None yet.'));
   } else {
-    section.append(h('table', { 'aria-labelledby': 'cards-heading' },
+    card.append(h('table', { 'aria-labelledby': headingId },
       h('thead', null, h('tr', null,
         h('th', { scope: 'col' }, 'Card'), h('th', { scope: 'col' }, 'Repayment bucket'), h('th', { scope: 'col' }, 'Currency'))),
       h('tbody', null, ...placeholders.map((a) => h('tr', null,
@@ -244,8 +279,8 @@ function cardsSection(app) {
         }).join(', ')),
         h('td', null, a.currency))))));
   }
-  section.append(addCardForm(app));
-  return section;
+  card.append(addCardForm(app));
+  return card;
 }
 
 /**
@@ -293,20 +328,20 @@ function addCardForm(app) {
           return;
         }
         await app.store.apply(markPlaceholder(app.store.state, { bucketId: form.bucketId, cardName, currency: currencies[0] }));
-        reset();
+        resetForm();
         form.status = `Added ${cardName}.`;
         app.rerender();
       }, bucketSelect);
     },
   },
   h('h4', { id: 'add-card-heading' }, "Add a card you don't import"),
+  h('div', { class: 'add-row' },
   field('Repayment bucket', bucketSelect, {
     hint: 'The bucket that holds your repayments to the card. It moves to a new "(not itemised)" spend category.',
     error: form.errors.bucket,
   }),
   field('Card name', nameInput, { error: form.errors.name }),
-  h('div', { class: 'actions' },
-    h('button', { type: 'submit', 'data-saves': true, 'data-focus-key': 'card-add' }, 'Add card')),
+  h('button', { type: 'submit', class: 'secondary', 'data-saves': true, 'data-focus-key': 'card-add' }, 'Add card')),
   h('p', { role: 'status' }, form.status));
   return el;
 }

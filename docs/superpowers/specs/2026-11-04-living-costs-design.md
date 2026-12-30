@@ -133,7 +133,7 @@ Settings       { offeredDefaultIds[], lastBackupAt?, unbackedChanges?, schemaVer
 - **Nothing is ever deleted automatically.**
 - **Wrong account:** if the file's header signature doesn't match the chosen account's saved mapping, the app warns before importing.
 - **Undo** removes a batch's transactions, or every batch from one multi-file import. Fingerprint-keyed decisions stay dormant.
-- **Accounts-by-month table:** accounts as rows and months as columns. Each cell shows covered, partial or missing, with the transaction count. Placeholder accounts show "not itemised". Coverage comes from each batch's declared covered period. Coverage comes from each file's first and last transaction dates, so a quiet spell where two files meet looks like a gap. A gap of up to `coverageGapDays` between consecutive batches in one account counts as covered. A partial month whose previous and next months are both covered also counts as covered (owner's decision, 2026-11-06). A missing statement that runs across a month boundary leaves both months partial, so it is still shown.
+- **Months covered:** a table with accounts as rows and months as columns. Each cell shows covered or partial, with the transaction count, or None where a statement is missing. Placeholder accounts show "not itemised". Coverage comes from each batch's declared covered period. Coverage comes from each file's first and last transaction dates, so a quiet spell where two files meet looks like a gap. A gap of up to `coverageGapDays` between consecutive batches in one account counts as covered. A partial month whose previous and next months are both covered also counts as covered (owner's decision, 2026-11-06). A missing statement that runs across a month boundary leaves both months partial, so it is still shown.
 
 ## Extending formats
 
@@ -312,7 +312,7 @@ Categories can be created, renamed, deleted (with reassignment) and retyped on a
 
 ## Transfers and card repayments
 
-- **Suggested pairs:** equal and opposite amounts in two different accounts within ±`transactionMatchDays`. They appear on a Transfers screen, and the user confirms or rejects each one. "Confirm all" is available.
+- **Suggested pairs:** equal and opposite amounts in two different accounts within ±`transactionMatchDays`. They appear on a Transfers screen, and the user confirms or rejects each one. "Confirm all" is available. Each pair is one row reading from → to.
   - Confirmed pairs are excluded from all totals.
   - A rejected pair is never suggested again.
   - A card's "payment received" row and the bank's repayment row are paired the same way.
@@ -386,27 +386,21 @@ As in `CLAUDE.md`, with these additions:
 There's a simple top navigation (owner's design). The three main screens, Help, Typical month and Categorise, are full-size tabs along the bottom of the header. The other six are smaller buttons in two labelled groups on the title row: **Explore** (Buckets, Transactions, Transfers, Categories) and **Set up** (Accounts, Backup). The owner chose the Explore name and moved Categories into it. Only the current screen is highlighted. While transfer suggestions remain, the Transfers button is yellow and shows their count, read as "Transfers, 3 suggestions". While there are changes that aren't backed up, the Backup button has a small dot in its corner, read as "Backup, changes not backed up". It takes up no space, so no button moves. See `2026-12-30-backup-dot-design.md`. From the 7th of each month, while an account is missing a statement that should be out, the Accounts button has the same dot, read as "Accounts, statements ready to import". See `2026-12-30-statement-reminder-design.md`. The Categorise tab shows the categorised percent from the Categorise screen, as "Categorise (at 56%)". It's hidden whenever that screen hides it. All of these are refreshed on every redraw.
 
 
-- **Help:** the first panel (owner's request). It's a short, plain page covering:
-  - **What this app is for:** the typical month.
-  - **What you'll need:** about 12 months of CSV statements from each current, savings and card account, and where to download them.
-  - **Privacy:** everything stays in this browser.
-  - **The steps:**
-    1. Import each account.
-    2. Confirm transfers.
-    3. Categorise the biggest buckets until progress looks good enough.
-    4. Read the typical month.
-    5. Back up.
-    6. Later, import new statements and work through the long tail.
+- **Help:** the first panel (owner's request). It's a short, plain page:
+  - **See where your money goes in a typical month:** what the app does, then five numbered steps: import your statements, confirm transfers, categorise the biggest buckets, read your Typical month, back up. It says what a bucket is, and which statements to fetch.
+  - **Your data stays here:** nothing leaves the browser, the data doesn't follow you to another browser or computer, and backups aren't encrypted.
 
   Help shows on first launch, with a "Got it" button that dismisses it. After that it's always available from the navigation. It shows again automatically whenever there's no data, for example after undoing every import or deleting all data (Claude's call). The dismissed state is stored in Settings and isn't backed up. The text is static and lives in `index.html` or a module, not in data.
 - **Typical month:** the home screen once data exists and Help has been dismissed.
 - **Categorise:** the card.
 - **Buckets:** the all-buckets list.
 - **Transactions:** a searchable list with Counts as.
-- **Transfers:** suggested pairs and placeholder cards.
-- **Accounts:** the accounts list, the accounts-by-month table, and Import and Undo.
+- **Transfers:** one section at a time: Suggested, Confirmed, Not transfers, and Cards you don't import.
+- **Accounts:** one section at a time: Import, Months covered, and Your accounts, which has each account's kind and statements, with Undo. An import in progress is kept while another section shows, and plans again before saving if the data has changed.
 - **Categories.**
-- **Backup:** backup and restore.
+- **Backup:** one section at a time: Save, Restore, and Start again, which has Clear categorisation and Delete all data. While there are changes that aren't backed up, Save has the same dot as the Backup button.
+
+Screens with sections start at the first one when opened from the navigation.
 
 Before any data exists, the app opens on Help, which leads to Import.
 
