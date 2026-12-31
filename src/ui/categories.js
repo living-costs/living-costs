@@ -10,7 +10,7 @@ import {
   KIND_LABELS, BUDGET_LABELS, focusKey, keyed, plural, valueOf, field, help, options, selectBox, emptyDraft, categoryForm,
 } from './form.js';
 import {
-  KINDS, NOT_ITEMISED_TITLE, isBudgeted, isNotItemised, updateCategory, deleteCategory, orderedCategories, sortedCategories,
+  KINDS, NOT_ITEMISED_TITLE, isBudgeted, isNotItemised, updateCategory, deleteCategory, sortedCategories,
   categoryUseCount,
 } from '../categories.js';
 import { openableCategoryIds } from '../explore.js';
@@ -87,7 +87,7 @@ export function render(root, app) {
     return;
   }
   if (openId) reset();
-  const list = orderedCategories(app.store.state);
+  const list = sortedCategories(app.store.state);
   if (ui.renameId && !list.some((c) => c.id === ui.renameId)) ui.renameId = null;
   if (ui.deleteId && !list.some((c) => c.id === ui.deleteId)) ui.deleteId = null;
   const deleting = list.find((c) => c.id === ui.deleteId);
@@ -107,7 +107,7 @@ export function render(root, app) {
   root.append(h('div', { class: 'help-group' }, help('Open a category to see what is in it.'), guide(app)));
   if (ui.rowError) root.append(h('p', { class: 'error', role: 'alert' }, ui.rowError));
   root.append(table(app, list));
-  if (deleting) root.append(deletePanel(app, deleting, sortedCategories(app.store.state)));
+  if (deleting) root.append(deletePanel(app, deleting, list));
 }
 
 /**

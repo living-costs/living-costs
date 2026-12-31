@@ -119,7 +119,7 @@ test('createCategory adds at the end with a trimmed name', () => {
   const pets = byName(s, 'Pets');
   assert.equal(pets.position, n);
   assert.equal(pets.defaultId, undefined);
-  assert.equal(orderedCategories(s).at(-1).name, 'Pets');
+  assert.equal(orderedCategories(s, defaults).at(-1).name, 'Pets');
   const t = createCategory(s, { name: 'Savings pot', kind: 'transfer' });
   assert.ok(!('error' in t));
   applyToState(s, t);
@@ -249,15 +249,19 @@ test('deleting an unused category needs no target', () => {
   assert.equal(byName(s, 'Health'), undefined);
 });
 
-test('orderedCategories sorts by position without changing state', () => {
+test('orderedCategories follows the defaults file, whatever the stored positions, then position', () => {
+  const file = ['a', 'b', 'c'].map((id) => ({ id, name: id.toUpperCase(), kind: 'ignore' }));
   const s = emptyState();
   s.categories = [
-    { id: 'c', name: 'C', kind: 'ignore', position: 5 },
-    { id: 'a', name: 'A', kind: 'ignore', position: 1 },
-    { id: 'b', name: 'B', kind: 'ignore', position: 3 },
+    { id: '1', name: 'Mine, second', kind: 'ignore', position: 9 },
+    { id: '2', name: 'No longer in the file', kind: 'ignore', defaultId: 'gone', position: 0 },
+    { id: '3', name: 'Renamed', kind: 'ignore', defaultId: 'a', position: 7 },
+    // b was deleted.
+    { id: '4', name: 'C', kind: 'ignore', defaultId: 'c', position: 1 },
+    { id: '5', name: 'Mine, first', kind: 'ignore', position: 4 },
   ];
-  assert.deepEqual(orderedCategories(s).map((c) => c.id), ['a', 'b', 'c']);
-  assert.deepEqual(s.categories.map((c) => c.id), ['c', 'a', 'b']);
+  assert.deepEqual(orderedCategories(s, file).map((c) => c.id), ['3', '4', '2', '5', '1']);
+  assert.deepEqual(s.categories.map((c) => c.id), ['1', '2', '3', '4', '5']);
 });
 
 test('sortedCategories sorts by name, ignoring case and accents, without changing state', () => {
