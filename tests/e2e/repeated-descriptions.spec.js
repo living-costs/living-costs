@@ -60,9 +60,13 @@ test('bucket names show the name once', async ({ page }) => {
   await openScreen(page, 'Buckets');
   await expect(page.getByRole('combobox', { name: 'Category for Example Bakery, Leeds', exact: true })).toHaveCount(1);
   const cafes = page.getByRole('combobox', { name: 'Category for Sample Cafe, Ghent', exact: true });
-  await expect(cafes).toHaveCount(2);
-  await cafes.first().selectOption({ label: 'Gifts' });
+  // Its two purchases differ only by an amount after a tab, so they share one bucket.
+  await expect(cafes).toHaveCount(1);
+  await cafes.selectOption({ label: 'Gifts' });
   await expect.poll(async () => (await readStore(page, 'buckets')).filter((b) => b.categoryId).length).toBe(1);
+  const [cafe] = (await readStore(page, 'buckets')).filter((b) => b.categoryId);
+  const held = (await readStore(page, 'transactions')).filter((t) => t.bucketId === cafe.id);
+  expect(held.map((t) => t.rawText.split('\t')[1]).sort()).toEqual(['4.', '7.']);
 });
 
 test('transfers show the name once', async ({ page }, testInfo) => {

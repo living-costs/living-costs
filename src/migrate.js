@@ -16,6 +16,7 @@
 //      `git tag data-vN <merge-sha> && git push origin data-vN`".
 
 /** @import {StoreName} from './types.js' */
+import { normalise as normaliseV1 } from './normalise-v1.js';
 /** @typedef {(rawText: string, rawType?: string) => string} Normaliser */
 /** @typedef {{to: number, run: (doc: Record<string, unknown>) => Record<string, unknown>, rematchFrom?: Normaliser}} Step */
 
@@ -74,6 +75,13 @@ export const STEPS = [
     // changes here: an older typed name that isn't statement text is shown as typed anyway.
     to: 6,
     run: (doc) => ({ ...doc }),
+  },
+  {
+    // The normaliser leaves out a final amount after a tab. The rematch re-derives bucket keys,
+    // statement names and rule patterns, so nothing changes here.
+    to: 7,
+    run: (doc) => ({ ...doc }),
+    rematchFrom: normaliseV1,
   },
 ];
 

@@ -130,7 +130,7 @@ All windows and thresholds live in the owner-editable `src/tuning.js`. Code neve
 
 ### Normalisation
 
-- Standardise case and remove dates, card fragments, reference numbers, and long digit strings.
+- Standardise case and remove dates, card fragments, reference numbers, long digit strings, and a final amount after a tab.
 - Treat processor prefixes such as `SQ *` and `PAYPAL *` as noise and keep the merchant name.
 - Prefer too many buckets over wrongly merged ones. The user can merge them manually.
 - Version the normaliser, and keep raw examples so rules can be migrated.

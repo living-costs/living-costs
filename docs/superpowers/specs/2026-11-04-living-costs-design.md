@@ -180,14 +180,15 @@ export default {
 
 ## Normalisation and buckets
 
-Normaliser v1 works in this order. Prefer too many buckets over wrong merges.
+Normaliser v2 works in this order. Prefer too many buckets over wrong merges.
 
-1. Upper-case the text and collapse whitespace.
-2. Strip processor and bank prefixes, keeping the merchant. The list lives in one module so it's easy to extend: `PAYPAL *`, `SQ *`, `SP `, `MOLLIE *`, `ZETTLE_*`, `SUMUP *`, and the bank-added `CARD PURCHASE `.
-3. Strip a trailing `*` reference token, for example `AMAZON.CO.UK*AB12CD34E` → `AMAZON.CO.UK` and `PAYPAL *SPOTIFY*X9Q2W7` → `SPOTIFY`.
-4. Remove date tokens such as `05MAR26`, `01/10/2026` and `01OCT`, sort-code patterns, and card fragments. Then split on whitespace and hyphens and drop every piece containing a run of 4 or more digits. This removes store numbers, account numbers, and references like `CB1234567890` or `REF-202601-99887766` whole, rather than leaving fragments such as `CB`. Pieces with fewer digits, like `3WGC` or `INV83`, stay.
-5. Trim trailing `...` and stray punctuation, including lone `&` and `-`. Leave truncated words as they are.
-6. If nothing is left, use the type column, for example `SO (NO DESCRIPTION)` (Claude's call).
+1. Leave out a final amount after a tab, such as `EXAMPLE SHOP<tab>12.50 US` → `EXAMPLE SHOP`: digits, a decimal point, up to three decimals, then up to three letters. An amount with no tab before it stays, and so does one cut off before its decimal point. (Added in v2, data version 7: see `2026-12-31-open-issues-design.md`.)
+2. Upper-case the text and collapse whitespace.
+3. Strip processor and bank prefixes, keeping the merchant. The list lives in one module so it's easy to extend: `PAYPAL *`, `SQ *`, `SP `, `MOLLIE *`, `ZETTLE_*`, `SUMUP *`, and the bank-added `CARD PURCHASE `.
+4. Strip a trailing `*` reference token, for example `AMAZON.CO.UK*AB12CD34E` → `AMAZON.CO.UK` and `PAYPAL *SPOTIFY*X9Q2W7` → `SPOTIFY`.
+5. Remove date tokens such as `05MAR26`, `01/10/2026` and `01OCT`, sort-code patterns, and card fragments. Then split on whitespace and hyphens and drop every piece containing a run of 4 or more digits. This removes store numbers, account numbers, and references like `CB1234567890` or `REF-202601-99887766` whole, rather than leaving fragments such as `CB`. Pieces with fewer digits, like `3WGC` or `INV83`, stay.
+6. Trim trailing `...` and stray punctuation, including lone `&` and `-`. Leave truncated words as they are.
+7. If nothing is left, use the type column, for example `SO (NO DESCRIPTION)` (Claude's call).
 
 The result is the bucket key. The normaliser is versioned, and buckets keep up to five raw example texts so rules can be migrated.
 
