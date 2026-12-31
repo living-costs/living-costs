@@ -1,6 +1,20 @@
-// Changing an account's kind and its statement reminders.
+// The order accounts are listed in, and changing an account's kind and its statement reminders.
 
-/** @import {State, Changes} from './types.js' */
+/** @import {Account, State, Changes} from './types.js' */
+import { cmp, compareNames } from './order.js';
+
+/** @type {Record<Account['kind'], number>} */
+const KIND_ORDER = { bank: 0, card: 1, savings: 2, placeholder: 3 };
+
+/**
+ * The order accounts are listed in everywhere: by kind, with cards that aren't imported last, then
+ * by name. Ties (names equal ignoring case and accents) fall back to id, so the order is fixed.
+ * @param {Account} a
+ * @param {Account} b
+ * @returns {number}
+ */
+export const compareAccounts = (a, b) => KIND_ORDER[a.kind] - KIND_ORDER[b.kind]
+  || compareNames(a.name, b.name) || cmp(a.id, b.id);
 
 /**
  * Set a bank, card or savings account's kind. Nothing changes for a placeholder, an unknown

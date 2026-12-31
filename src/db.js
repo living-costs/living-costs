@@ -1,6 +1,7 @@
 // IndexedDB access. Every function here talks only to the local `living-costs` database.
 
 /** @import {State, Changes, StoreName, Settings} from './types.js' */
+import { compareAccounts } from './accounts.js';
 import { emptyState } from './changes.js';
 
 const DB_NAME = 'living-costs';
@@ -66,7 +67,8 @@ export function loadRows(db) {
 }
 
 /**
- * Raw rows, as loadRows reads them, as a fresh State. Only for data at the current version.
+ * Raw rows, as loadRows reads them, as a fresh State, with accounts in compareAccounts order. Only
+ * for data at the current version.
  * @param {Record<StoreName, any[]>} rows
  * @returns {State}
  */
@@ -75,7 +77,7 @@ export function rowsToState(rows) {
   /** @type {Settings | undefined} */
   const settings = rows.settings.find((s) => s.id === 'settings');
   if (settings) state.settings = settings;
-  state.accounts = rows.accounts;
+  state.accounts = rows.accounts.sort(compareAccounts);
   state.batches = rows.batches;
   state.transactions = rows.transactions;
   state.buckets = rows.buckets;
