@@ -61,9 +61,18 @@ limitation of liability apply in addition to this notice.
 These terms may be updated at any time. Continued use of the app constitutes
 acceptance of the current terms.
 
+## How it's built
+
+- **Plain web platform.** The app is static HTML, CSS and JavaScript modules, with no framework, build step or runtime dependencies. The files in `src/` are the files the browser runs. Types are JSDoc comments, checked by TypeScript.
+- **Data stays in the browser.** It is stored in IndexedDB and loaded into memory at startup, which keeps the screens fast. Each change is saved in a single transaction before the screen updates.
+- **Upgrades are automatic.** Stored data and backup files share one version number and one upgrade path. The result is validated before anything is written, and tests restore a saved example backup from every data version since 2.
+- **Privacy is enforced.** A Content Security Policy blocks network connections from scripts, and a source check rejects network code and unsafe HTML. Browser tests confirm that the app makes no requests after loading and works offline.
+- **Accessibility is tested.** The target is WCAG 2.2 AA. Browser tests run axe on every screen in light and dark themes, and check focus outlines, target sizes and layout at 320px wide.
+- **Every change is checked.** Unit tests cover the logic, and Playwright tests cover the main journeys in Chromium. A version is only published once all the checks have passed on exactly those files.
+
 ## Development
 
-The app is static HTML, CSS and JavaScript modules, with no build step and no runtime dependencies. The development tools (Playwright, axe and TypeScript for type checking) are only used for testing and never ship.
+The development tools (Playwright, axe and TypeScript for type checking) are only used for testing and never ship.
 
 ```sh
 npm ci --ignore-scripts
