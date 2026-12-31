@@ -186,6 +186,38 @@ test('Import anyway stays when the bank only added a column', async ({ page }, t
   expect(await storedAccount(page)).toEqual(before);
 });
 
+test('a saved column missing from the file is named', async ({ page }, testInfo) => {
+  await toUpdate(page, csv(testInfo, 'no-type.csv',
+    'Transaction Date,Transaction Description,Amount,Balance\n30/09/2026,INTEREST,+1.25,1156.98\n'));
+  await expect(page.getByText('The saved Type column, "Transaction Type", isn\'t in this file.')).toBeVisible();
+  await expect(page.getByLabel('Type column (optional)', { exact: true })).toHaveValue('');
+  for (const colorScheme of /** @type {const} */ (['light', 'dark'])) {
+    await page.emulateMedia({ colorScheme });
+    await expectNoAxeViolations(page);
+  }
+});
+
+test("a saved column that appears twice can't be used", async ({ page }, testInfo) => {
+  await toMismatch(page, csv(testInfo, 'twice.csv',
+    `${OLD_HEADER},Transaction Type\n30/09/2026,null,INTEREST,+1.25,1156.98,DEB\n`));
+  await expect(page.getByText('Column appears twice: Transaction Type.')).toBeVisible();
+  await expect(importAnyway(page)).toHaveCount(0);
+  await updateButton(page).click();
+  await expect(page.getByText('The saved Type column, "Transaction Type", appears more than once in this file.')).toBeVisible();
+  await expect(page.getByLabel('Type column (optional)', { exact: true })).toHaveValue('');
+});
+
+test("an update with no readable rows says the columns weren't saved", async ({ page }, testInfo) => {
+  const before = await storedAccount(page);
+  await toUpdate(page, csv(testInfo, 'bad.csv', `${NEW_HEADER}\nnot a date,,INTEREST,,1.25,1156.98\n`));
+  await chooseSplit(page);
+  await page.getByRole('button', { name: 'Continue' }).click();
+  await page.getByRole('button', { name: 'Skip these rows' }).click();
+  await expect(page.getByText("No rows are left to import. The new columns weren't saved.")).toBeVisible();
+  await expect(chooseFiles(page)).toBeVisible();
+  expect((await storedAccount(page)).mapping).toEqual(before.mapping);
+});
+
 test('Update columns works by keyboard and is accessible', async ({ page }, testInfo) => {
   const accessible = async () => {
     for (const colorScheme of /** @type {const} */ (['light', 'dark'])) {

@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { headerSignature, missingColumns, applyMapping, mappingProblems, keptColumns } from '../../src/mapping.js';
+import { headerSignature, missingColumns, applyMapping, mappingProblems, keptColumns, droppedColumns } from '../../src/mapping.js';
 import { parseCsv } from '../../src/csv.js';
 
 /** @import {Mapping} from '../../src/types.js' */
@@ -187,4 +187,25 @@ test("keptColumns uses the file's spelling, and leaves out a column that appears
   assert.equal(kept.dateColumn, ' DATE');
   assert.equal(kept.descriptionColumn, 'details');
   assert.equal(kept.typeColumn, '');
+});
+
+test('droppedColumns says which saved columns were not kept', () => {
+  /** @type {Mapping} */
+  const saved = {
+    headerSignature: 'x', dateColumn: 'Date', dateFormat: 'DD/MM/YYYY', descriptionColumn: 'Text',
+    typeColumn: 'Kind', accountIdColumn: 'Acct', amount: { single: 'Amount', signFlipped: false },
+  };
+  assert.deepEqual(droppedColumns(saved, ['Date', 'Text', 'Acct', 'Acct', 'Amount']), [
+    'The saved Type column, "Kind", isn\'t in this file.',
+    'The saved Account number column, "Acct", appears more than once in this file.',
+  ]);
+  assert.deepEqual(droppedColumns(saved, ['date', 'Text', 'Kind', 'Acct', 'Amount']), []); // as keptColumns matches
+});
+
+test('droppedColumns names every saved column, in the order of the form', () => {
+  assert.deepEqual(droppedColumns(dc, []).map((s) => s.split(',')[0]), [
+    'The saved Date column', 'The saved Description column', 'The saved Type column',
+    'The saved Account number column', 'The saved Debit column', 'The saved Credit column',
+  ]);
+  assert.match(droppedColumns(signed, [])[3], /^The saved Amount column, /);
 });
