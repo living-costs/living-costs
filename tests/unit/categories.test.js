@@ -5,7 +5,7 @@ import defaults from '../../src/default-categories.js';
 import { DATA_VERSION } from '../../src/version.js';
 import {
   seedDefaults, firstRunChanges, pendingDefaults, acceptDefaults, dismissDefaults,
-  createCategory, updateCategory, deleteCategory, orderedCategories, sortedCategories, categoryUseCount, categoryGroups,
+  createCategory, updateCategory, deleteCategory, orderedCategories, sortedCategories, categoryUseCount, categoryGroups, isNotItemised,
 } from '../../src/categories.js';
 
 /** A fresh state seeded from the real defaults. */
@@ -317,4 +317,18 @@ test('categoryGroups: every default is in exactly one group, and the first ten h
   assert.deepEqual(items.map((i) => i.category.id).sort(), list.map((d) => d.id).sort());
   assert.deepEqual(list.map((d) => items.find((i) => i.category.id === d.id)?.key).slice(0, 11),
     ['1', '2', '3', '4', '5', '6', '7', '8', '9', '0', null]);
+});
+
+test('isNotItemised: a spend category with the words in its name, in any case', () => {
+  assert.equal(isNotItemised({ name: 'Other Card (not itemised)', kind: 'spend' }), true);
+  assert.equal(isNotItemised({ name: 'Old card (Not Itemised) 2', kind: 'spend' }), true);
+  assert.equal(isNotItemised({ name: 'Other Card', kind: 'spend' }), false);
+  assert.equal(isNotItemised({ name: 'Other Card (not itemised)', kind: 'transfer' }), false);
+});
+
+test('categoryGroups: not itemised cards have their own group, whatever their budget type', () => {
+  const groups = categoryGroups([cat('Food', 'spend', 'variable'), cat('A (not itemised)', 'spend', 'variable'),
+    cat('B (not itemised)', 'spend', 'fixed')], 1);
+  assert.deepEqual(groups.map((g) => [g.title, g.items.map((i) => i.category.name)]),
+    [['Variable spending', ['Food']], ['Cards not itemised', ['A (not itemised)', 'B (not itemised)']]]);
 });

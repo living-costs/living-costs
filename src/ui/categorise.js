@@ -291,7 +291,7 @@ function examples(all) {
 }
 
 /** The columns the groups sit in, by group id. */
-const COLUMNS = [['variable'], ['annual'], ['fixed', 'oneoff', 'saving'], ['income', 'ignored']];
+const COLUMNS = [['variable'], ['annual'], ['fixed', 'oneoff', 'notitemised', 'saving'], ['income', 'ignored']];
 
 /**
  * What is this for? The suggestion with its Accept, New category…, then every category in its group.

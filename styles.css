@@ -356,7 +356,7 @@ table.categories { width: 100%; margin: 0; }
 table.categories td, table.categories tr:not(.group) > th { vertical-align: middle; }
 /* Bold names open. A category with nothing in it doesn't. */
 table.categories tbody th { font-weight: 400; }
-table.categories .group > th { font-weight: 600; padding-top: 1.25rem; color: var(--muted); font-size: 0.875rem; }
+table.categories .group > th { font-weight: 600; padding-top: 1.25rem; color: var(--danger); font-size: 1rem; }
 table.categories tbody:nth-child(2) .group > th { padding-top: 0.5rem; }
 table.categories tbody .group:hover > * { background: none; }
 .row > .actions { flex-basis: 100%; }
