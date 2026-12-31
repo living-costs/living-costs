@@ -217,7 +217,7 @@ A searchable, sortable list of every bucket. Show narrows it to uncategorised bu
 - **Uses:** working through the long tail, changing a category later, and merging buckets the card didn't link. For example, `AMAZON.CO.UK` and `AMZNMKTPLACE` share no word.
 - **Merging:** select buckets, choose "Merge…" in the bar that appears at the bottom of the window, then pick the name and category to keep. The dialog says a merge can't be undone, and focus starts on Cancel. Merged keys and rules point to the surviving bucket. Overrides survive.
 - **Splitting:** an opened bucket that holds more than one description (normalised statement text) has "Split bucket…". The ticked descriptions move to one new bucket, with their transactions, keys and amount rules. Both keep the category. The new bucket is named after its largest description.
-- **Renaming:** an opened bucket has Rename. Imports and search still use the bank's text. The bank's own text in capitals is refused as a name, because it would still be shown in ordinary case.
+- **Renaming:** an opened bucket has Rename. Imports and search still use the bank's text. A typed name is always shown as typed.
 - **Suggestions** show in the Category column in place of the dropdown, with Accept, and Choose another, which brings the dropdown back.
 - **Drilling in:** opening a bucket shows its transactions.
 

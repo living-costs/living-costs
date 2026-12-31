@@ -301,10 +301,9 @@ test('rename trims, refuses a blank name, and stores nothing when unchanged', ()
   const s = mergedState();
   const { id } = s.buckets[0];
   assert.equal(renameBucket(s, id, '  My bakeries ', showTuning).put.buckets[0].displayName, 'My bakeries');
+  assert.equal(renameBucket(s, id, 'BAKERY LEEDS ', showTuning).put.buckets[0].displayName, 'BAKERY LEEDS');
   assert.deepEqual(renameBucket(s, id, '   ', showTuning), { error: 'Enter a bucket name.' });
   assert.equal(renameBucket(s, id, 'Bakery Leeds', showTuning), null);
-  assert.deepEqual(renameBucket(s, id, 'BAKERY LEEDS', showTuning),
-    { error: "That is the bank's own text, so it would still show as Bakery Leeds. Try a different name." });
   assert.throws(() => renameBucket(s, 'nope', 'X', showTuning));
 });
 
@@ -313,7 +312,7 @@ test('a rename changes only the name, and imports still land in the bucket', () 
   s.buckets[0].stoppedAfter = '2026-12-01';
   const before = structuredClone(s.buckets[0]);
   applyToState(s, renameBucket(s, before.id, 'My bakeries', showTuning));
-  assert.deepEqual(s.buckets, [{ ...before, displayName: 'My bakeries' }]);
+  assert.deepEqual(s.buckets, [{ ...before, displayName: 'My bakeries', ownName: true }]);
   assert.equal(assignBuckets(s, [txn('2026-10-01', -1, 'BAKERY LEEDS')]).put.transactions[0].bucketId, before.id);
 });
 
@@ -343,4 +342,32 @@ test('both sides of a split keep the example that lets a repeated name show once
   const before = structuredClone(s);
   assert.equal(shownName(split(s, ['GREENGROCER']).kept, showTuning), 'Example Bakery');
   assert.equal(shownName(split(before, ['TESCO STORES', bakery.keys[0]]).made, showTuning), 'Example Bakery');
+});
+
+test("a typed name keeps its capitals, though it is the bank's own text", () => {
+  const s = mergedState();
+  const { id } = s.buckets[0];
+  assert.equal(shownName(s.buckets[0], showTuning), 'Bakery Leeds');
+  applyToState(s, renameBucket(s, id, 'BAKERY LEEDS', showTuning));
+  assert.equal(shownName(s.buckets[0], showTuning), 'BAKERY LEEDS');
+  assert.equal(renameBucket(s, id, 'BAKERY LEEDS', showTuning), null);
+  applyToState(s, renameBucket(s, id, 'Bakery Leeds', showTuning));
+  assert.equal(shownName(s.buckets[0], showTuning), 'Bakery Leeds');
+});
+
+test('a merge marks the name as typed only when the kept name was', () => {
+  const s = mergedState();
+  applyToState(s, assignBuckets(s, [txn('2026-09-06', -1, 'GREENGROCER')]));
+  const [a, b] = s.buckets;
+  assert.equal(mergeBuckets(s, a.id, [b.id], { displayName: 'GREENGROCER', ownName: true }).put.buckets[0].ownName, true);
+  a.ownName = true;
+  assert.ok(!('ownName' in mergeBuckets(s, a.id, [b.id], { displayName: 'GREENGROCER' }).put.buckets[0]));
+});
+
+test("a typed name stays on the original when its own text is split out, and isn't copied", () => {
+  const s = mergedState();
+  applyToState(s, renameBucket(s, s.buckets[0].id, 'BAKERY LEEDS', showTuning));
+  const { kept, made } = split(s, ['BAKERY LEEDS']);
+  assert.deepEqual([kept.displayName, kept.ownName], ['BAKERY LEEDS', true]);
+  assert.ok(!('ownName' in made));
 });

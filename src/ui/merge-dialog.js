@@ -50,7 +50,7 @@ export function appendMergeDialog(root, app, { draft: d, buckets, survivorId, on
     const survivor = survivorId ?? named.id;
     const others = buckets.map((b) => b.id).filter((id) => id !== survivor);
     const changes = mergeBuckets(app.store.state, survivor, others,
-      { displayName: named.displayName, categoryId: d.categoryId === '' ? undefined : d.categoryId });
+      { displayName: named.displayName, ownName: named.ownName, categoryId: d.categoryId === '' ? undefined : d.categoryId });
     merged = true;
     dialog.close();
     onSaving(survivor);

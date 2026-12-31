@@ -99,10 +99,10 @@ function nameFirst(texts, displayName) {
  * @param {State} state
  * @param {string} survivorId
  * @param {string[]} mergedIds
- * @param {{displayName:string,categoryId?:string}} opts
+ * @param {{displayName:string,ownName?:true,categoryId?:string}} opts `ownName` when the kept name has it
  * @returns {Changes}
  */
-export function mergeBuckets(state, survivorId, mergedIds, { displayName, categoryId }) {
+export function mergeBuckets(state, survivorId, mergedIds, { displayName, ownName, categoryId }) {
   const survivor = state.buckets.find((b) => b.id === survivorId);
   if (!survivor) throw new Error(`Unknown bucket ${survivorId}`);
   const merged = new Set(mergedIds);
@@ -116,6 +116,7 @@ export function mergeBuckets(state, survivorId, mergedIds, { displayName, catego
   }
   /** @type {Bucket} */
   const next = { id: survivor.id, keys, displayName, exampleRawTexts: nameFirst(examples, displayName).slice(0, 5) };
+  if (ownName) next.ownName = true;
   if (categoryId !== undefined) next.categoryId = categoryId;
   const group = [survivor, ...mergedIds.filter((id) => id !== survivorId).map((id) => state.buckets.find((x) => x.id === id))];
   if (group.every((b) => b?.stoppedAfter)) {
@@ -178,7 +179,8 @@ export function bucketDescriptions(state, bucketId) {
 /**
  * Move some of a bucket's descriptions to one new bucket: their transactions, the keys this bucket
  * owns, and its amount rules for them. Both keep the category and any Stopped mark. The new bucket
- * is named after its largest description, and so is the original if its own name moved.
+ * is named after its largest description, and so is the original if its name was a description that
+ * moved. A name the user typed stays on the original.
  * @param {State} state
  * @param {string} bucketId
  * @param {string[]} keys at least one of the bucket's descriptions, and not all
@@ -197,7 +199,7 @@ export function splitBucket(state, bucketId, keys) {
   const txns = state.transactions.filter((t) => t.bucketId === bucketId);
   const transactions = txns.filter((t) => moving.has(keyOf(t))).map((t) => ({ ...t, bucketId: newBucketId }));
   const rules = state.rules.filter((r) => r.bucketId === bucketId && moving.has(r.pattern)).map((r) => ({ ...r, bucketId: newBucketId }));
-  const keptName = moving.has(bucket.displayName) ? stays[0].key : bucket.displayName;
+  const keptName = !bucket.ownName && moving.has(bucket.displayName) ? stays[0].key : bucket.displayName;
   /** @type {Bucket} */
   const kept = {
     ...bucket,
@@ -205,9 +207,10 @@ export function splitBucket(state, bucketId, keys) {
     displayName: keptName,
     exampleRawTexts: examplesOf(txns.filter((t) => !moving.has(keyOf(t))), keptName),
   };
+  const { ownName: _own, ...rest } = bucket;
   /** @type {Bucket} */
   const made = {
-    ...bucket,
+    ...rest,
     id: newBucketId,
     keys: bucket.keys.filter((k) => moving.has(k)),
     displayName: goes[0].key,
@@ -226,9 +229,7 @@ export function splitBucket(state, bucketId, keys) {
 }
 
 /**
- * Rename a bucket. Null means the name is the one already shown, so there is nothing to store. The
- * bank's own text is refused when it would be shown in other capitals (see shownName), since the
- * rename would seem to do nothing.
+ * Rename a bucket. Null means the name is the one already shown, so there is nothing to store.
  * @param {State} state
  * @param {string} bucketId
  * @param {string} name
@@ -241,10 +242,7 @@ export function renameBucket(state, bucketId, name, tuning) {
   const displayName = name.trim();
   if (!displayName) return { error: 'Enter a bucket name.' };
   if (displayName === shownName(bucket, tuning)) return null;
-  const next = { ...bucket, displayName };
-  const shown = shownName(next, tuning);
-  if (shown !== displayName) return { error: `That is the bank's own text, so it would still show as ${shown}. Try a different name.` };
-  return { put: { buckets: [next] } };
+  return { put: { buckets: [{ ...bucket, displayName, ownName: true }] } };
 }
 
 /**

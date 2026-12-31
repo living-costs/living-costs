@@ -8,7 +8,7 @@ The owner finds it too easy to merge buckets. "Merge into this" on the Categoris
 
 **Goals:** nobody merges by accident; a merged bucket can be split again at any time, including one merged before this change; any bucket can be renamed.
 
-**Not goals:** an exact undo that restores old names and categories; moving single transactions between buckets (Counts as already changes a transaction's category); changes to the normaliser, or to stored data (`DATA_VERSION` stays as it is). No new dependencies.
+**Not goals:** an exact undo that restores old names and categories; moving single transactions between buckets (Counts as already changes a transaction's category); changes to the normaliser. No new dependencies.
 
 "Claude's call" marks a detail the owner hasn't discussed.
 
@@ -76,7 +76,8 @@ Limits, both rare:
 
 - An opened bucket has a Rename button beside its name. It becomes a text box holding the shown name, with Save and Cancel, as on Categories. Enter saves and Escape cancels.
 - A blank name shows "Enter a bucket name." Spaces at the ends are removed. Saving the name unchanged stores nothing.
-- A typed name is shown exactly as typed, everywhere. The one exception is the bank's own text in capitals: the app can't tell "LIDL" typed by the user from "LIDL" on a statement, so it would still show "Lidl". Rename says so instead of saving. (Found while planning. Fixing it needs a new stored field, so a data version change.) Imports match on description, so they still land in the bucket, and search still finds the bank's text.
+- A typed name is shown exactly as typed, everywhere, including the bank's own text in capitals ("LIDL" for a bucket shown as "Lidl"). The bucket stores `ownName: true` to say the user typed its name. (Agreed with the owner on 2026-12-31, after planning first left this out.)
+- The mark goes with the name: a merge keeps it when the kept name has it, a split leaves it on the original, and a name typed for an amount rule's bucket has it too. Clear categorisation removes it. `DATA_VERSION` goes from 5 to 6, with nothing to convert.
 - Claude's call: two buckets may share a name, as they can today.
 - Claude's call: Rename is on the opened bucket only, not on the Categorise card.
 

@@ -69,6 +69,12 @@ export const STEPS = [
     to: 5,
     run: (doc) => ({ ...doc }),
   },
+  {
+    // Buckets gained ownName. A missing one means the name isn't marked as typed, so nothing
+    // changes here: an older typed name that isn't statement text is shown as typed anyway.
+    to: 6,
+    run: (doc) => ({ ...doc }),
+  },
 ];
 
 /**

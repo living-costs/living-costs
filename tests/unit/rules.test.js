@@ -27,6 +27,7 @@ test('createAmountRule moves two rows, flags the 20 Oct extra, leaves -999', () 
   const rb = s.buckets.find((b) => b.id === rule.bucketId);
   assert.deepEqual(rb.keys, []);
   assert.equal(rb.displayName, 'Google One storage');
+  assert.equal(rb.ownName, true);
   assert.deepEqual(rb.exampleRawTexts, ['PAYPAL PAYMENT']);
   const by = (id) => s.transactions.find((t) => t.id === id);
   assert.equal(by(rows[0].id).bucketId, rule.bucketId);

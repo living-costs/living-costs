@@ -5,7 +5,7 @@
 
 import { normalise } from './normalise.js';
 
-/** @typedef {{displayName: string, keys: string[], exampleRawTexts: string[]}} Named the parts of a Bucket used here */
+/** @typedef {{displayName: string, ownName?: true, keys: string[], exampleRawTexts: string[]}} Named the parts of a Bucket used here */
 /** @typedef {{keepCapitals: string[], repeatedNameColumn: number}} ShowTuning the values used from src/tuning.js */
 
 /**
@@ -53,8 +53,8 @@ export function withoutRepeat(rawText, column) {
  * @param {number} column
  * @returns {string}
  */
-function plainName({ displayName, keys, exampleRawTexts }, column) {
-  if (!keys.includes(displayName)) return displayName;
+function plainName({ displayName, ownName, keys, exampleRawTexts }, column) {
+  if (ownName || !keys.includes(displayName)) return displayName;
   const example = exampleRawTexts.find((raw) => normalise(raw) === displayName);
   if (example === undefined) return displayName;
   const once = withoutRepeat(example, column);
@@ -66,14 +66,14 @@ function plainName({ displayName, keys, exampleRawTexts }, column) {
 
 /**
  * The name to show. Only a name that is still one of the bucket's own statement texts changes, so
- * one the user typed stays as typed. A word stays in capitals when it has a digit, has no vowel
+ * one the user typed stays as typed. `ownName` marks a typed one that is also statement text. A word stays in capitals when it has a digit, has no vowel
  * (initials, such as HMRC) or is in `keepCapitals`.
  * @param {Named} bucket
  * @param {ShowTuning} tuning
  * @returns {string}
  */
 export function shownName(bucket, { keepCapitals, repeatedNameColumn }) {
-  if (!bucket.keys.includes(bucket.displayName)) return bucket.displayName;
+  if (bucket.ownName || !bucket.keys.includes(bucket.displayName)) return bucket.displayName;
   return plainName(bucket, repeatedNameColumn).split(' ').map((word) => {
     const plain = word.normalize('NFD').replace(/\p{M}/gu, '');
     if (/\d/.test(word) || keepCapitals.includes(word) || !/[AEIOUY]/i.test(plain)) return word;

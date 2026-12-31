@@ -12,7 +12,7 @@
 
 ## Global Constraints
 
-- `DATA_VERSION` and `src/normalise.js` don't change. No new stored fields.
+- `DATA_VERSION` and `src/normalise.js` don't change. No new stored fields. (Changed after Task 5, with the owner's approval: buckets gained `ownName` and `DATA_VERSION` is 6, so Rename no longer refuses the bank's own text. See the spec.)
 - Merge warning, exactly: "These 2 buckets will become one. You can't undo this. You can split the bucket later, but you may need to recategorise." The number follows the selection.
 - Never say "Stopped" or "split a text" in the merge or split wording. It is always "split the bucket".
 - Merge, Split and Save buttons carry `data-saves` and save through `whileSaving`, building `Changes` from the current `app.store.state`.

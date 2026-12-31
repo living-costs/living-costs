@@ -19,7 +19,7 @@ function replaced(changes) {
 async function decided() {
   const s = await fixtureState();
   const [a, b] = s.buckets.filter((x) => x.keys.length === 1);
-  applyToState(s, mergeBuckets(s, a.id, [b.id], { displayName: 'Merged and renamed' }));
+  applyToState(s, mergeBuckets(s, a.id, [b.id], { displayName: 'Merged and renamed', ownName: true }));
   applyToState(s, setBucketStopped(s, a.id, '2026-01-01'));
   const t = s.transactions[0];
   applyToState(s, setCategoryOverride(s, t.fingerprint, s.categories[0].id));

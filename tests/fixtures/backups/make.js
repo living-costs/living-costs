@@ -10,9 +10,10 @@ import { applyToState } from '../../../src/changes.js';
 import { buildBackup } from '../../../src/backup.js';
 import { setCategoryOverride, setSplit, dismissUnusual } from '../../../src/overrides.js';
 import { resolveFlag } from '../../../src/rules.js';
-import { setBucketStopped, stoppedDateFor } from '../../../src/buckets.js';
+import { renameBucket, setBucketStopped, stoppedDateFor } from '../../../src/buckets.js';
 import { skipCheck, setReminders } from '../../../src/accounts.js';
 import { decidePair } from '../../../src/transfers.js';
+import tuning from '../../../src/tuning.js';
 import { DATA_VERSION } from '../../../src/version.js';
 
 const file = fileURLToPath(new URL(`./v${DATA_VERSION}.json`, import.meta.url));
@@ -71,6 +72,11 @@ applyToState(state, resolveFlag(state, flagged.fingerprint, 'rule'));
 // A bucket marked Stopped after its latest charge, as the category view does.
 const stopped = bucketNamed('NEWSAGENT J PATEL');
 applyToState(state, setBucketStopped(state, stopped.id, stoppedDateFor(state, stopped.id)));
+
+// A bucket renamed to the bank's own text in capitals, so only its ownName mark tells.
+const renamed = renameBucket(state, bucketNamed('MARKET STALL').id, 'MARKET STALL', tuning);
+need(renamed !== null && !('error' in renamed), 'rename refused');
+applyToState(state, renamed);
 
 // One suggested pair rejected instead of confirmed.
 const [pair] = [...state.transferPairs.values()].sort((a, b) => (a.key < b.key ? -1 : 1));

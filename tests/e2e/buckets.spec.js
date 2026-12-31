@@ -435,7 +435,7 @@ test('rename a bucket', async ({ page }) => {
   await expect(nameButton(page, 'Saturday market')).toBeFocused();
   await search(page).fill('market stall');
   await expect(nameButton(page, 'Saturday market')).toBeVisible();
-  expect(await withKey(page, 'MARKET STALL')).toEqual([{ ...before, displayName: 'Saturday market' }]);
+  expect(await withKey(page, 'MARKET STALL')).toEqual([{ ...before, displayName: 'Saturday market', ownName: true }]);
 });
 
 test('rename errors and cancel', async ({ page }) => {
@@ -446,10 +446,6 @@ test('rename errors and cancel', async ({ page }) => {
   await expect(box).toHaveAccessibleDescription('Enter a bucket name.');
   await expect(box).toHaveAttribute('aria-invalid', 'true');
   await expect(box).toBeFocused();
-  await box.fill('MARKET STALL');
-  await page.getByRole('button', { name: 'Save', exact: true }).click();
-  await expect(box).toHaveAccessibleDescription("That is the bank's own text, so it would still show as Market Stall. Try a different name.");
-  await expect(box).toBeFocused();
   await expectNoAxeViolations(page);
   await box.press('Escape');
   await expect(box).toHaveCount(0);
@@ -459,6 +455,21 @@ test('rename errors and cancel', async ({ page }) => {
   await page.getByRole('button', { name: 'Cancel', exact: true }).click();
   await expect(renameButton(page)).toBeFocused();
   expect(await readStore(page, 'buckets')).toEqual(before);
+});
+
+test("a typed name keeps its capitals, though it is the bank's own text, after a merge too", async ({ page }) => {
+  const box = await startRename(page, 'Market Stall');
+  await box.fill('MARKET STALL');
+  await page.getByRole('button', { name: 'Save', exact: true }).click();
+  await expect(bucketHeading(page, 'MARKET STALL')).toBeVisible();
+  await page.reload();
+  await openBuckets(page);
+  await page.getByLabel('Select MARKET STALL').check();
+  await page.getByLabel('Select Farm Shop').check();
+  await page.getByRole('button', { name: 'Merge…' }).click();
+  await mergeDialog(page).getByRole('radio', { name: 'MARKET STALL', exact: true }).check();
+  await mergeDialog(page).getByRole('button', { name: 'Merge', exact: true }).click();
+  await expect(nameButton(page, 'MARKET STALL')).toBeFocused();
 });
 
 test('saving an unchanged name stores nothing', async ({ page }) => {

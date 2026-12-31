@@ -10,7 +10,8 @@
  *   rowCount:number,coversFrom:string,coversTo:string}} Batch */
 /** @typedef {{id:string,fingerprint:string,accountId:string,batchId:string,date:string,amountMinor:number,
  *   currency:string,rawText:string,rawType?:string,bucketId:string,flaggedRuleId?:string}} Transaction */
-/** @typedef {{id:string,keys:string[],displayName:string,categoryId?:string,stoppedAfter?:string,exampleRawTexts:string[]}} Bucket */
+/** @typedef {{id:string,keys:string[],displayName:string,ownName?:true,categoryId?:string,stoppedAfter?:string,exampleRawTexts:string[]}} Bucket */
+/** `ownName` means the user typed the name, so it is always shown as typed (see src/bucket-name.js). */
 /** @typedef {{id:string,pattern:string,matchType:'keyAmount',amountMinor:number,
  *   expected:{count:number,period:'week'|'month'|'year'},bucketId:string}} Rule */
 /** @typedef {'spend'|'income'|'contribution'|'saving'|'transfer'|'ignore'} CategoryKind */

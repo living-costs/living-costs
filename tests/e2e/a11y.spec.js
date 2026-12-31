@@ -170,7 +170,7 @@ test('an opened bucket, its Rename form and the Split bucket dialog: axe, target
   await expect(rename).toBeVisible();
   await expectAccessible(page);
   await rename.click();
-  await page.getByLabel('New name for Market Stall').fill('MARKET STALL');
+  await page.getByLabel('New name for Market Stall').fill('');
   await page.keyboard.press('Enter');
   await expect(page.locator('#bucket-rename-error')).toBeVisible();
   await expectAccessible(page);
