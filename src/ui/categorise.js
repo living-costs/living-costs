@@ -8,7 +8,7 @@
 /** @import {PressedMonth} from './month-grid.js' */
 /** @typedef {ReturnType<typeof bucketMonths>} BucketMonths */
 import { h } from '../dom.js';
-import { isBucketName, shownName, shownText } from '../bucket-name.js';
+import { isBucketName, shownName, shownText, withoutRepeat } from '../bucket-name.js';
 import { bucketCounts, cardQueue, progress, percentDone, monthlyFigure, bucketMonths } from '../progress.js';
 import { relatedBuckets, unusualTransactions, repeatingAmounts } from '../insights.js';
 import { createAmountRule, resolveFlag } from '../rules.js';
@@ -194,7 +194,7 @@ function card(app, bucket, counts) {
   const children = [
     h('div', { class: 'card bucket-card' },
       h('div', null,
-        h('h3', { id: 'card-heading' }, shownName(bucket, app.tuning.keepCapitals)),
+        h('h3', { id: 'card-heading' }, shownName(bucket, app.tuning)),
         h('p', { id: 'card-summary', class: 'muted' }, summaryText(count, months)),
         current ? h('p', null, `Category: ${current.name}`) : null,
         each && each.grid),
@@ -205,7 +205,7 @@ function card(app, bucket, counts) {
             onClick: () => { app.session.skipped.add(bucket.id); app.rerender(); },
           }, 'Skip for now'),
           h('button', { type: 'button', class: 'secondary', onClick: () => app.navigate('typical') }, 'Stop here')),
-        examples(bucket, all)),
+        examples(app, bucket, all)),
       each && each.list),
     question(app, bucket, cats, assign, suggested, el),
     related(app, bucket, counts, save),
@@ -277,11 +277,12 @@ function eachMonth(app, bucket, count, months) {
 /**
  * Up to three of the bucket's rows, newest first, preferring different raw texts. Text that only
  * repeats the card's heading is left out.
+ * @param {App} app
  * @param {Bucket} bucket
  * @param {Transaction[]} all
  * @returns {HTMLElement}
  */
-function examples(bucket, all) {
+function examples(app, bucket, all) {
   const newest = [...all].sort((a, b) => cmp(b.date, a.date));
   const seen = new Set();
   const distinct = newest.filter((t) => !seen.has(t.rawText) && seen.add(t.rawText));
@@ -289,7 +290,8 @@ function examples(bucket, all) {
   return h('ul', { class: 'plain-list examples', 'aria-label': 'Example transactions' },
     ...picked.map((t) => h('li', null,
       h('span', { class: 'muted' }, formatDate(t.date)), ' ',
-      isBucketName(t.rawText, bucket.displayName) ? null : h('span', { class: 'raw', title: t.rawText }, t.rawText), ' ',
+      isBucketName(t.rawText, bucket, app.tuning) ? null
+        : h('span', { class: 'raw', title: t.rawText }, withoutRepeat(t.rawText, app.tuning.repeatedNameColumn)), ' ',
       h('span', { class: 'num' }, absMoney(t)))));
 }
 
@@ -401,7 +403,7 @@ function related(app, bucket, counts, save) {
     const count = counts.get(other.id);
     const currency = count ? soleCurrency(count.txns) : null;
     const category = state.categories.find((c) => c.id === other.categoryId)?.name ?? 'Uncategorised';
-    const text = [shownName(other, app.tuning.keepCapitals), count && currency ? formatMoney(count.absTotal, currency) : '', category]
+    const text = [shownName(other, app.tuning), count && currency ? formatMoney(count.absTotal, currency) : '', category]
       .filter(Boolean).join(' · ');
     return h('li', null,
       h('span', { id }, text),
@@ -431,7 +433,7 @@ function unusual(app, bucket, all, cats, save) {
   return part('card-unusual', 'Unusual amounts', list.map((t) => {
     const id = `unusual-${t.id}`;
     const item = h('li', null,
-      h('span', { id }, `${formatDate(t.date)} · `, h('span', { class: 'raw' }, shownText(t.rawText, bucket, app.tuning.keepCapitals)), ` · ${absMoney(t)}`),
+      h('span', { id }, `${formatDate(t.date)} · `, h('span', { class: 'raw' }, shownText(t.rawText, bucket, app.tuning)), ` · ${absMoney(t)}`),
       h('div', { class: 'row-actions' },
         h('button', {
           type: 'button', class: 'secondary', 'aria-describedby': id, 'data-focus-key': `move-${t.id}`,
@@ -593,10 +595,10 @@ function flagged(app, bucket, all, save) {
     const rule = state.rules.find((r) => r.id === t.flaggedRuleId);
     const target = rule && state.buckets.find((b) => b.id === rule.bucketId);
     const had = rule && rule.expected.count > 1 ? `${rule.expected.count} payments` : 'a payment';
-    const reason = `Matched ${target ? shownName(target, app.tuning.keepCapitals) : 'an amount rule'}, but it already had ${had} this ${rule?.expected.period ?? 'month'}.`;
+    const reason = `Matched ${target ? shownName(target, app.tuning) : 'an amount rule'}, but it already had ${had} this ${rule?.expected.period ?? 'month'}.`;
     return h('li', null,
       h('div', { id },
-        h('span', null, `${formatDate(t.date)} · `, h('span', { class: 'raw' }, shownText(t.rawText, bucket, app.tuning.keepCapitals)), ` · ${absMoney(t)}`),
+        h('span', null, `${formatDate(t.date)} · `, h('span', { class: 'raw' }, shownText(t.rawText, bucket, app.tuning)), ` · ${absMoney(t)}`),
         h('p', null, reason)),
       h('div', { class: 'row-actions' },
         h('button', {

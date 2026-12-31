@@ -351,7 +351,7 @@ function hides(app, value) {
  */
 function bucketRow(app, r, cats, shown, i, suggestions, onSelect) {
   const b = r.bucket;
-  const name = shownName(b, app.tuning.keepCapitals);
+  const name = shownName(b, app.tuning);
   const current = cats.some((c) => c.id === b.categoryId) ? b.categoryId : '';
   /** @param {string} value a category id, or '' for none */
   const choose = (value) => {
@@ -524,7 +524,7 @@ function mergeDialog(app, d, chosen, cats) {
           'data-focus-key': `merge-name-${r.bucket.id}`,
           onChange: () => { d.survivorId = r.bucket.id; },
         }),
-        h('span', { class: 'raw' }, shownName(r.bucket, app.tuning.keepCapitals))))),
+        h('span', { class: 'raw' }, shownName(r.bucket, app.tuning))))),
     field('Category', h('select', {
       'data-focus-key': 'merge-category',
       onChange: (/** @type {Event} */ e) => { d.categoryId = valueOf(e); },
@@ -546,7 +546,7 @@ function mergeDialog(app, d, chosen, cats) {
  */
 function drillIn(root, app, b) {
   root.append(h('div', { class: 'view-heading' },
-    h('h3', { tabindex: '-1', 'data-focus-key': 'bucket-heading' }, shownName(b, app.tuning.keepCapitals)),
+    h('h3', { tabindex: '-1', 'data-focus-key': 'bucket-heading' }, shownName(b, app.tuning)),
     h('button', { type: 'button', class: 'secondary', 'data-focus-key': 'bucket-back', onClick: back }, 'Back to buckets')));
   renderTransactionList(root, app, { bucketId: b.id });
   showing(() => {

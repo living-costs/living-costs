@@ -207,7 +207,7 @@ export function renderExplorer(screen, app, o) {
  */
 function bucketSection(app, contents, money, key, categoryColumn) {
   const chosen = listView(key).bucketId;
-  const names = new Map(app.store.state.buckets.map((b) => [b.id, shownName(b, app.tuning.keepCapitals)]));
+  const names = new Map(app.store.state.buckets.map((b) => [b.id, shownName(b, app.tuning)]));
   const categoryNames = new Map(app.store.state.categories.map((c) => [c.id, c.name]));
   const totals = contents.currency !== null;
   /** @param {ContentsBucket} b */

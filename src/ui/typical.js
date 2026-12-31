@@ -165,7 +165,7 @@ export function render(root, app) {
   for (const part of tables) if (part) details.append(part);
   alignColumns([...root.querySelectorAll('table.typical')]);
   if (cmp) details.append(help('Annual categories use the typical figure in the month too, so a yearly bill doesn\'t skew it.'));
-  const oneOffs = oneOffList(state, tm, money, app.tuning.keepCapitals);
+  const oneOffs = oneOffList(state, tm, money, app.tuning);
   if (oneOffs) details.append(oneOffs);
 }
 
@@ -508,10 +508,10 @@ function bar(value, largest, extra) {
  * @param {State} state
  * @param {TypicalMonth} tm
  * @param {(minor: number) => string} money
- * @param {string[]} keepCapitals
+ * @param {App['tuning']} tuning
  * @returns {HTMLElement|null}
  */
-function oneOffList(state, tm, money, keepCapitals) {
+function oneOffList(state, tm, money, tuning) {
   if (tm.oneOffs.length === 0) return null;
   const names = new Map(state.categories.map((c) => [c.id, c.name]));
   const buckets = new Map(state.buckets.map((b) => [b.id, b]));
@@ -520,6 +520,6 @@ function oneOffList(state, tm, money, keepCapitals) {
     help('Not included in regular spending.'),
     h('ul', { class: 'plain-list', 'aria-labelledby': 'typical-oneoffs' }, ...tm.oneOffs.map((o) => h('li', null,
       `${formatDate(o.txn.date)} · `,
-      h('span', { class: 'raw' }, shownText(o.txn.rawText, buckets.get(o.txn.bucketId), keepCapitals)),
+      h('span', { class: 'raw' }, shownText(o.txn.rawText, buckets.get(o.txn.bucketId), tuning)),
       ` · ${names.get(o.categoryId) ?? ''} · ${money(o.amountMinor)}`))));
 }

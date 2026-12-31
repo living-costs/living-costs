@@ -127,7 +127,7 @@ export function renderCategoryView(screen, app, categoryId, onBack, range = null
   /** @param {number} minor */
   const money = (minor) => formatMoney(minor, detail.currency);
   const accountNames = new Map(state.accounts.map((a) => [a.id, a.name]));
-  const bucketNames = new Map(state.buckets.map((b) => [b.id, shownName(b, app.tuning.keepCapitals)]));
+  const bucketNames = new Map(state.buckets.map((b) => [b.id, shownName(b, app.tuning)]));
   const several = detail.accounts.length > 1;
   const listKey = `category:${categoryId}`;
 

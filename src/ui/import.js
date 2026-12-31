@@ -770,7 +770,7 @@ function onImport(app, scope, focusTo) {
     const rows = batches.reduce((n, b) => n + b.rowCount, 0);
     restart(app, [
       `Imported ${plural(rows, 'row', 'rows')} from ${plural(batches.length, 'file', 'files')} into ${account.name}.`,
-      ...resumed.map((b) => `${shownName(b, app.tuning.keepCapitals)} was marked Stopped and has charged again, so it counts again.`),
+      ...resumed.map((b) => `${shownName(b, app.tuning)} was marked Stopped and has charged again, so it counts again.`),
     ]);
   }, focusTo);
 }

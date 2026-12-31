@@ -8,6 +8,7 @@
 /** @import {Transaction, Category} from '../types.js' */
 /** @import {ResolveContext} from '../resolve.js' */
 import { h } from '../dom.js';
+import { shownText } from '../bucket-name.js';
 import { resolve, buildContext } from '../resolve.js';
 import { sortedCategories } from '../categories.js';
 import { setCategoryOverride, setSplit, resetOverride } from '../overrides.js';
@@ -97,7 +98,7 @@ export function countsAsCell(app, t, ctx, cats, prefix, before) {
   const now = (value, text) => h('option', { value, selected: true, hidden: true, disabled: true }, text);
   const cell = h('div', { class: 'counts-as' });
   const select = h('select', {
-    'aria-label': `Counts as for ${t.rawText} on ${formatDate(t.date)}`,
+    'aria-label': `Counts as for ${shownText(t.rawText, ctx.buckets.get(t.bucketId), app.tuning)} on ${formatDate(t.date)}`,
     'aria-describedby': sourceId, 'data-focus-key': selectKey(prefix, t),
     onChange: (/** @type {Event} */ e) => {
       const value = valueOf(e);
@@ -343,7 +344,7 @@ function splitDialog(app, t, d) {
     refs = [];
     dialog.replaceChildren(
       h('h3', { id: `${d.prefix}-split-heading` }, 'Split transaction'),
-      h('p', { id: `${d.prefix}-split-txn` }, `${formatDate(t.date)} · `, h('span', { class: 'raw' }, t.rawText),
+      h('p', { id: `${d.prefix}-split-txn` }, `${formatDate(t.date)} · `, h('span', { class: 'raw' }, shownText(t.rawText, app.store.state.buckets.find((b) => b.id === t.bucketId), app.tuning)),
         ` · ${formatMoney(total, t.currency)} ${sign < 0 ? 'out' : 'in'}`),
       h('form', {
         novalidate: true,

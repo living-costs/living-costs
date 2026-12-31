@@ -10,7 +10,7 @@
 /** @import {Transaction, TransferPair, Changes} from '../types.js' */
 /** @import {Suggestion} from '../transfers.js' */
 import { h } from '../dom.js';
-import { shownName } from '../bucket-name.js';
+import { shownName, shownText } from '../bucket-name.js';
 import { suggestPairs, decidePair, unpair, markPlaceholder } from '../transfers.js';
 import { combine } from '../changes.js';
 import { formatMoney, currenciesOf } from '../money.js';
@@ -95,14 +95,15 @@ export function render(root, app) {
  * One side of a pair: account, description and date. A side whose transaction is no longer
  * imported says so instead.
  * @param {Transaction|undefined} t
+ * @param {App} app
  * @param {Map<string, string>} accounts account names by id
  * @returns {HTMLElement}
  */
-function side(t, accounts) {
+function side(t, app, accounts) {
   if (!t) return h('div', { class: 'side muted' }, 'Not in your imported statements');
   return h('div', { class: 'side' },
     h('strong', null, accounts.get(t.accountId) ?? ''),
-    h('span', { class: 'raw' }, t.rawText),
+    h('span', { class: 'raw' }, shownText(t.rawText, app.store.state.buckets.find((b) => b.id === t.bucketId), app.tuning)),
     h('span', { class: 'detail' }, formatDate(t.date)));
 }
 
@@ -110,18 +111,19 @@ function side(t, accounts) {
  * A pair as a list item: from side, amount, to side, then its buttons.
  * @param {Transaction|undefined} a
  * @param {Transaction|undefined} b
+ * @param {App} app
  * @param {Map<string, string>} accounts
  * @param {...HTMLElement} actions
  * @returns {HTMLElement}
  */
-function pairItem(a, b, accounts, ...actions) {
+function pairItem(a, b, app, accounts, ...actions) {
   const t = a ?? b;
   return h('li', null,
-    side(a, accounts),
+    side(a, app, accounts),
     h('div', { class: 'amount' },
       h('strong', null, t ? formatMoney(Math.abs(t.amountMinor), t.currency) : ''),
       h('span', { 'aria-hidden': 'true' }, '→'), h('span', { class: 'visually-hidden' }, ' to ')),
-    side(b, accounts),
+    side(b, app, accounts),
     h('div', { class: 'row-actions' }, ...actions));
 }
 
@@ -202,7 +204,7 @@ function suggestedSection(app, shown) {
       }, shown.length > 1 ? `Confirm all ${shown.length}` : 'Confirm all')),
     h('ul', { class: 'pairs', 'aria-labelledby': headingId }, ...shown.map((s, i) => {
       const words = pairWords(s.a, s.b, accounts);
-      const item = pairItem(s.a, s.b, accounts,
+      const item = pairItem(s.a, s.b, app, accounts,
         h('button', {
           type: 'button', class: 'secondary', 'data-saves': true, 'data-focus-key': confirmKeys[i], 'aria-label': `Confirm ${words}`,
           ...onePress(() => save(item, () => decidePair(s.a, s.b, 'confirmed'), nextFocus(confirmKeys, i, headingId))),
@@ -243,7 +245,7 @@ function decidedSection(app, { status, id, title, intro }) {
   const accounts = new Map(state.accounts.map((a) => [a.id, a.name]));
   const keys = rows.map((r) => `transfer-undo-${r.pair.key}`);
   card.append(h('ul', { class: 'pairs', 'aria-labelledby': headingId }, ...rows.map(({ pair, a, b }, i) => {
-    const item = pairItem(a, b, accounts, h('button', {
+    const item = pairItem(a, b, app, accounts, h('button', {
       type: 'button', class: 'link', 'data-saves': true, 'data-focus-key': keys[i],
       'aria-label': `Undo ${pairWords(a, b, accounts)}`,
       ...onePress(() => whileSaving(item, () => app.store.apply(unpair(pair.key)),
@@ -275,7 +277,7 @@ function cardsSection(app) {
         h('th', { scope: 'row' }, a.name),
         h('td', null, a.repaymentBucketIds.map((id) => {
           const bucket = buckets.get(id);
-          return bucket ? shownName(bucket, app.tuning.keepCapitals) : 'A bucket that no longer exists';
+          return bucket ? shownName(bucket, app.tuning) : 'A bucket that no longer exists';
         }).join(', ')),
         h('td', null, a.currency))))));
   }
@@ -300,7 +302,7 @@ function addCardForm(app) {
     onChange: (/** @type {Event} */ e) => { form.bucketId = valueOf(e); },
   },
   h('option', { value: '', selected: form.bucketId === '' }, 'Choose a bucket'),
-  ...choices.map((b) => h('option', { value: b.id, selected: b.id === form.bucketId }, shownName(b, app.tuning.keepCapitals))));
+  ...choices.map((b) => h('option', { value: b.id, selected: b.id === form.bucketId }, shownName(b, app.tuning))));
   const nameInput = h('input', {
     type: 'text', value: form.cardName, autocomplete: 'off', 'data-focus-key': 'card-name',
     onInput: (/** @type {Event} */ e) => { form.cardName = valueOf(e); },
