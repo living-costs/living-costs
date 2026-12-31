@@ -156,7 +156,7 @@ Names in Months covered are `getByRole('rowheader')` in the table `Months covere
 1. `'Months covered and Your accounts list accounts by kind, then name'`: both show `ORDER`, and still do after `page.reload()`. `expectNoAxeViolations` passes on each.
 2. `'changing a kind moves the account and keeps focus on its Kind menu'`: focus `Kind for Bank A current`, then `selectOption({ label: 'Savings' })`, as `categories.spec.js` does, because the menu a key press opens on macOS is outside the page. Your accounts shows `MOVED`, and that Kind menu is focused, has the value `savings` and is in the viewport (`toBeInViewport`). Months covered shows `MOVED` too.
 3. `'a kind change that fails to save leaves the account where it was'`: call `failSaves(page)` before the same change. The menu goes back to `bank`, and the order is still `ORDER`.
-4. `'the import picker lists the account that matches the file first'`: give `a2` a mapping whose `headerSignature` matches `bank-a-current.csv`. Use `accountA.mapping` from `tests/unit/pipeline.js`. After `pickFiles(page, ['bank-a-current.csv'])`, the labels in the `Which account is this?` group are:
+4. `'the import picker lists the account that matches the file first'`: give `a2` a mapping whose `headerSignature` matches `bank-a-current.csv`. Use `accountA().mapping` from `tests/unit/pipeline.js`. After `pickFiles(page, ['bank-a-current.csv'])`, the labels in the `Which account is this?` group are:
 
 ```js
 ['A savings (matches these columns)', 'Bank A current', 'bank B joint', 'Card one', 'Another card (placeholder)', 'New account']
