@@ -497,7 +497,6 @@ function moveForm(app, t, cats, save) {
  * Repeating amounts, each with Make this its own bucket.
  * @param {App} app
  * @param {Bucket} bucket
- * @param {Bucket} bucket
  * @param {Transaction[]} all the whole bucket
  * @param {Save} save
  * @returns {HTMLElement|null}
