@@ -133,7 +133,7 @@ Settings       { offeredDefaultIds[], lastBackupAt?, unbackedChanges?, schemaVer
 - **Nothing is ever deleted automatically.**
 - **Wrong account:** if the file's header signature doesn't match the chosen account's saved mapping, the app warns before importing.
 - **Undo** removes a batch's transactions, or every batch from one multi-file import. Fingerprint-keyed decisions stay dormant.
-- **Months covered:** a table with accounts as rows and months as columns. Each cell shows covered or partial, with the transaction count, or None where a statement is missing. Placeholder accounts show "not itemised". Coverage comes from each batch's declared covered period. Coverage comes from each file's first and last transaction dates, so a quiet spell where two files meet looks like a gap. A gap of up to `coverageGapDays` between consecutive batches in one account counts as covered. A partial month whose previous and next months are both covered also counts as covered (owner's decision, 2026-11-06). A missing statement that runs across a month boundary leaves both months partial, so it is still shown.
+- **Months covered:** a table for each calendar year, newest first, with accounts as rows and twelve equal month columns. Each cell is that month's transaction count: filled when the month is covered, with a dashed border when it is partly covered, or None where a statement is missing. Months outside those any account covers are blank. Placeholder accounts show "Not itemised". Coverage comes from each batch's declared covered period. Coverage comes from each file's first and last transaction dates, so a quiet spell where two files meet looks like a gap. A gap of up to `coverageGapDays` between consecutive batches in one account counts as covered. A partial month whose previous and next months are both covered also counts as covered (owner's decision, 2026-11-06). A missing statement that runs across a month boundary leaves both months partial, so it is still shown.
 
 ## Extending formats
 
@@ -156,7 +156,7 @@ Every window and threshold lives in one data-only module, `src/tuning.js`, which
 export default {
   windowMonths: 12,           // typical month: latest N complete months
   variableRange: [25, 75],    // variable: typical range as percentiles
-  unusualMonthPercent: 25,    // open category: a month this % away from its row's median is marked unusual
+  unusualMonthPercent: 25,    // open category: a month more than this % from its row's median is marked High or Low
   transactionMatchDays: 3,    // transfer pairs and overlapping-row matches: ± days
   coverageGapDays: 21,        // gap between batches in one account still counted as covered
   statementCheckDay: 7,       // statement reminder: checked on this day of each month (1 to 28)
@@ -192,7 +192,7 @@ The result is the bucket key. The normaliser is versioned, and buckets keep up t
 
 ## Categorising
 
-**Bucket names** are shown in ordinary case, "Tesco Stores" for `TESCO STORES`, unless the user typed the name. This is display only: the stored name, search, sorting and backups keep the statement's text. Words with no vowels or with a digit stay in capitals, and `keepCapitals` in `src/tuning.js` lists others. Transactions always show the bank's own text. (The redesign, 2026-12-30.)
+**Bucket names** are shown in ordinary case, "Tesco Stores" for `TESCO STORES`, unless the user typed the name. This is display only: the stored name, search, sorting and backups keep the statement's text. Words with no vowels or with a digit stay in capitals, and `keepCapitals` in `src/tuning.js` lists others. Transactions always show the bank's own text. (The redesign, 2026-12-30.) A transaction whose text is the same as its bucket's name is shown the same way in lists. Any other statement text stays exactly as the bank wrote it.
 
 ### The categorise card (the main way of working)
 
@@ -201,9 +201,9 @@ The card shows uncategorised buckets **one at a time, largest absolute total fir
 Each card shows:
 
 - The bucket name, its total over the window, its transaction count, and an approximate monthly amount.
-- **Its months as bars**, labelled in whole pounds, with the exact amount on hover, on focus and for screen readers. Pressing a month lists its transactions with Counts as. All the bucket's accounts share one scale. A month not covered is dashed, an unusual one is outlined and bold, and one where the money went the other way shows its amount over an outlined stub. Opened categories use the same bars.
-- Up to three raw example rows.
-- **What is this for?** Every category as a button, each once, in groups taken from its kind and budget type: Variable, Annual, Fixed and One-off spending, Savings, Income and contributions, and Not counted. Keys 1–9 and 0 cover the first ten categories, which come first in their groups. The rest are by name. A suggestion shows here with Accept, and is highlighted in the list. All the default categories fit in a 1280 × 800 window without scrolling.
+- **Its months as bars**, labelled in whole pounds, with the exact amount on hover, on focus and for screen readers. Pressing a month lists its transactions with Counts as. All the bucket's accounts share one scale. A month not covered is dashed, one more than `unusualMonthPercent` from its account's median says High or Low above the amount (nothing is marked when the median is £0), and one where the money went the other way shows its amount over an outlined stub. Opened categories use the same bars, and a Variable one has a faint line at each account's median month.
+- Up to three raw example rows. Text that only repeats the bucket's name is left out.
+- **What is this for?** Every category as a button, each once, in groups taken from its kind and budget type: Variable, Annual, Fixed and One-off spending, Cards not itemised, Savings, Income and contributions, and Not counted. Keys 1–9 and 0 cover the first ten categories, which come first in their groups. The rest are by name. A suggestion shows here with Accept, and is highlighted in the list. All the default categories fit in a 1280 × 800 window without scrolling.
 - **Looks related:** up to `relatedMaxShown` other buckets, categorised or not, that share a whole word of at least `relatedMinWordLength` letters with this bucket, each with "Merge into this". This is plain word matching, not fuzzy matching. Common words in `relatedStopWords` are excluded.
 - **Unusual amounts:** transactions above `unusualMultiple` × the bucket's median that are also at least `unusualMinMajor` major currency units. Each offers "Move to another category…" or "It's normal".
 - **Repeating amounts:** shown when a bucket mixes amounts and one exact amount repeats at least `repeatingMinCount` times at a regular interval, for example "£2.99, 12 times, monthly". "Make this its own bucket" creates an amount rule (see below). This is mainly for masked buckets such as `PAYPAL PAYMENT`.
@@ -262,7 +262,7 @@ Uncategorised spending buckets can show a suggested category, taken from a bundl
 
 ### Categories and defaults
 
-Categories can be created, renamed, deleted (with reassignment) and retyped on a Categories screen. The kind and budget type can be changed at any time, and the typical month recalculates.
+Categories can be created, renamed, deleted (with reassignment) and retyped on a Categories screen. The kind and budget type can be changed at any time, and the typical month recalculates. The screen lists them by kind. Spend categories with "(not itemised)" in the name have their own section, Cards not itemised, here and on Categorise, and still count as spending.
 
 **Default categories** live in `src/default-categories.js`. It's a data-only module the owner edits and pushes, with no build step. It isn't a YAML or JSON file, because CSP `connect-src 'none'` blocks loading one. Each entry looks like `{ id, name, kind, budgetType? }`.
 
@@ -333,7 +333,7 @@ This is the payoff screen.
 
 ### Window
 
-The window is up to the latest **`windowMonths` complete months** (12 to start). The top line counts them, for example "12 complete months", and the From and to pickers beside it show which. The layout and wording follow [the Aubergine redesign](2026-12-30-aubergine-redesign-design.md).
+The window is up to the latest **`windowMonths` complete months** (12 to start). The top line counts them, for example "12 complete months", and the From and to pickers beside it show which, oldest month first. The layout and wording follow [the Aubergine redesign](2026-12-30-aubergine-redesign-design.md) and [its follow-ups](2026-12-31-aubergine-follow-ups-design.md).
 
 A month is complete when at least one non-placeholder account covers the whole of it, by the table's rule above. A gap in one account doesn't remove the month for the others: each account counts only the months it covers itself (D1). (Owner's decision, 2026-11-06. It replaces Claude's earlier rule, under which one account's partial month removed that month for every account.) If fewer than `windowMonths` complete months exist, the heading says so, and annual figures are scaled by 12 ÷ n.
 
@@ -355,7 +355,7 @@ A month is complete when at least one non-placeholder account covers the whole o
 
   Income categories go in their own table, using the same types. Contribution categories go in a third small table, also using the same types. The three tables' columns line up: each column takes the width of its widest cell across all three.
 - **Copy for a spreadsheet:** a button beside the Regular spending heading copies each category and its typical per-month figure to the clipboard, in alphabetical order. See `2026-12-25-copy-regular-spending-design.md`. (Owner's request, 2026-12-25.)
-- **Ticked total:** each row starts with a tick box. Ticked is the same size as Regular spending, set apart by a dashed accent rule. While any are ticked, the summary ends with "Ticked (n categories)", the plain sum of the ticked rows' per-month figures, whichever table they are in (and their month figure and change when comparing a month). A ticked category that isn't in the tables for the current window isn't counted. Ticks aren't saved: like the window, they survive opening a category, changing the window and the nav, and clear when the page reloads. (Owner's request, 2026-11-06.)
+- **Ticked total:** each row starts with a tick box. Ticked is the same size as Regular spending, set apart by a dashed accent rule. While any are ticked, the summary ends with "Ticked (n categories)", the plain sum of the ticked rows' per-month figures, whichever table they are in (and their month figure and change when comparing a month). A ticked category that isn't in the tables for the current window isn't counted. Untick all, beside the ticked names, clears them. Ticks aren't saved: like the window, they survive opening a category, changing the window and the nav, and clear when the page reloads. (Owner's request, 2026-11-06.)
 - **One-offs:** a separate list below the main table. Each row shows the transaction, its category, its month and its amount. One-offs are excluded from Regular spending, and shown as a part of Remaining.
 - **Uncategorised:** no line of its own. The Uncategorised part of Remaining opens the items behind it, income included. (The redesign, 2026-12-30.)
 - **Excluded:** transfers and incomplete months. Ignore-kind categories are left out of the tables and shown only as a part of Remaining.
