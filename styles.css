@@ -733,3 +733,14 @@ tr.stopped { opacity: .75; }
 #typical-window { margin: 0; font-size: 1.15rem; font-weight: 600; }
 details > summary { cursor: pointer; color: var(--accent); font-weight: 600; font-size: 0.93rem; }
 .summary-panel details { margin-top: 1rem; }
+
+@media (forced-colors: active) {
+  .bar-fill { background: Highlight; }
+  .key-swatch.savings { background: Highlight; }
+  .key-swatch.income { background: ButtonText; }
+}
+
+
+
+
+
