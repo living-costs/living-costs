@@ -21,9 +21,11 @@ const minor = (/** @type {string} */ s) => Math.round(Number(s.replace(/[^0-9.]/
 /** A table by its name (its section heading). */
 const table = (name) => page.getByRole('table', { name, exact: true });
 
-/** The names of the ticked categories, or the hint, under the summary. */
+/** The names of the ticked categories then Untick all, or the hint, under the summary. */
 const which = () => page.locator('.summary-panel .ticked-which');
 const HINT = 'Tick categories to add them up here.';
+
+const untick = () => page.getByRole('button', { name: 'Untick all', exact: true });
 
 /** One category's tick box. */
 const tick = (category) => page.getByRole('checkbox', { name: `Tick ${category}`, exact: true });
@@ -53,6 +55,7 @@ test('nothing ticked: the Ticked line shows a dash, read as none, and a hint', a
   expect((await summaryLines()).at(-1)).toBe('Ticked: —none');
   await expect(page.locator('dl.summary dd.ticked span[aria-hidden="true"]')).toHaveText('—');
   await expect(which()).toHaveText(HINT);
+  await expect(untick()).toHaveCount(0);
 });
 
 test('ticking fills in the Ticked line and keeps focus', async () => {
@@ -64,13 +67,13 @@ test('ticking fills in the Ticked line and keeps focus', async () => {
   await tick('Housing (rent or mortgage)').check();
   expect((await summaryLines()).at(-1)).toBe('Ticked (2 categories): £1,637.84'); // £900.00 + £737.84
   // In table order, largest first.
-  await expect(which()).toHaveText('Housing (rent or mortgage), Groceries');
+  await expect(which()).toHaveText('Housing (rent or mortgage), Groceries Untick all');
 });
 
 test('ticks in other tables add to the same line', async () => {
   await tick('Salary').check();
   expect((await summaryLines()).at(-1)).toBe('Ticked (3 categories): £4,137.84'); // + £2,500.00
-  await expect(which()).toHaveText('Housing (rent or mortgage), Groceries, Salary');
+  await expect(which()).toHaveText('Housing (rent or mortgage), Groceries, Salary Untick all');
   await tick('Salary').uncheck();
   expect((await summaryLines()).at(-1)).toBe('Ticked (2 categories): £1,637.84');
 });
@@ -133,7 +136,7 @@ test('comparing a month: the Ticked row has the month and Change too, and column
   const diff = 55000 + minor(groceries[2]) - minor(groceries[1]);
   expect(change).toBe(diff === 0 ? 'same' : `${gbp(Math.abs(diff))} ${diff < 0 ? 'less' : 'more'}`);
   await expect(summary.getByRole('rowheader').last()).toHaveText('Ticked (3 categories)');
-  await expect(which()).toHaveText('Housing (rent or mortgage), Groceries, Contributions from others');
+  await expect(which()).toHaveText('Housing (rent or mortgage), Groceries, Contributions from others Untick all');
   const lefts = await columnLefts();
   expect(lefts).toHaveLength(3);
   expect(lefts[0]).toHaveLength(6);
@@ -161,4 +164,41 @@ test('ticks survive the nav and clear on reload', async () => {
   await expect(tick('Groceries')).not.toBeChecked();
   expect((await summaryLines()).at(-1)).toBe('Ticked: —none');
   await expect(which()).toHaveText(HINT);
+});
+
+/** Nothing is ticked, and focus is on the hint that replaced the button. */
+async function expectUnticked() {
+  await expect(page.locator('table.typical input:checked')).toHaveCount(0);
+  await expect(untick()).toHaveCount(0);
+  await expect(which()).toHaveText(HINT);
+  await expect(which()).toBeFocused();
+}
+
+test('Untick all clears every tick and moves focus to the hint', async () => {
+  await tick('Groceries').check();
+  await tick('Salary').check();
+  await untick().focus();
+  await page.keyboard.press('Enter');
+  await expectUnticked();
+  expect((await summaryLines()).at(-1)).toBe('Ticked: —none');
+});
+
+test('Untick all works while comparing a month', async () => {
+  await page.getByLabel('Compare with').selectOption('2026-10');
+  await tick('Groceries').check();
+  await expectNoAxeViolations(page);
+  await untick().click();
+  await expectUnticked();
+  await page.getByLabel('Compare with').selectOption('');
+});
+
+test('Untick all also clears a category the window has hidden', async () => {
+  await tick('Contributions from others').check();
+  await tick('Groceries').check();
+  await page.getByLabel('to', { exact: true }).selectOption('2026-06');
+  await expect(tick('Contributions from others')).toHaveCount(0);
+  await untick().click();
+  await page.getByRole('button', { name: 'Latest 12 months' }).click();
+  await expect(tick('Contributions from others')).not.toBeChecked();
+  await expect(tick('Groceries')).not.toBeChecked();
 });

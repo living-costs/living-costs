@@ -132,9 +132,15 @@ export function render(root, app) {
     app.rerender();
     focusKey('explore-heading');
   };
+  // Every tick goes, including any on a category this window doesn't show.
+  const onUntick = () => {
+    ui.ticked.clear();
+    redrawInPlace(app);
+    focusKey('typical-ticked-hint');
+  };
   const details = h('div', { class: 'typical-details' });
   root.append(h('div', { class: cmp ? 'typical-layout comparing' : 'typical-layout' },
-    summaryList(tm, money, ui.ticked, onOpenPart), details));
+    summaryList(tm, money, ui.ticked, onOpenPart, onUntick), details));
 
   /** @param {string} id */
   const onOpen = (id) => {
@@ -146,11 +152,7 @@ export function render(root, app) {
   /** @param {string} id @param {boolean} on */
   const onTick = (id, on) => {
     if (on) ui.ticked.add(id); else ui.ticked.delete(id);
-    // The redraw makes a new card, so put its own scroll back.
-    const scrolled = document.querySelector('.summary-panel')?.scrollTop ?? 0;
-    app.rerender();
-    const panel = document.querySelector('.summary-panel');
-    if (panel) panel.scrollTop = scrolled;
+    redrawInPlace(app);
   };
   const tables = [
     rowsTable('typical-living', 'Regular spending', tm.spend, money, onOpen, onTick, cmp?.month,
@@ -164,6 +166,18 @@ export function render(root, app) {
   if (cmp) details.append(help('Annual categories use the typical figure in the month too, so a yearly bill doesn\'t skew it.'));
   const oneOffs = oneOffList(state, tm, money);
   if (oneOffs) details.append(oneOffs);
+}
+
+/**
+ * Redraw, keeping the summary card's own scroll: the redraw makes a new card.
+ * @param {App} app
+ * @returns {void}
+ */
+function redrawInPlace(app) {
+  const scrolled = document.querySelector('.summary-panel')?.scrollTop ?? 0;
+  app.rerender();
+  const panel = document.querySelector('.summary-panel');
+  if (panel) panel.scrollTop = scrolled;
 }
 
 /**
@@ -185,7 +199,7 @@ function alignColumns(tables) {
 }
 
 /**
- * "Compare with [month]": No month, then the complete months, newest first.
+ * "Compare with [month]": No month, then the complete months, oldest first.
  * @param {App} app
  * @param {string[]} complete complete months, oldest first
  * @returns {HTMLElement}
@@ -195,7 +209,7 @@ function compareControls(app, complete) {
     id: 'typical-compare', 'data-focus-key': 'typical-compare',
     onChange: () => { ui.compare = select.value || null; app.rerender(); },
   }, h('option', { value: '', selected: ui.compare === null }, 'No month'),
-  ...[...complete].reverse().map((m) => h('option', { value: m, selected: m === ui.compare }, formatMonth(m)))));
+  ...complete.map((m) => h('option', { value: m, selected: m === ui.compare }, formatMonth(m)))));
   return h('div', { class: 'control-group' }, h('label', { for: 'typical-compare' }, 'Compare with'), selectBox(select));
 }
 
@@ -232,7 +246,7 @@ function windowControls(tm, app, complete) {
   const picker = (key, months, selected, onPick) => {
     const select = /** @type {HTMLSelectElement} */ (h('select', {
       id: key, 'data-focus-key': key, onChange: () => onPick(select.value),
-    }, ...[...months].reverse().map((m) => h('option', { value: m, selected: m === selected }, formatMonth(m)))));
+    }, ...months.map((m) => h('option', { value: m, selected: m === selected }, formatMonth(m)))));
     return selectBox(select);
   };
   /** @param {string} a @param {string} b */
@@ -283,15 +297,16 @@ const UNACCOUNTED_HELP = "The gap between a typical month and your actual months
  * from others", as a minus amount, and "Your share". Remaining's parts are always there: Saved,
  * One-offs, Uncategorised and Ignored, each a dash when it has no transactions, then "Not
  * accounted for", explained at the foot of the card. Ticked is always there: the plain sum of the ticked rows shown in
- * the tables, whichever table they are in, with their names below; with nothing ticked, a dash
- * and a hint. Comparing a month turns the list into a table with the month and Change.
+ * the tables, whichever table they are in, with their names and Untick all below; with nothing
+ * ticked, a dash and a hint. Comparing a month turns the list into a table with the month and Change.
  * @param {TypicalMonth} tm
  * @param {(minor: number) => string} money
  * @param {Set<string>} ticked
  * @param {(part: PartName) => void} onOpenPart
+ * @param {() => void} onUntick
  * @returns {HTMLElement}
  */
-function summaryList(tm, money, ticked, onOpenPart) {
+function summaryList(tm, money, ticked, onOpenPart, onUntick) {
   const t = tm.totals;
   const c = tm.compare?.totals;
   /** @typedef {{label:string, typical:number|null, month:number|null, cls?:string, part?:PartName, minus?:boolean}} Line
@@ -330,8 +345,11 @@ function summaryList(tm, money, ticked, onOpenPart) {
         line.label, h('span', { 'aria-hidden': 'true' }, ' ›'))
       : line.label;
   };
-  const which = h('p', { class: 'ticked-which' },
-    any ? tickedRows.map((r) => r.name).join(', ') : 'Tick categories to add them up here.');
+  const which = any
+    ? h('p', { class: 'ticked-which' }, tickedRows.map((r) => r.name).join(', '), ' ',
+      h('button', { type: 'button', class: 'link', 'data-focus-key': 'typical-untick', onClick: onUntick }, 'Untick all'))
+    // Untick all goes when it is pressed, and focus lands here.
+    : h('p', { class: 'ticked-which', tabindex: '-1', 'data-focus-key': 'typical-ticked-hint' }, 'Tick categories to add them up here.');
 
   /** @type {HTMLElement} */
   let body;
@@ -475,7 +493,7 @@ function rowsTable(id, title, rows, money, onOpen, onTick, month, beside) {
  * the CSP's style-src allows.
  * @param {number} value
  * @param {number} largest
- * @param {string} [extra] another class, "month" for the outlined compared-month bar
+ * @param {string} [extra] another class, "month" for the compared month's bar
  * @returns {HTMLElement}
  */
 function bar(value, largest, extra) {
