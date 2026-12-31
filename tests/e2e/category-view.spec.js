@@ -148,6 +148,17 @@ test('Variable: a line at each account\'s usual month, on the same scale as its 
   }
 });
 
+test("text the same as its bucket's name is shown as the name is, and other text as the bank wrote it", async () => {
+  const texts = async () => new Set(await listRows().locator('.raw').allTextContents());
+  expect(await texts()).toContain('CARD PURCHASE TESCO STORES 2041');
+  await back().click();
+  await open('Regular spending', 'Utilities');
+  expect(await texts()).toContain('Example Energy');
+  expect(await texts()).not.toContain('EXAMPLE ENERGY');
+  await back().click();
+  await open('Regular spending', 'Groceries');
+});
+
 test('Annual: no line at a usual month', async () => {
   await back().click();
   await open('Regular spending', 'Council tax');

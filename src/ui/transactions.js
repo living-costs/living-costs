@@ -5,7 +5,7 @@
 /** @import {App} from '../main.js' */
 /** @import {Transaction} from '../types.js' */
 import { h } from '../dom.js';
-import { shownName } from '../bucket-name.js';
+import { shownName, shownText } from '../bucket-name.js';
 import { buildContext, resolve } from '../resolve.js';
 import { searchTransactions } from '../search.js';
 import { sortedCategories } from '../categories.js';
@@ -174,7 +174,8 @@ function drawResults(app, results, countEl, v, fixed, prefix, only) {
    */
   const row = (t, i) => h('tr', null,
     h('td', null, formatDate(t.date)),
-    h('td', null, h('span', { class: 'raw' }, t.rawText), h('span', { class: 'detail' }, accounts.get(t.accountId) ?? '')),
+    h('td', null, h('span', { class: 'raw' }, shownText(t.rawText, ctx.buckets.get(t.bucketId), app.tuning.keepCapitals)),
+      h('span', { class: 'detail' }, accounts.get(t.accountId) ?? '')),
     h('td', { class: 'num' }, formatMoney(t.amountMinor, t.currency)),
     h('td', null, countsAsCell(app, t, ctx, cats, prefix, (id) => leaving(t, i, id)),
       only?.partMinor.has(t.id) && resolve(t, ctx).source === 'split'

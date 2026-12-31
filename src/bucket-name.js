@@ -18,3 +18,26 @@ export function shownName({ displayName, keys }, keepCapitals) {
     return word.toLowerCase().replace(/\p{L}/u, (letter) => letter.toUpperCase());
   }).join(' ');
 }
+
+const plain = (/** @type {string} */ s) => s.trim().replace(/\s+/g, ' ').toUpperCase();
+
+/**
+ * Whether a statement's text says no more than the bucket's name. Only capitals and extra spaces
+ * may differ.
+ * @param {string} rawText
+ * @param {string} displayName
+ * @returns {boolean}
+ */
+export const isBucketName = (rawText, displayName) => plain(rawText) === plain(displayName);
+
+/**
+ * A transaction's text to show in a list. Text that is only its bucket's name is shown as the
+ * name is, so the two don't read as a repeat. Anything else stays exactly as the bank wrote it.
+ * @param {string} rawText
+ * @param {{displayName:string, keys:string[]}|undefined} bucket the transaction's bucket
+ * @param {string[]} keepCapitals
+ * @returns {string}
+ */
+export function shownText(rawText, bucket, keepCapitals) {
+  return bucket && isBucketName(rawText, bucket.displayName) ? shownName(bucket, keepCapitals) : rawText;
+}

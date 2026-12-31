@@ -10,6 +10,7 @@
 /** @import {MonthRange} from '../coverage.js' */
 /** @import {State} from '../types.js' */
 import { h } from '../dom.js';
+import { shownText } from '../bucket-name.js';
 import { typicalMonth, settleChoices } from '../typical.js';
 import { completeMonths } from '../coverage.js';
 import { formatMoney } from '../money.js';
@@ -164,7 +165,7 @@ export function render(root, app) {
   for (const part of tables) if (part) details.append(part);
   alignColumns([...root.querySelectorAll('table.typical')]);
   if (cmp) details.append(help('Annual categories use the typical figure in the month too, so a yearly bill doesn\'t skew it.'));
-  const oneOffs = oneOffList(state, tm, money);
+  const oneOffs = oneOffList(state, tm, money, app.tuning.keepCapitals);
   if (oneOffs) details.append(oneOffs);
 }
 
@@ -507,16 +508,18 @@ function bar(value, largest, extra) {
  * @param {State} state
  * @param {TypicalMonth} tm
  * @param {(minor: number) => string} money
+ * @param {string[]} keepCapitals
  * @returns {HTMLElement|null}
  */
-function oneOffList(state, tm, money) {
+function oneOffList(state, tm, money, keepCapitals) {
   if (tm.oneOffs.length === 0) return null;
   const names = new Map(state.categories.map((c) => [c.id, c.name]));
+  const buckets = new Map(state.buckets.map((b) => [b.id, b]));
   return h('section', { class: 'card', 'aria-labelledby': 'typical-oneoffs' },
     h('h3', { id: 'typical-oneoffs' }, 'One-offs'),
     help('Not included in regular spending.'),
     h('ul', { class: 'plain-list', 'aria-labelledby': 'typical-oneoffs' }, ...tm.oneOffs.map((o) => h('li', null,
       `${formatDate(o.txn.date)} · `,
-      h('span', { class: 'raw' }, o.txn.rawText),
+      h('span', { class: 'raw' }, shownText(o.txn.rawText, buckets.get(o.txn.bucketId), keepCapitals)),
       ` · ${names.get(o.categoryId) ?? ''} · ${money(o.amountMinor)}`))));
 }

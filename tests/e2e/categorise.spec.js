@@ -287,6 +287,21 @@ test('amount rule form needs a name and a whole count', async ({ page }) => {
   expect(await readStore(page, 'rules')).toEqual([]);
 });
 
+test("an example leaves out text that only repeats the bucket's name", async ({ page }) => {
+  await openCategorise(page);
+  const examples = card(page).getByRole('list', { name: 'Example transactions' });
+  await skipToCard(page, 'TESCO STORES');
+  await expect(examples.locator('.raw').first()).toHaveText('CARD PURCHASE TESCO STORES 2041');
+  await skipToCard(page, 'PAYPAL PAYMENT');
+  const first = examples.getByRole('listitem').first();
+  await expect(first).toHaveText(/^\d\d\/\d\d\/\d{4} +£\d+\.\d\d$/);
+  await expect(examples.locator('.raw')).toHaveCount(0);
+  // The amounts still sit at the right edge.
+  const [row, amount] = await Promise.all([first.boundingBox(), first.locator('.num').boundingBox()]);
+  if (!row || !amount) throw new Error('not shown');
+  expect(row.x + row.width - (amount.x + amount.width)).toBeLessThanOrEqual(1);
+});
+
 test('unusual', async ({ page }) => {
   await openCategorise(page);
   await skipToCard(page, 'TESCO STORES');
