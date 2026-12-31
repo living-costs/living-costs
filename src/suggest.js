@@ -2,6 +2,7 @@
 // EmmaExcel/merchant-categorizer on GitHub.
 
 import MERCHANTS from './merchants.js';
+import { isStatementName } from './bucket-name.js';
 
 /** @import {State, Bucket, Category} from './types.js' */
 
@@ -85,6 +86,14 @@ function uncategorised(state, bucket) {
 }
 
 /**
+ * The texts to match: the bucket's keys. A bucket can lose its key to another when the normaliser
+ * changes, so one with none is matched on its name, if that is statement text and not typed.
+ * @param {Bucket} bucket
+ * @returns {string[]}
+ */
+const textsOf = (bucket) => (bucket.keys.length === 0 && isStatementName(bucket) ? [bucket.displayName] : bucket.keys);
+
+/**
  * @param {State} state
  * @param {Bucket} bucket
  * @param {number} total signed sum of the bucket's transactions
@@ -93,7 +102,7 @@ function uncategorised(state, bucket) {
  */
 function suggestFor(state, bucket, total, merchants) {
   if (total >= 0 || !uncategorised(state, bucket)) return null;
-  const id = matchKeys(bucket.keys, merchants);
+  const id = matchKeys(textsOf(bucket), merchants);
   if (id === null) return null;
   return state.categories.find((c) => c.defaultId === id && c.kind === 'spend') ?? null;
 }

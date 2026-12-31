@@ -2,7 +2,12 @@
 // statement text are re-derived with the new normaliser, while no transaction changes bucket. Several
 // buckets can end up with the same name, for the user to merge. Pure: the input is never mutated.
 //
-// Three cases need care:
+// A key that several buckets would now have goes to the one with the most transactions. Ties are
+// common, between buckets of one purchase each, and the result is stored for good. So a tie goes to
+// a bucket with a category, whose choice new purchases then follow, then to the lowest ID. Never to
+// the first in the list: stored data and backups can list the same buckets in different orders.
+//
+// Four cases need care:
 //   - A key, pattern or name with no text left to derive it from is normalised itself only if the two
 //     normalisers differ on it. Normalising a key again can change it even when they agree, and an
 //     upgrade must not change data that the new normaliser treats as the old one did.
@@ -11,11 +16,14 @@
 //     be shown in capitals, as if the user had typed it.
 //   - An amount rule can put every transaction under a bucket's name in another bucket. The name then
 //     follows those, as the key does, or it would stop matching the key.
+//   - A name typed before names were marked as typed can equal the new statement text, though it
+//     wasn't the old one. It is marked now, or it would be taken for an automatic name.
 
 /** @import {BackupData} from './backup.js' */
 /** @import {Normaliser} from './migrate.js' */
 /** @import {Bucket} from './types.js' */
 import { isStatementName } from './bucket-name.js';
+import { cmp } from './order.js';
 
 /**
  * @param {BackupData} data a validated backup
@@ -57,14 +65,19 @@ export function rematch(data, oldN, newN) {
     }
   });
 
-  // The bucket with the most transactions wins a shared key; on a tie, the earlier bucket.
+  const categoryIds = new Set(data.categories.map((c) => c.id));
+  const categorised = (/** @type {Bucket} */ b) => b.categoryId !== undefined && categoryIds.has(b.categoryId);
+  /** Whether bucket a wins a tie with bucket b. @param {Bucket} a @param {Bucket} b */
+  const winsTie = (a, b) => (categorised(a) === categorised(b) ? cmp(a.id, b.id) < 0 : categorised(a));
+
+  // The bucket with the most transactions wins a shared key.
   /** @type {Map<string, number>} */
   const winner = new Map();
   for (const [nk, m] of claims) {
     let best = -1;
     let bestCount = -1;
     for (const [i, n] of m) {
-      if (n > bestCount || (n === bestCount && i < best)) { best = i; bestCount = n; }
+      if (n > bestCount || (n === bestCount && winsTie(data.buckets[i], data.buckets[best]))) { best = i; bestCount = n; }
     }
     winner.set(nk, best);
   }
@@ -84,7 +97,11 @@ export function rematch(data, oldN, newN) {
    * @returns {Bucket}
    */
   const renamed = (b, keys) => {
-    if (!isStatementName(b, oldN)) return { ...b, keys };
+    if (!isStatementName(b, oldN)) {
+      const kept = { ...b, keys };
+      if (isStatementName(kept, newN)) kept.ownName = true;
+      return kept;
+    }
     const named = (own.get(b.id) ?? []).filter((t) => oldN(t.rawText, t.rawType) === b.displayName);
     /** @type {Map<string, number>} */
     const counts = new Map();

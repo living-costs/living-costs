@@ -45,13 +45,43 @@ test('a merged key goes to the bucket with more transactions; the other keeps it
   assert.deepEqual(r.transactions, d.transactions);
 });
 
-test('a tie goes to the earlier bucket', () => {
+/** Each key's owner after rematching to one shared key, whichever order the buckets are in. */
+const ownerOfX = (/** @type {any} */ over) => [false, true].map((reversed) => {
+  const d = data(over);
+  if (reversed) d.buckets.reverse();
+  return rematch(d, oldN, () => 'X').buckets.filter((b) => b.keys.includes('X')).map((b) => b.id);
+});
+const oneEach = [tx('1', 'X1', 'b1'), tx('2', 'X2', 'b2')];
+
+test('a tie goes to the lowest ID, in any order', () => {
+  assert.deepEqual(ownerOfX({ buckets: [bucket('b1', ['X1']), bucket('b2', ['X2'])], transactions: oneEach }), [['b1'], ['b1']]);
+  // Plain string order, not number or alphabetical order.
+  assert.deepEqual(ownerOfX({
+    buckets: [bucket('a9', ['X1']), bucket('a10', ['X2']), bucket('B1', ['X3'])],
+  }), [['B1'], ['B1']]);
+});
+
+test('a categorised bucket wins a tie, in any order, but not against more transactions', () => {
+  const buckets = [bucket('b1', ['X1']), { ...bucket('b2', ['X2']), categoryId: 'c1' }];
+  const categories = [{ id: 'c1' }];
+  assert.deepEqual(ownerOfX({ buckets, categories, transactions: oneEach }), [['b2'], ['b2']]);
+  assert.deepEqual(ownerOfX({ buckets, categories: [], transactions: oneEach }), [['b1'], ['b1']], 'a category that is gone');
+  assert.deepEqual(ownerOfX({ buckets, categories, transactions: [...oneEach, tx('3', 'X1', 'b1')] }), [['b1'], ['b1']]);
+});
+
+test('the order of the buckets decides no key', () => {
+  const texts = ['EXAMPLE SHOP', 'SAMPLE CAFE', 'MADE UP BAR'];
+  const made = texts.flatMap((name, n) => [1, 2, 3, 4].map((i) => ({ id: `${(i * 7 + n) % 5}-${n}${i}`, raw: `${name}\t${i}.00 US` })));
   const d = data({
-    buckets: [bucket('b1', ['X1']), bucket('b2', ['X2'])],
-    transactions: [tx('1', 'X1', 'b1'), tx('2', 'X2', 'b2')],
+    categories: [{ id: 'c1' }],
+    buckets: made.map(({ id, raw }, i) => ({ ...bucket(id, [normaliseV1(raw)], [raw]), ...(i % 4 > 1 ? { categoryId: 'c1' } : {}) })),
+    transactions: made.map(({ id, raw }, i) => tx(`t${i}`, raw, id)),
   });
-  const r = rematch(d, oldN, () => 'X');
-  assert.deepEqual(r.buckets.map((b) => b.keys), [['X'], []]);
+  const owners = (/** @type {any} */ x) => rematch(x, normaliseV1, normalise).buckets
+    .flatMap((b) => b.keys.map((k) => [k, b.id])).sort();
+  const forward = owners(d);
+  assert.deepEqual(forward.map(([k]) => k), [...texts].sort());
+  assert.deepEqual(owners({ ...d, buckets: [...d.buckets].reverse() }), forward);
 });
 
 test('a rule pattern follows its key; the source bucket gains it and the rule bucket stays keyless', () => {
@@ -155,6 +185,14 @@ test('a typed name stays', () => {
   const r = rematch(d, normaliseV1, normalise);
   assert.deepEqual(names(r), ['EXAMPLE SHOP 12.50 US', 'My shop']);
   assert.deepEqual(r.buckets.map((b) => shownName(b, tuning)), ['EXAMPLE SHOP 12.50 US', 'My shop']);
+});
+
+test('a name typed before names were marked is marked when it becomes statement text', () => {
+  const d = foreign();
+  d.buckets[0].displayName = 'EXAMPLE SHOP'; // typed: the old key was EXAMPLE SHOP 12.50 US
+  const r = rematch(d, normaliseV1, normalise);
+  assert.deepEqual(r.buckets.map((b) => b.ownName), [true, undefined]);
+  assert.deepEqual(r.buckets.map((b) => shownName(b, tuning)), ['EXAMPLE SHOP', 'Example Shop']);
 });
 
 test("a statement name takes the new key most of the bucket's own transactions have, or the first on a tie", () => {
