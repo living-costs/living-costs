@@ -150,6 +150,50 @@ test('restore and delete all clear the flag', async ({ page }) => {
   expect(await flag(page)).toBeUndefined();
 });
 
+test('a settings change saved with a data change keeps the marker', async ({ page }) => {
+  await firstVisit(page);
+  const inMemory = await page.evaluate(async () => {
+    const { openStore } = await import(new URL('src/store.js', document.baseURI).href);
+    const { store } = await openStore();
+    // Not awaited one by one, so the second is asked for before the first is stored.
+    await Promise.all([
+      store.apply({ put: { categories: [{ ...store.state.categories[0], name: 'Renamed' }] } }),
+      store.apply((/** @type {any} */ s) => ({ put: { settings: [{ ...s.settings, helpDismissed: true }] } })),
+    ]);
+    return store.state.settings;
+  });
+  expect(inMemory).toMatchObject({ unbackedChanges: true, helpDismissed: true });
+  expect(await settingsRow(page)).toMatchObject({ unbackedChanges: true, helpDismissed: true });
+  expect((await readStore(page, 'categories')).some((c) => c.name === 'Renamed')).toBe(true);
+});
+
+test("a failed save doesn't stop the next one", async ({ page }) => {
+  await firstVisit(page);
+  const result = await page.evaluate(async () => {
+    const { openStore } = await import(new URL('src/store.js', document.baseURI).href);
+    const { store } = await openStore();
+    let unhandled = 0;
+    window.addEventListener('unhandledrejection', () => { unhandled++; });
+    const settled = await Promise.allSettled([
+      store.apply({ put: { categories: [{ name: 'No id', kind: 'spend', position: 100 }] } }),
+      store.apply({ put: { categories: [{ id: 'good', name: 'Good', kind: 'spend', position: 101 }] } }),
+    ]);
+    // Unhandled rejections are reported in a later task.
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    return {
+      statuses: settled.map((r) => r.status), unhandled,
+      names: store.state.categories.map((/** @type {any} */ c) => c.name),
+    };
+  });
+  expect(result.statuses).toEqual(['rejected', 'fulfilled']);
+  expect(result.unhandled).toBe(0);
+  expect(result.names).toContain('Good');
+  expect(result.names).not.toContain('No id');
+  const stored = (await readStore(page, 'categories')).map((c) => c.name);
+  expect(stored).toContain('Good');
+  expect(stored).not.toContain('No id');
+});
+
 /** Today as the Backup screen shows it. @param {Page} page */
 const todayShown = (page) => page.evaluate(() => {
   const d = new Date();

@@ -150,8 +150,11 @@ function save(app, root, focusTo) {
     const status = outcome === 'fallback' ? 'Backup saved to your Downloads folder instead.' : 'Backup saved.';
     view = { ...view, from: 'save', status, errors: [] };
     // Other screens still work while the save dialog is open. A change made then isn't in the file.
-    const unbackedChanges = app.store.userChanges !== changesInFile;
-    await app.store.apply({ put: { settings: [{ ...app.store.state.settings, lastBackupAt: now.toISOString(), unbackedChanges }] } });
+    // Compared when the write's turn comes, so a change still being saved is counted too.
+    await app.store.apply((state) => {
+      const unbackedChanges = app.store.userChanges !== changesInFile;
+      return { put: { settings: [{ ...state.settings, lastBackupAt: now.toISOString(), unbackedChanges }] } };
+    });
   }, focusTo);
 }
 

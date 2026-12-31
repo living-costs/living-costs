@@ -28,7 +28,7 @@ export function render(root, app) {
   const gotIt = settings.helpDismissed ? null : h('button', {
     type: 'button',
     'data-focus-key': 'help-got-it',
-    onClick: () => app.store.apply({ put: { settings: [{ ...app.store.state.settings, helpDismissed: true }] } }),
+    onClick: () => app.store.apply((state) => ({ put: { settings: [{ ...state.settings, helpDismissed: true }] } })),
   }, 'Got it');
   const actions = h('div', { class: 'actions' },
     gotIt,
