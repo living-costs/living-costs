@@ -5,7 +5,7 @@ import fs from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import {
   trackCspViolations, importFiles, openScreen, readStore, patchSettings, withExtraDefaults, navButton,
-  expectNoAxeViolations, FIXTURE_ACCOUNTS, openSection, sectionTab,
+  expectNoAxeViolations, FIXTURE_ACCOUNTS, openSection, sectionTab, failSaves,
 } from './helpers.js';
 
 const SCREENS = [
@@ -192,6 +192,30 @@ test("a failed save doesn't stop the next one", async ({ page }) => {
   const stored = (await readStore(page, 'categories')).map((c) => c.name);
   expect(stored).toContain('Good');
   expect(stored).not.toContain('No id');
+});
+
+/** A failed save that nothing waits for is still reported, once. @param {Page} page */
+async function expectOneSaveError(page) {
+  const banners = page.locator('#notices .banner');
+  await expect(banners).toHaveText(/Something went wrong saving your changes\. Nothing was saved\./);
+  // Time for a second report to show, if there were one.
+  await page.evaluate(() => new Promise((resolve) => setTimeout(resolve, 100)));
+  await expect(banners).toHaveCount(1);
+}
+
+test("a budget type that can't be saved says so", async ({ page }) => {
+  await firstVisit(page);
+  await openScreen(page, 'Categories');
+  await failSaves(page);
+  await page.getByLabel('Budget type for Insurance').selectOption({ label: 'Variable' });
+  await expectOneSaveError(page);
+});
+
+test("a Got it that can't be saved says so", async ({ page }) => {
+  await firstVisit(page);
+  await failSaves(page);
+  await page.getByRole('button', { name: 'Got it' }).click();
+  await expectOneSaveError(page);
 });
 
 test('a change made while a restore is being stored keeps the flag', async ({ page }) => {

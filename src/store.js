@@ -105,14 +105,16 @@ function makeStore(db, state) {
 
   /**
    * Run `job` once every write before it has settled. A failed one rejects only its own promise.
+   * The caller gets a promise of its own, not the one the queue handles, so a failure that nobody
+   * handles still reaches the app's error handler.
    * A job must never wait for another write: that one can't start until the job ends.
    * @param {() => Promise<void>} job
    * @returns {Promise<void>}
    */
-  const enqueue = (job) => {
+  const enqueue = async (job) => {
     const run = tail.then(job);
     tail = run.catch(() => {});
-    return run;
+    await run;
   };
 
   /** @type {Store} */
