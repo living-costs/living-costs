@@ -5,30 +5,36 @@
 import { h } from '../dom.js';
 import { formatMonth } from '../dates.js';
 import { formatWhole } from '../money.js';
-import { barShares } from '../month-bars.js';
+import { barScale, barShares } from '../month-bars.js';
+
+/** @type {Record<Unusual, string>} */
+const MARKS = { high: 'High', low: 'Low' };
 
 /** The tallest bar, in rem. */
 const BAR_REM = 3;
 
+/** @import {Unusual} from '../typical.js' */
 /** @typedef {{month: string, accountId: string}} PressedMonth */
 /**
  * total null: not covered. partial: the account covers the month only in part (the explorer only).
  * against: the total is absolute (the categorise card's), and this month's money went this way,
  * unlike most of the account's.
- * @typedef {{month: string, total: number|null, unusual?: boolean, partial?: boolean, against?: 'in'|'out'}} GridCell
+ * @typedef {{month: string, total: number|null, unusual?: Unusual|null, partial?: boolean, against?: 'in'|'out'}} GridCell
  */
 
 /**
  * The section's grid. With several accounts, each account's cells follow a label from `label`.
  * Ids and focus keys start with `prefix`; the cells of a single account are labelled by the
  * section heading, whose id is `${prefix}-each-month`. The bars share one scale.
- * @param {{prefix: string, series: {accountId: string, cells: GridCell[]}[], label: (accountId: string) => string,
+ * A series with `usual`, its typical month, has a faint line at that height.
+ * @param {{prefix: string, series: {accountId: string, cells: GridCell[], usual?: number}[], label: (accountId: string) => string,
  *   currency: string, money: (minor: number) => string, pressed: PressedMonth|null, onToggle: (next: PressedMonth|null) => void}} o
  * @returns {HTMLElement}
  */
 export function monthGrid(o) {
   const several = o.series.length > 1;
   const shares = barShares(o.series);
+  const scale = barScale(o.series);
   // One grid for every account, so a month's cells line up down the page. Every account has a
   // cell for each month in the window; the CSS reads the column count from data-months.
   return h('div', { class: 'month-grid', 'data-months': String(o.series[0]?.cells.length ?? 0) },
@@ -49,7 +55,7 @@ export function monthGrid(o) {
         if (share !== null) bar.style.height = `${share * BAR_REM}rem`;
         const exact = o.money(c.total);
         const way = c.against ? `, money ${c.against}` : '';
-        const note = c.unusual ? ', unusual' : c.partial ? ', part covered' : '';
+        const note = c.unusual ? `, unusually ${c.unusual}` : c.partial ? ', part covered' : '';
         return h('button', {
           type: 'button', class: `month${c.unusual ? ' unusual' : c.partial ? ' partial' : ''}`, 'aria-pressed': String(on),
           'data-focus-key': `${o.prefix}-month-${a.accountId}-${c.month}`,
@@ -62,11 +68,28 @@ export function monthGrid(o) {
         },
         h('span', { class: 'visually-hidden' }, `${name} ${year} ${exact}${way}${note}`),
         c.partial ? h('span', { class: 'part', 'aria-hidden': 'true' }, 'part') : null,
+        c.unusual ? h('span', { class: 'mark', 'aria-hidden': 'true' }, MARKS[c.unusual]) : null,
         h('span', { class: 'amount', 'aria-hidden': 'true' },
           h('span', { class: 'whole' }, formatWhole(c.total, o.currency)), h('span', { class: 'exact' }, exact)),
         bar, when);
       }));
-      if (!several) return [cells];
-      return [h('p', { id: labelId, class: 'account-share' }, o.label(a.accountId)), cells];
+      const bars = a.usual === undefined ? cells : withUsual(cells, a.usual / scale, `Usual ${formatWhole(a.usual, o.currency)}`);
+      if (!several) return [bars];
+      return [h('p', { id: labelId, class: 'account-share' }, o.label(a.accountId)), bars];
     }));
+}
+
+/**
+ * The cells with a dashed line behind them at `share` of the tallest bar, and its label after the
+ * last month. Hidden from screen readers: the text above the bars says the same figure.
+ * @param {HTMLElement} cells
+ * @param {number} share
+ * @param {string} text
+ * @returns {HTMLElement}
+ */
+function withUsual(cells, share, text) {
+  const line = h('span', { class: 'usual-line', 'aria-hidden': 'true' });
+  const label = h('span', { class: 'usual-label', 'aria-hidden': 'true' }, text);
+  for (const el of [line, label]) el.style.setProperty('--usual', `${share * BAR_REM}rem`);
+  return h('div', { class: 'month-row' }, line, cells, label);
 }

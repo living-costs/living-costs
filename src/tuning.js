@@ -5,7 +5,7 @@
 export default {
   windowMonths: 12,           // typical month: default window, the latest N complete months
   variableRange: [25, 75],    // variable: typical range as percentiles
-  unusualMonthPercent: 25,    // open category: a month this % away from its row's median is marked unusual
+  unusualMonthPercent: 25,    // open category: a month more than this % from its row's median is marked High or Low
   transactionMatchDays: 3,    // transfer pairs and overlapping-row matches: ± days
   coverageGapDays: 21,        // gap between batches in one account still counted as covered
   unusualMultiple: 5,         // unusual amount: more than N × the bucket median…

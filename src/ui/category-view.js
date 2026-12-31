@@ -139,10 +139,13 @@ export function renderCategoryView(screen, app, categoryId, onBack, range = null
 
   const shares = new Map(detail.accounts.map((a) => [a.accountId, a.share]));
   const annual = detail.row.budgetType === 'annual';
+  // Only a Variable share is a median month, which the bars can be held against.
+  const series = detail.row.budgetType !== 'variable' ? detail.accounts
+    : detail.accounts.map((a) => (a.share > 0 ? { ...a, usual: a.share } : a));
   root.append(h('section', { 'aria-labelledby': 'category-each-month' },
     h('h4', { id: 'category-each-month' }, 'Each month'),
     monthGrid({
-      prefix: 'category', series: detail.accounts, currency: detail.currency, money, pressed: view.month,
+      prefix: 'category', series, currency: detail.currency, money, pressed: view.month,
       label: (accountId) => {
         const share = money(shares.get(accountId) ?? 0);
         return `${accountNames.get(accountId) ?? ''}: ${annual ? `${share} a year` : share}`;

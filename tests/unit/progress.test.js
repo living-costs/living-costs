@@ -205,9 +205,9 @@ test('bucketMonths: one series per account in the bucket, absolute totals, uncov
 test('bucketMonths: a month far from the median is unusual, as on the category view', () => {
   const s = shopState();
   const { accounts } = bucketMonths(s, tuning, shopCount(s));
-  assert.deepEqual(accounts[0].cells.map((c) => c.unusual), [false, false, true]);
+  assert.deepEqual(accounts[0].cells.map((c) => c.unusual), [null, null, 'high']);
   // An uncovered month is never unusual; one covered month is its own median.
-  assert.deepEqual(accounts[1].cells.map((c) => c.unusual), [false, false, false]);
+  assert.deepEqual(accounts[1].cells.map((c) => c.unusual), [null, null, null]);
 });
 
 test('bucketMonths: a month whose money goes the other way says which way, and its total stays absolute', () => {
@@ -217,6 +217,16 @@ test('bucketMonths: a month whose money goes the other way says which way, and i
   assert.deepEqual(accounts[0].cells.map((c) => c.total), [1000, 1000, 10000]);
   assert.deepEqual(accounts[0].cells.map((c) => c.against), [undefined, 'in', undefined]);
   assert.deepEqual(accounts[1].cells.map((c) => c.against), [undefined, undefined, undefined]);
+});
+
+test('bucketMonths: a marked month whose money went the other way is low, however large', () => {
+  const s = shopState();
+  s.transactions.find((t) => t.date === '2026-08-05').amountMinor = -6000;
+  s.transactions.find((t) => t.date === '2026-09-05').amountMinor = 9000;
+  s.transactions.find((t) => t.date === '2026-10-20').amountMinor = -5000;
+  const { accounts } = bucketMonths(s, tuning, shopCount(s));
+  assert.deepEqual(accounts[0].cells.map((c) => c.total), [6000, 9000, 6000]);
+  assert.deepEqual(accounts[0].cells.map((c) => c.unusual), [null, 'low', null]);
 });
 
 test('bucketMonths: a transaction moved by override or split no longer counts, but its account keeps a series', () => {
@@ -229,7 +239,7 @@ test('bucketMonths: a transaction moved by override or split no longer counts, b
   assert.equal(kept?.absTotal, 3000);
   assert.equal(kept?.txns.length, 3);
   assert.deepEqual(accounts[0].cells.map((c) => c.total), [1000, 1000, 1000]);
-  assert.deepEqual(accounts[0].cells.map((c) => c.unusual), [false, false, false]);
+  assert.deepEqual(accounts[0].cells.map((c) => c.unusual), [null, null, null]);
   assert.deepEqual(accounts[1].cells.map((c) => c.total), [null, null, 0]);
   // The queue still orders by the whole bucket.
   assert.equal(shopCount(s)?.absTotal, 12500);

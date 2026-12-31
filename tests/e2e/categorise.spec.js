@@ -325,8 +325,16 @@ test('each month: press a month, move a row out, see the figures change and the 
   await expect(cells.getByRole('button')).toHaveCount(12);
   const june = cells.getByRole('button', { name: /^Jun 2026/ });
   // 650.00 + 73.92 + 66.61 + 81.23 + 88.54
-  await expect(june).toHaveAccessibleName('Jun 2026 £960.30, unusual');
+  await expect(june).toHaveAccessibleName('Jun 2026 £960.30, unusually high');
   await expect(june).toHaveClass(/unusual/);
+  // Said in words, not by the bar or a bold amount. A bucket's bars have no line at the usual month.
+  await expect(june.locator('.mark')).toHaveText('High');
+  await expect(june.locator('.whole')).toHaveCSS('font-weight', '400');
+  const may = cells.getByRole('button', { name: /^May 2026/ });
+  await expect(may.locator('.mark')).toHaveCount(0);
+  const fill = (/** @type {import('@playwright/test').Locator} */ l) => l.locator('.month-bar').evaluate((el) => getComputedStyle(el).backgroundColor);
+  expect(await fill(june)).toBe(await fill(may));
+  await expect(page.locator('.usual-line')).toHaveCount(0);
   // Whole pounds to look at, the exact amount on hover and on keyboard focus.
   await expect(june.locator('.whole')).toHaveText('£960');
   const exact = june.locator('.exact');
@@ -361,7 +369,7 @@ test('each month: press a month, move a row out, see the figures change and the 
   await expect(cardHeading(page)).toHaveText('Tesco Stores');
 
   await select.selectOption({ label: "Use bucket's category (none)" });
-  await expect(june).toHaveAccessibleName('Jun 2026 £960.30, unusual');
+  await expect(june).toHaveAccessibleName('Jun 2026 £960.30, unusually high');
   await expect(summary(page)).toHaveText(before ?? '');
   expect(await readStore(page, 'overrides')).toHaveLength(0);
 
