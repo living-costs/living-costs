@@ -14,7 +14,7 @@ import { cmp } from '../order.js';
 /** @import {Child} from '../dom.js' */
 import { resumedBuckets } from '../buckets.js';
 import { prepareFiles, suggestAccounts, mapFiles, planImport, commitImport } from '../import.js';
-import { applyMapping, mappingProblems, keptColumns } from '../mapping.js';
+import { applyMapping, mappingProblems, keptColumns, droppedColumns } from '../mapping.js';
 import { formatMoney, currencyExponent } from '../money.js';
 import { parseDate, formatDate, formatLocalDate, formatMonth, monthStart, monthEnd } from '../dates.js';
 
@@ -27,8 +27,9 @@ import { parseDate, formatDate, formatLocalDate, formatMonth, monthStart, monthE
 /** @typedef {{from:string, to:string, fromError?:string, toError?:string}} PeriodInput */
 /**
  * `pickNotes` are the messages from picking the files, kept so that mapping them again starts clean.
+ * `dropped` says which saved columns an update couldn't keep.
  * @typedef {{step:Step, messages:string[], pickNotes:string[], prepared:PreparedFile[], choice:string, account:Account|null,
- *   updating:boolean, form:MappingForm, formErrors:string[], files:MappedFile[], skip:Map<string,Set<number>>,
+ *   updating:boolean, dropped:string[], form:MappingForm, formErrors:string[], files:MappedFile[], skip:Map<string,Set<number>>,
  *   periods:Map<string,PeriodInput>, planned:PlannedFile[], plan:ImportPlan|null,
  *   decisions:Map<string,'same'|'both'>, plannedAt:number}} Flow
  */
@@ -47,7 +48,7 @@ function blankForm() {
 /** @returns {Flow} */
 function fresh() {
   return {
-    step: 'pick', messages: [], pickNotes: [], prepared: [], choice: '', account: null, updating: false, form: blankForm(), formErrors: [],
+    step: 'pick', messages: [], pickNotes: [], prepared: [], choice: '', account: null, updating: false, dropped: [], form: blankForm(), formErrors: [],
     files: [], skip: new Map(), periods: new Map(), planned: [], plan: null, decisions: new Map(), plannedAt: -1,
   };
 }
@@ -320,6 +321,7 @@ function startUpdate(app, account, mapping) {
     name, currency, kind: MAPPED_KINDS.find((k) => k === account.kind) ?? 'bank',
     ...keptColumns(mapping, flow.prepared[0].header),
   };
+  flow.dropped = droppedColumns(mapping, flow.prepared[0].header);
   flow.formErrors = [];
   go(app, 'mapping');
 }
@@ -337,6 +339,9 @@ function onChangeColumns(app) {
   else go(app, 'mapping');
 }
 
+/** Added to the message when an update ends with nothing to import. */
+const unsavedNote = () => (flow.updating ? " The new columns weren't saved." : '');
+
 /**
  * Map the files with the account's mapping, then go to problems or the covered period.
  * @param {App} app
@@ -347,7 +352,7 @@ function mapAndContinue(app, account) {
   const { files, refused } = mapFiles(account, flow.prepared);
   const notes = refused.map((r) => `"${r.name}" can't be imported: ${r.reason}.`);
   if (files.length === 0) {
-    restart(app, [...flow.messages, ...notes, 'No files are left to import.']);
+    restart(app, [...flow.messages, ...notes, `No files are left to import.${unsavedNote()}`]);
     return;
   }
   flow.messages = [...flow.messages, ...notes];
@@ -450,6 +455,7 @@ function renderMapping(root, app) {
       ? `Choose the columns to use from ${first.name}. They replace the ones saved for ${f.name} when you import.`
       : `Tell the app how to read ${first.name}. This is saved with the account.`),
     errors,
+    flow.updating && flow.dropped.length ? h('div', { class: 'banner' }, ...flow.dropped.map((d) => h('p', null, d))) : null,
     flow.updating ? null : field('Account name', h('input', {
       type: 'text', value: f.name, autocomplete: 'off', 'data-focus-key': 'map-name',
       onInput: (/** @type {Event} */ e) => { f.name = /** @type {HTMLInputElement} */ (e.target).value; },
@@ -584,7 +590,7 @@ function onSkip(app) {
 function toPeriod(app) {
   const kept = flow.files.filter((f) => f.mapped.length > 0);
   if (kept.length === 0) {
-    restart(app, [...flow.messages, 'No rows are left to import.']);
+    restart(app, [...flow.messages, `No rows are left to import.${unsavedNote()}`]);
     return;
   }
   const dropped = flow.files.filter((f) => f.mapped.length === 0);

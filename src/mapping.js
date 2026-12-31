@@ -98,6 +98,31 @@ export function keptColumns(mapping, header) {
   };
 }
 
+/**
+ * One sentence for each saved column that `keptColumns` leaves out, in the order of the form.
+ * @param {Mapping} mapping
+ * @param {string[]} header
+ * @returns {string[]}
+ */
+export function droppedColumns(mapping, header) {
+  const names = header.map(norm);
+  const a = mapping.amount;
+  /** @type {[string, string|undefined][]} */
+  const saved = [
+    ['Date', mapping.dateColumn], ['Description', mapping.descriptionColumn],
+    ['Type', mapping.typeColumn], ['Account number', mapping.accountIdColumn],
+  ];
+  if ('single' in a) saved.push(['Amount', a.single]);
+  else saved.push(['Debit', a.debit], ['Credit', a.credit]);
+  return saved.flatMap(([label, col]) => {
+    if (col === undefined) return [];
+    const count = names.filter((n) => n === norm(col)).length;
+    if (count === 1) return [];
+    const why = count === 0 ? "isn't in this file" : 'appears more than once in this file';
+    return [`The saved ${label} column, "${col}", ${why}.`];
+  });
+}
+
 /** @param {number} n */
 const noNegZero = (n) => (n === 0 ? 0 : n);
 
