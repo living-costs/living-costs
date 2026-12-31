@@ -353,9 +353,10 @@ test('warns when the columns do not match the chosen account', async ({ page }) 
 
   await page.getByRole('button', { name: 'Choose again' }).click();
   await chooseAccount(page, { existing: 'Bank B joint' });
-  await page.getByRole('button', { name: 'Import anyway' }).click();
-  await expect(page.getByText('"card.csv" can\'t be imported: Missing column: Date')).toBeVisible();
-  await expect(page.getByText('No files are left to import.')).toBeVisible();
+  // The import could only be refused, so it isn't offered.
+  await expect(page.getByText('Missing column: Date.')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Import anyway' })).toHaveCount(0);
+  await page.getByRole('button', { name: 'Cancel' }).click();
   await expect(stepHeading(page, 'Choose files')).toBeVisible();
   await expect(await batchRow(page, 'card.csv')).toHaveCount(0);
 });

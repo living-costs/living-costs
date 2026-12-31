@@ -63,6 +63,41 @@ export function mappingProblems(mapping, header) {
   return problems;
 }
 
+/**
+ * Column choices for the mapping form. '' means not chosen.
+ * @typedef {{amountStyle:'single'|'split',signFlipped:boolean,dateColumn:string,descriptionColumn:string,
+ *   typeColumn:string,accountIdColumn:string,amountColumn:string,debitColumn:string,creditColumn:string}} ColumnChoices
+ */
+
+/**
+ * What a saved mapping still fits in a new header, to start the mapping form from. A column that
+ * is missing or appears twice is left for the user to choose. Names are the header's own text.
+ * @param {Mapping} mapping
+ * @param {string[]} header
+ * @returns {ColumnChoices}
+ */
+export function keptColumns(mapping, header) {
+  /** @param {string|undefined} col */
+  const kept = (col) => {
+    if (col === undefined) return '';
+    const found = header.filter((name) => norm(name) === norm(col));
+    return found.length === 1 ? found[0] : '';
+  };
+  const a = mapping.amount;
+  const single = 'single' in a;
+  return {
+    amountStyle: single ? 'single' : 'split',
+    signFlipped: single && a.signFlipped,
+    dateColumn: kept(mapping.dateColumn),
+    descriptionColumn: kept(mapping.descriptionColumn),
+    typeColumn: kept(mapping.typeColumn),
+    accountIdColumn: kept(mapping.accountIdColumn),
+    amountColumn: single ? kept(a.single) : '',
+    debitColumn: single ? '' : kept(a.debit),
+    creditColumn: single ? '' : kept(a.credit),
+  };
+}
+
 /** @param {number} n */
 const noNegZero = (n) => (n === 0 ? 0 : n);
 

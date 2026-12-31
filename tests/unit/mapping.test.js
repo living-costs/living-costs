@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { headerSignature, missingColumns, applyMapping, mappingProblems } from '../../src/mapping.js';
+import { headerSignature, missingColumns, applyMapping, mappingProblems, keptColumns } from '../../src/mapping.js';
 import { parseCsv } from '../../src/csv.js';
 
 /** @import {Mapping} from '../../src/types.js' */
@@ -153,4 +153,38 @@ test('mappingProblems lists missing and duplicated mapped columns, once each', (
   assert.deepEqual(mappingProblems(dc, header), []);
   assert.deepEqual(mappingProblems(dc, ['Date', 'Debit', 'debit ', 'Credit', 'Account', 'Type']),
     ['Missing column: Details', 'Column appears twice: Debit']);
+});
+
+const NEW_HEADER = ['Transaction Date', 'Transaction Type', 'Transaction Description', 'Debit Amount', 'Credit Amount', 'Balance'];
+/** @type {Mapping} */
+const signed = {
+  headerSignature: 'transaction date,transaction type,transaction description,amount,balance',
+  dateColumn: 'Transaction Date', dateFormat: 'DD/MM/YYYY', descriptionColumn: 'Transaction Description',
+  typeColumn: 'Transaction Type', amount: { single: 'Amount', signFlipped: true },
+};
+
+test('keptColumns keeps what is still in the file and leaves the rest to choose', () => {
+  assert.deepEqual(keptColumns(signed, NEW_HEADER), {
+    amountStyle: 'single', signFlipped: true,
+    dateColumn: 'Transaction Date', descriptionColumn: 'Transaction Description',
+    typeColumn: 'Transaction Type', accountIdColumn: '',
+    amountColumn: '', debitColumn: '', creditColumn: '',
+  });
+});
+
+test('keptColumns keeps debit and credit columns, and drops a missing account number column', () => {
+  const kept = keptColumns(dc, ['Date', 'Details', 'Type', 'Debit', 'Credit']);
+  assert.equal(kept.amountStyle, 'split');
+  assert.equal(kept.signFlipped, false);
+  assert.equal(kept.debitColumn, 'Debit');
+  assert.equal(kept.creditColumn, 'Credit');
+  assert.equal(kept.amountColumn, '');
+  assert.equal(kept.accountIdColumn, '');
+});
+
+test("keptColumns uses the file's spelling, and leaves out a column that appears twice", () => {
+  const kept = keptColumns(dc, [' DATE', 'details', 'Type', 'Type', 'Debit', 'Credit', 'Account']);
+  assert.equal(kept.dateColumn, ' DATE');
+  assert.equal(kept.descriptionColumn, 'details');
+  assert.equal(kept.typeColumn, '');
 });

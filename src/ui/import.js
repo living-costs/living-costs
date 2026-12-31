@@ -14,7 +14,7 @@ import { cmp } from '../order.js';
 /** @import {Child} from '../dom.js' */
 import { resumedBuckets } from '../buckets.js';
 import { prepareFiles, suggestAccounts, mapFiles, planImport, commitImport } from '../import.js';
-import { applyMapping, mappingProblems } from '../mapping.js';
+import { applyMapping, mappingProblems, keptColumns } from '../mapping.js';
 import { formatMoney, currencyExponent } from '../money.js';
 import { parseDate, formatDate, formatLocalDate, formatMonth, monthStart, monthEnd } from '../dates.js';
 
@@ -26,8 +26,9 @@ import { parseDate, formatDate, formatLocalDate, formatMonth, monthStart, monthE
  */
 /** @typedef {{from:string, to:string, fromError?:string, toError?:string}} PeriodInput */
 /**
- * @typedef {{step:Step, messages:string[], prepared:PreparedFile[], choice:string, account:Account|null,
- *   form:MappingForm, formErrors:string[], files:MappedFile[], skip:Map<string,Set<number>>,
+ * `pickNotes` are the messages from picking the files, kept so that mapping them again starts clean.
+ * @typedef {{step:Step, messages:string[], pickNotes:string[], prepared:PreparedFile[], choice:string, account:Account|null,
+ *   updating:boolean, form:MappingForm, formErrors:string[], files:MappedFile[], skip:Map<string,Set<number>>,
  *   periods:Map<string,PeriodInput>, planned:PlannedFile[], plan:ImportPlan|null,
  *   decisions:Map<string,'same'|'both'>, plannedAt:number}} Flow
  */
@@ -46,7 +47,7 @@ function blankForm() {
 /** @returns {Flow} */
 function fresh() {
   return {
-    step: 'pick', messages: [], prepared: [], choice: '', account: null, form: blankForm(), formErrors: [],
+    step: 'pick', messages: [], pickNotes: [], prepared: [], choice: '', account: null, updating: false, form: blankForm(), formErrors: [],
     files: [], skip: new Map(), periods: new Map(), planned: [], plan: null, decisions: new Map(), plannedAt: -1,
   };
 }
@@ -215,6 +216,7 @@ async function onPick(app, picked) {
   }
   flow = fresh();
   flow.messages = notes;
+  flow.pickNotes = notes;
   flow.prepared = result.files;
   go(app, 'account');
 }
@@ -256,6 +258,7 @@ function renderAccount(root, app) {
 
 /** @param {App} app */
 function onAccountContinue(app) {
+  flow.updating = false;
   if (flow.choice === NEW) {
     flow.account = null;
     flow.form = blankForm();
@@ -280,21 +283,58 @@ function onAccountContinue(app) {
 }
 
 /**
+ * The file's columns differ from the saved ones: a changed format, or the wrong account.
  * @param {HTMLElement} root
  * @param {App} app
  */
 function renderMismatch(root, app) {
-  const name = flow.account?.name ?? '';
+  const account = /** @type {Account} */ (flow.account);
+  const mapping = /** @type {Mapping} */ (account.mapping);
+  const problems = mappingProblems(mapping, flow.prepared[0].header);
   put(root,
     stepHeading('Check the account'),
     messages(),
-    h('p', { class: 'banner' }, `These columns don't match ${name}'s saved setup.`),
-    h('p', null, 'The files may be for a different account. If you import anyway, files missing a column are refused.'),
+    h('div', { class: 'banner' },
+      h('p', null, `These columns don't match ${account.name}'s saved setup.`),
+      ...problems.map((p) => h('p', null, `${p}.`))),
+    h('p', null, 'If the bank has changed its file format, update the columns. If the files are for another account, choose again.'),
     h('div', { class: 'actions' },
-      button('Import anyway', () => { if (flow.account) mapAndContinue(app, flow.account); }, app),
+      button('Update columns', () => startUpdate(app, account, mapping), app),
+      // With a saved column missing or repeated, the import could only be refused.
+      problems.length ? null : button('Import anyway', () => mapAndContinue(app, account), app, { class: 'secondary' }),
       button('Choose again', () => go(app, 'account'), app, { class: 'secondary' }),
       cancelButton(app)),
   );
+}
+
+/**
+ * Open the column form for an account that already has columns, filled in with those that still fit.
+ * @param {App} app
+ * @param {Account} account
+ * @param {Mapping} mapping
+ */
+function startUpdate(app, account, mapping) {
+  const { name, currency } = account;
+  flow.updating = true;
+  flow.form = {
+    name, currency, kind: MAPPED_KINDS.find((k) => k === account.kind) ?? 'bank',
+    ...keptColumns(mapping, flow.prepared[0].header),
+  };
+  flow.formErrors = [];
+  go(app, 'mapping');
+}
+
+/**
+ * Back from Covered period to the columns, in case they are wrong. An account saved with columns
+ * gets the update form. Otherwise the setup form is still filled in.
+ * @param {App} app
+ */
+function onChangeColumns(app) {
+  const account = /** @type {Account} */ (flow.account);
+  flow.messages = flow.pickNotes;
+  const stored = app.store.state.accounts.find((a) => a.id === account.id);
+  if (stored?.mapping && account.mapping) startUpdate(app, account, account.mapping);
+  else go(app, 'mapping');
 }
 
 /**
@@ -404,15 +444,17 @@ function renderMapping(root, app) {
   refreshAmount();
   refreshPreview();
   put(root,
-    stepHeading('Set up columns'),
+    stepHeading(flow.updating ? 'Update columns' : 'Set up columns'),
     messages(),
-    help(`Tell the app how to read ${first.name}. This is saved with the account.`),
+    help(flow.updating
+      ? `Choose the columns to use from ${first.name}. They replace the ones saved for ${f.name} when you import.`
+      : `Tell the app how to read ${first.name}. This is saved with the account.`),
     errors,
-    field('Account name', h('input', {
+    flow.updating ? null : field('Account name', h('input', {
       type: 'text', value: f.name, autocomplete: 'off', 'data-focus-key': 'map-name',
       onInput: (/** @type {Event} */ e) => { f.name = /** @type {HTMLInputElement} */ (e.target).value; },
     })),
-    isPlaceholder ? null : field('Kind', h('select', {
+    isPlaceholder || flow.updating ? null : field('Kind', h('select', {
       'data-focus-key': 'map-kind',
       onChange: (/** @type {Event} */ e) => {
         const v = /** @type {HTMLSelectElement} */ (e.target).value;
@@ -420,7 +462,7 @@ function renderMapping(root, app) {
       },
     },
     ...MAPPED_KINDS.map((k) => h('option', { value: k, selected: f.kind === k }, ACCOUNT_KIND_LABELS[k])))),
-    field('Currency', h('input', {
+    flow.updating ? null : field('Currency', h('input', {
       type: 'text', value: f.currency, autocomplete: 'off', maxlength: '3', class: 'short', 'data-focus-key': 'map-currency',
       onInput: (/** @type {Event} */ e) => {
         f.currency = /** @type {HTMLInputElement} */ (e.target).value.trim().toUpperCase();
@@ -584,6 +626,7 @@ function renderPeriod(root, app) {
     }),
     h('div', { class: 'actions' },
       button('Continue', onPeriodContinue, app, { 'data-focus-key': 'import-continue' }),
+      button('Update columns', onChangeColumns, app, { class: 'secondary' }),
       cancelButton(app)),
   );
 }
@@ -685,10 +728,10 @@ function renderSummary(root, app) {
   const heading = stepHeading('Summary');
   const actions = h('div', { class: 'actions' });
   put(actions,
-    nothing
+    nothing && !flow.updating
       ? button('Done', () => restart(app), app, { 'data-focus-key': 'import-continue' })
-      : button('Import', () => onImport(app, actions, heading), app, { 'data-focus-key': 'import-continue', 'data-saves': true }),
-    nothing ? null : cancelButton(app));
+      : button(nothing ? 'Save columns' : 'Import', () => onImport(app, actions, heading), app, { 'data-focus-key': 'import-continue', 'data-saves': true }),
+    nothing && !flow.updating ? null : cancelButton(app));
   put(root,
     heading,
     messages(),
@@ -704,7 +747,8 @@ function renderSummary(root, app) {
 /**
  * The account to plan and commit against now. An existing account comes from the store, so a
  * stale snapshot never overwrites it; if it had no mapping, it takes the form's name, currency,
- * kind and mapping. A new account is the one built from the form.
+ * kind and mapping, and if its columns are being updated, it takes the form's mapping only. A new
+ * account is the one built from the form.
  * @param {App} app
  * @returns {Account|null} null when an existing account has since been removed
  */
@@ -713,8 +757,9 @@ function currentAccount(app) {
   if (flow.choice === NEW) return flowAccount;
   const stored = app.store.state.accounts.find((a) => a.id === flowAccount.id);
   if (!stored) return null;
-  if (stored.mapping) return stored;
   const { name, currency, kind, mapping } = flowAccount;
+  if (flow.updating && mapping) return { ...stored, mapping };
+  if (stored.mapping) return stored;
   return { ...stored, name, currency, kind, ...(mapping ? { mapping } : {}) };
 }
 
@@ -769,7 +814,9 @@ function onImport(app, scope, focusTo) {
     if (firstEver && batches.length > 0 && navigator.storage?.persist) navigator.storage.persist().catch(() => {});
     const rows = batches.reduce((n, b) => n + b.rowCount, 0);
     restart(app, [
-      `Imported ${plural(rows, 'row', 'rows')} from ${plural(batches.length, 'file', 'files')} into ${account.name}.`,
+      batches.length === 0
+        ? `Updated the columns for ${account.name}.`
+        : `Imported ${plural(rows, 'row', 'rows')} from ${plural(batches.length, 'file', 'files')} into ${account.name}.`,
       ...resumed.map((b) => `${shownName(b, app.tuning)} was marked Stopped and has charged again, so it counts again.`),
     ]);
   }, focusTo);
