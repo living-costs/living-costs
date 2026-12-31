@@ -24,6 +24,7 @@ Check the account
 - **Filled in from the saved setup:** every column that is still in the file exactly once, the amount style, and "Purchases are positive". Anything else is left for the user to choose. The app doesn't guess that Debit Amount and Credit Amount replace Amount.
 - **The preview** shows the first rows as they will be read, so a wrong sign can be seen before importing.
 - **Then the import carries on as usual.** The new columns replace the old ones when the import is saved. Cancelling leaves the old ones in place.
+- **Nothing new in the file:** if every row is already imported, the Summary offers **Save columns** in place of Done, so the new columns aren't lost. (Added while planning.)
 - **Import anyway** stays when every saved column is still in the file, for example when the bank only added a column. It's no longer offered when a saved column is missing or appears twice, because the import could only be refused.
 
 ## Behaviour to know about
