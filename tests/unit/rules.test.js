@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { emptyState, applyToState } from '../../src/changes.js';
-import { assignBuckets, mergeBuckets } from '../../src/buckets.js';
+import { assignBuckets, mergeBuckets, splitBucket } from '../../src/buckets.js';
 import { createAmountRule, resolveFlag, routeByRule } from '../../src/rules.js';
 
 let n = 0;
@@ -27,6 +27,7 @@ test('createAmountRule moves two rows, flags the 20 Oct extra, leaves -999', () 
   const rb = s.buckets.find((b) => b.id === rule.bucketId);
   assert.deepEqual(rb.keys, []);
   assert.equal(rb.displayName, 'Google One storage');
+  assert.equal(rb.ownName, true);
   assert.deepEqual(rb.exampleRawTexts, ['PAYPAL PAYMENT']);
   const by = (id) => s.transactions.find((t) => t.id === id);
   assert.equal(by(rows[0].id).bucketId, rule.bucketId);
@@ -132,4 +133,17 @@ test('two merged rule buckets do not count each other', () => {
   const c = assignBuckets(s, [txn('2026-11-09', -999)]);
   assert.equal(c.put.transactions[0].bucketId, r1.bucketId);
   assert.equal(c.put.transactions[0].flaggedRuleId, undefined);
+});
+
+test('splitting out a merged amount rule takes the rule with it', () => {
+  const { s, src } = setup();
+  applyToState(s, assignBuckets(s, [txn('2026-10-02', -500, 'GREENGROCER')]));
+  const grocer = s.buckets.find((b) => b.keys.includes('GREENGROCER'));
+  applyToState(s, mergeBuckets(s, grocer.id, [s.rules[0].bucketId], { displayName: 'GREENGROCER' }));
+  const { changes, newBucketId } = splitBucket(s, grocer.id, ['PAYPAL PAYMENT']);
+  applyToState(s, changes);
+  assert.equal(s.rules[0].bucketId, newBucketId);
+  assert.deepEqual(s.buckets.find((b) => b.id === newBucketId).keys, []);
+  assert.deepEqual(s.buckets.find((b) => b.id === src.id).keys, ['PAYPAL PAYMENT']);
+  assert.equal(assignBuckets(s, [txn('2026-11-08', -299)]).put.transactions[0].bucketId, newBucketId);
 });

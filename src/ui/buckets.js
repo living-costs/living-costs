@@ -10,18 +10,22 @@
 
 /** @import {App} from '../main.js' */
 /** @import {Bucket, Category, Transaction} from '../types.js' */
+/** @import {MergeDraft} from './merge-dialog.js' */
+/** @import {SplitDraft} from './split-bucket-dialog.js' */
 import { h } from '../dom.js';
 import { shownName } from '../bucket-name.js';
 import { countedTransactions } from '../progress.js';
-import { mergeBuckets, setBucketCategory } from '../buckets.js';
+import { bucketDescriptions, renameBucket, setBucketCategory } from '../buckets.js';
 import { sortedCategories } from '../categories.js';
 import { formatMoney, currenciesOf, soleCurrency } from '../money.js';
 import { cmp, compareNames } from '../order.js';
 import { analysisWindow } from '../coverage.js';
 import { formatMonth } from '../dates.js';
 import { whileSaving, queueSave } from './saving.js';
-import { field, focusKey, keyed, plural, selectBox, valueOf, showModalWhenConnected } from './form.js';
+import { field, focusKey, keyed, plural, selectBox, valueOf } from './form.js';
 import { bucketSuggestions } from '../suggest.js';
+import { appendMergeDialog } from './merge-dialog.js';
+import { appendSplitBucketDialog } from './split-bucket-dialog.js';
 import { renderTransactionList } from './transactions.js';
 import { showing, back } from './subview.js';
 import { categoryMatcher, isValidFilter } from '../category-filter.js';
@@ -30,7 +34,6 @@ import { categoryFilterField } from './category-filter.js';
 /** @typedef {'total'|'name'|'count'} SortKey */
 /** @typedef {'ascending'|'descending'} SortDir */
 /** @typedef {'all'|'uncategorised'|'suggested'} Show */
-/** @typedef {{survivorId: string, categoryId: string}} MergeDraft */
 /**
  * One row: the bucket, how many counted transactions it has, and the one currency they use
  * (null when there are none or several). `sum` is their signed minor sum, and is 0 when they
@@ -67,6 +70,10 @@ const ui = {
   merge: null,
   /** @type {string|null} the bucket opened for drill-in */
   drillId: null,
+  /** @type {{value: string, error: string}|null} the open bucket's Rename form, when it is showing */
+  rename: null,
+  /** @type {SplitDraft|null} the open bucket's Split bucket dialog, when it is showing */
+  split: null,
   /** @type {string|null} the bucket whose dropdown shows in place of its suggestion */
   choosing: null,
 };
@@ -76,8 +83,15 @@ const ui = {
  * store change do not call this, so they stay in the bucket.
  */
 export function reset() {
-  ui.drillId = null;
+  closeBucket();
   ui.choosing = null;
+}
+
+/** Forget the open bucket and anything half done in it. */
+function closeBucket() {
+  ui.drillId = null;
+  ui.rename = null;
+  ui.split = null;
 }
 
 /** @param {string} id */
@@ -102,8 +116,8 @@ export function render(root, app) {
   const state = app.store.state;
   const ids = new Set(state.buckets.map((b) => b.id));
   for (const id of ui.selected) if (!ids.has(id)) ui.selected.delete(id);
-  if (ui.drillId && !ids.has(ui.drillId)) ui.drillId = null;
-  if (ui.merge && (ui.selected.size < 2 || !ui.selected.has(ui.merge.survivorId))) ui.merge = null;
+  if (ui.drillId && !ids.has(ui.drillId)) closeBucket();
+  if (ui.merge && (ui.selected.size < 2 || !ui.selected.has(ui.merge.nameFrom))) ui.merge = null;
 
   const titlebar = h('div', { class: 'titlebar' }, h('h2', { tabindex: '-1' }, 'Buckets'));
   root.append(titlebar);
@@ -148,7 +162,7 @@ export function render(root, app) {
     results,
     bar.el));
   update();
-  if (ui.merge) appendMergeDialog(root, app, ui.merge, rows, cats);
+  if (ui.merge) showMergeDialog(root, app, ui.merge, rows);
 }
 
 /**
@@ -441,117 +455,152 @@ function startMerge(app) {
   const largest = single.length === 0 ? rows[0]
     : single.reduce((best, r) => (Math.abs(r.sum) > Math.abs(best.sum) ? r : best));
   const withCategory = [largest, ...rows].find((r) => isCategorised(app, r.bucket));
-  ui.merge = { survivorId: largest.bucket.id, categoryId: withCategory?.bucket.categoryId ?? '' };
+  ui.merge = { nameFrom: largest.bucket.id, categoryId: withCategory?.bucket.categoryId ?? '' };
   app.rerender();
-  focusKey(`merge-name-${largest.bucket.id}`);
 }
 
 /**
- * Append the merge dialog to `root` and show it.
+ * The merge dialog for the ticked buckets, in the order of `rows`.
  * @param {HTMLElement} root
  * @param {App} app
  * @param {MergeDraft} d
  * @param {Row[]} rows
- * @param {Category[]} cats
  */
-function appendMergeDialog(root, app, d, rows, cats) {
-  const dialog = mergeDialog(app, d, rows.filter((r) => ui.selected.has(r.bucket.id)), cats);
-  root.append(dialog);
-  showModalWhenConnected(dialog);
-}
-
-/**
- * Name to keep (a radio per selected bucket) and Category (the selected buckets' categories,
- * in category order, plus None), then Merge or Cancel.
- * @param {App} app
- * @param {MergeDraft} d
- * @param {Row[]} chosen the selected buckets' rows
- * @param {Category[]} cats
- * @returns {HTMLElement}
- */
-function mergeDialog(app, d, chosen, cats) {
-  let merged = false;
-  const used = new Set(chosen.map((r) => r.bucket.categoryId));
-  const offered = cats.filter((c) => used.has(c.id));
-  if (d.categoryId && !offered.some((c) => c.id === d.categoryId)) d.categoryId = '';
-
-  const dialog = h('dialog', {
-    'aria-labelledby': 'merge-heading', 'aria-describedby': 'merge-about',
-    // Escape and Cancel both end here. A merge sets `merged` first, so this does nothing then.
-    onClose: () => {
-      if (merged || ui.merge !== d) return;
+function showMergeDialog(root, app, d, rows) {
+  const selected = new Set(ui.selected);
+  appendMergeDialog(root, app, {
+    draft: d,
+    buckets: rows.map((r) => r.bucket).filter((b) => selected.has(b.id)),
+    onCancel: () => {
       ui.merge = null;
       app.rerender();
       focusKey('buckets-merge');
     },
-  });
-  const mergeButton = h('button', { type: 'submit', 'data-saves': true, 'data-focus-key': 'merge-confirm' }, 'Merge');
-  const save = () => whileSaving(dialog, async () => {
-    const survivorId = d.survivorId;
-    const others = chosen.map((r) => r.bucket.id).filter((id) => id !== survivorId);
-    const survivor = chosen.find((r) => r.bucket.id === survivorId)?.bucket;
-    if (!survivor) return;
-    const changes = mergeBuckets(app.store.state, survivorId, others,
-      { displayName: survivor.displayName, categoryId: d.categoryId === '' ? undefined : d.categoryId });
-    const selected = new Set(ui.selected);
-    merged = true;
-    ui.merge = null;
-    ui.selected.clear();
-    /** @type {HTMLDialogElement} */ (dialog).close();
-    focusKey(nameKey(survivorId));
-    try {
-      await app.store.apply(changes);
-    } catch (err) {
-      // Nothing was saved: show the dialog again with the same choices.
+    onSaving: (survivorId) => {
+      ui.merge = null;
+      ui.selected.clear();
+      focusKey(nameKey(survivorId));
+    },
+    onFailed: () => {
       for (const id of selected) ui.selected.add(id);
       ui.merge = d;
       app.rerender();
-      throw err;
-    }
-  }, mergeButton);
-
-  dialog.append(
-    h('h3', { id: 'merge-heading' }, 'Merge buckets'),
-    h('p', { id: 'merge-about' }, `${plural(chosen.length, 'bucket', 'buckets')} become one. Their texts and transactions move to it.`),
-    h('form', {
-      novalidate: true,
-      onSubmit: (/** @type {Event} */ e) => { e.preventDefault(); save(); },
     },
-    h('fieldset', null, h('legend', null, 'Name to keep'),
-      ...chosen.map((r) => h('label', { class: 'choice' },
-        h('input', {
-          type: 'radio', name: 'merge-name', value: r.bucket.id, checked: r.bucket.id === d.survivorId,
-          'data-focus-key': `merge-name-${r.bucket.id}`,
-          onChange: () => { d.survivorId = r.bucket.id; },
-        }),
-        h('span', { class: 'raw' }, shownName(r.bucket, app.tuning))))),
-    field('Category', h('select', {
-      'data-focus-key': 'merge-category',
-      onChange: (/** @type {Event} */ e) => { d.categoryId = valueOf(e); },
-    },
-    ...offered.map((c) => h('option', { value: c.id, selected: c.id === d.categoryId }, c.name)),
-    h('option', { value: '', selected: d.categoryId === '' }, 'None'))),
-    h('div', { class: 'actions' },
-      mergeButton,
-      h('button', { type: 'button', class: 'secondary', onClick: () => /** @type {HTMLDialogElement} */ (dialog).close() }, 'Cancel'))));
-  return dialog;
+  });
 }
 
 /**
- * One bucket's transactions, with search, and Back to buckets beside its name. Browser back does
- * the same.
+ * One bucket's transactions, with search, and beside its name Rename, Split bucket… (when it holds
+ * more than one description) and Back to buckets. Browser back does the same as Back to buckets.
  * @param {HTMLElement} root
  * @param {App} app
  * @param {Bucket} b
  */
 function drillIn(root, app, b) {
+  const name = shownName(b, app.tuning);
   root.append(h('div', { class: 'view-heading' },
-    h('h3', { tabindex: '-1', 'data-focus-key': 'bucket-heading' }, shownName(b, app.tuning)),
+    h('h3', { tabindex: '-1', 'data-focus-key': 'bucket-heading' }, name),
+    ui.rename ? null : h('button', {
+      type: 'button', class: 'link', 'data-focus-key': 'bucket-rename',
+      onClick: () => {
+        ui.rename = { value: name, error: '' };
+        app.rerender();
+        focusKey('bucket-rename-input');
+      },
+    }, 'Rename'),
+    // Not while renaming: a split leaves the bucket, which would lose the typed name.
+    !ui.rename && bucketDescriptions(app.store.state, b.id).length > 1 ? h('button', {
+      type: 'button', class: 'link', 'data-focus-key': 'bucket-split',
+      onClick: () => {
+        ui.split = { keys: new Set(), error: '' };
+        app.rerender();
+      },
+    }, 'Split bucket…') : null,
     h('button', { type: 'button', class: 'secondary', 'data-focus-key': 'bucket-back', onClick: back }, 'Back to buckets')));
+  if (ui.rename) root.append(renameForm(app, b, ui.rename));
   renderTransactionList(root, app, { bucketId: b.id });
+  if (ui.split) showSplitDialog(root, app, b, ui.split);
   showing(() => {
-    ui.drillId = null;
+    closeBucket();
     app.rerender();
     focusKey(nameKey(b.id));
   });
+}
+
+/**
+ * The Split bucket dialog. After a split, the list shows with focus on the new bucket, ready to
+ * recategorise. A search or filter that would hide it is cleared.
+ * @param {HTMLElement} root
+ * @param {App} app
+ * @param {Bucket} b
+ * @param {SplitDraft} d
+ */
+function showSplitDialog(root, app, b, d) {
+  appendSplitBucketDialog(root, app, {
+    draft: d, bucket: b,
+    onCancel: () => {
+      ui.split = null;
+      app.rerender();
+      focusKey('bucket-split');
+    },
+    onSaving: closeBucket,
+    onSaved: (id) => {
+      if (!keyed(nameKey(id))) {
+        Object.assign(ui, { query: '', show: 'all', category: '' });
+        app.rerender();
+      }
+      focusKey(nameKey(id));
+    },
+    onFailed: () => {
+      Object.assign(ui, { drillId: b.id, split: d });
+      app.rerender();
+    },
+  });
+}
+
+/**
+ * The bucket's new name, with Save and Cancel.
+ * @param {App} app
+ * @param {Bucket} b
+ * @param {{value: string, error: string}} d
+ * @returns {HTMLElement}
+ */
+function renameForm(app, b, d) {
+  const close = () => {
+    ui.rename = null;
+    app.rerender();
+    focusKey('bucket-rename');
+  };
+  const errorId = 'bucket-rename-error';
+  const input = h('input', {
+    type: 'text', class: 'name-input', value: d.value, autocomplete: 'off',
+    'aria-label': `New name for ${shownName(b, app.tuning)}`, 'data-focus-key': 'bucket-rename-input',
+    'aria-invalid': d.error ? 'true' : null, 'aria-describedby': d.error ? errorId : null,
+    onInput: (/** @type {Event} */ e) => { d.value = valueOf(e); },
+    onKeydown: (/** @type {KeyboardEvent} */ e) => { if (e.key === 'Escape') close(); },
+  });
+  const form = h('form', {
+    class: 'inline-form', novalidate: true,
+    onSubmit: (/** @type {Event} */ e) => {
+      e.preventDefault();
+      whileSaving(form, async () => {
+        const result = renameBucket(app.store.state, b.id, d.value, app.tuning);
+        if (result && 'error' in result) {
+          d.error = result.error;
+          app.rerender();
+          focusKey('bucket-rename-input');
+          return;
+        }
+        // Close the form only once the save is accepted, so a failed save keeps the typed name.
+        if (result) await app.store.apply(result);
+        close();
+      }, input);
+    },
+  },
+  input,
+  d.error ? h('p', { class: 'error', id: errorId }, d.error) : null,
+  h('div', { class: 'row-actions' },
+    h('button', { type: 'submit', 'data-saves': true }, 'Save'),
+    h('button', { type: 'button', class: 'secondary', onClick: close }, 'Cancel')));
+  return form;
 }

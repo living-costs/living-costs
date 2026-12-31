@@ -12,6 +12,15 @@ test('statement text is shown in ordinary case', () => {
   assert.equal(show('CAFÉ ÉTOILE'), 'Café Étoile');
 });
 
+test('a name marked as typed is shown as typed, even if it is statement text or repeats itself', () => {
+  const typed = (/** @type {string} */ displayName, exampleRawTexts = [displayName]) =>
+    ({ displayName, keys: [displayName], exampleRawTexts, ownName: /** @type {const} */ (true) });
+  assert.equal(shownName(typed('LIDL'), tuning), 'LIDL');
+  assert.equal(shownText('LIDL', typed('LIDL'), tuning), 'LIDL');
+  const twice = 'EXAMPLE BAKERY'.padEnd(22) + 'EXAMPLE BAKERY';
+  assert.equal(shownName(typed('EXAMPLE BAKERY EXAMPLE BAKERY', [twice]), tuning), 'EXAMPLE BAKERY EXAMPLE BAKERY');
+});
+
 test('some words stay in capitals', () => {
   assert.equal(show('HMRC PAYE'), 'HMRC Paye');
   assert.equal(show('DVLA VEHICLE TAX'), 'DVLA Vehicle Tax');

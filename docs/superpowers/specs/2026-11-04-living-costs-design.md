@@ -205,7 +205,7 @@ Each card shows:
 - **Its months as bars**, labelled in whole pounds, with the exact amount on hover, on focus and for screen readers. Pressing a month lists its transactions with Counts as. All the bucket's accounts share one scale. A month not covered is dashed, one more than `unusualMonthPercent` from its account's median says High or Low above the amount (nothing is marked when the median is £0), and one where the money went the other way shows its amount over an outlined stub. Opened categories use the same bars, and a Variable one has a faint line at each account's median month.
 - Up to three raw example rows. Text that only repeats the bucket's name is left out.
 - **What is this for?** Every category as a button, each once, in groups taken from its kind and budget type: Variable, Annual, Fixed and One-off spending, Cards not itemised, Savings, Income and contributions, and Not counted. Keys 1–9 and 0 cover the first ten categories, which come first in their groups. The rest are by name. A suggestion shows here with Accept, and is highlighted in the list. All the default categories fit in a 1280 × 800 window without scrolling.
-- **Looks related:** up to `relatedMaxShown` other buckets, categorised or not, that share a whole word of at least `relatedMinWordLength` letters with this bucket, each with "Merge into this". This is plain word matching, not fuzzy matching. Common words in `relatedStopWords` are excluded.
+- **Looks related:** up to `relatedMaxShown` other buckets, categorised or not, that share a whole word of at least `relatedMinWordLength` letters with this bucket, each with "Merge into this…", which opens the merge dialog (see All buckets). This is plain word matching, not fuzzy matching. Common words in `relatedStopWords` are excluded.
 - **Unusual amounts:** transactions above `unusualMultiple` × the bucket's median that are also at least `unusualMinMajor` major currency units. Each offers "Move to another category…" or "It's normal".
 - **Repeating amounts:** shown when a bucket mixes amounts and one exact amount repeats at least `repeatingMinCount` times at a regular interval, for example "£2.99, 12 times, monthly". "Make this its own bucket" creates an amount rule (see below). This is mainly for masked buckets such as `PAYPAL PAYMENT`.
 - **Flagged rows** from amount rules (see below), waiting for confirmation.
@@ -215,7 +215,9 @@ Each card shows:
 A searchable, sortable list of every bucket. Show narrows it to uncategorised buckets, or to those with a suggested category. This list also covers `CLAUDE.md`'s "simple list of uncategorised items".
 
 - **Uses:** working through the long tail, changing a category later, and merging buckets the card didn't link. For example, `AMAZON.CO.UK` and `AMZNMKTPLACE` share no word.
-- **Merging:** select buckets, choose "Merge…" in the bar that appears at the bottom of the window, then pick the name and category to keep. Merged keys and rules point to the surviving bucket. Overrides survive.
+- **Merging:** select buckets, choose "Merge…" in the bar that appears at the bottom of the window, then pick the name and category to keep. The dialog says a merge can't be undone, and focus starts on Cancel. Merged keys and rules point to the surviving bucket. Overrides survive.
+- **Splitting:** an opened bucket that holds more than one description (normalised statement text) has "Split bucket…". The ticked descriptions move to one new bucket, with their transactions, keys and amount rules. Both keep the category. The new bucket is named after its largest description.
+- **Renaming:** an opened bucket has Rename. Imports and search still use the bank's text. A typed name is always shown as typed.
 - **Suggestions** show in the Category column in place of the dropdown, with Accept, and Choose another, which brings the dropdown back.
 - **Drilling in:** opening a bucket shows its transactions.
 

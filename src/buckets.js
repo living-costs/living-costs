@@ -1,7 +1,15 @@
 /** @import {State, Changes, Transaction, Bucket, Account} from './types.js' */
+/** @import {ShowTuning} from './bucket-name.js' */
 import { normalise } from './normalise.js';
 import { routeByRule, byDate, addExample } from './rules.js';
 import { periodKey } from './dates.js';
+import { shownName } from './bucket-name.js';
+import { cmp } from './order.js';
+
+/**
+ * One normalised statement text in a bucket, with its transactions there and up to 5 raw examples.
+ * @typedef {{key: string, count: number, exampleRawTexts: string[]}} Description
+ */
 
 /**
  * @param {State} state
@@ -76,13 +84,25 @@ export function assignBuckets(state, incoming) {
 }
 
 /**
+ * Texts with one the name comes from first, so it isn't lost when examples are capped. Without it,
+ * a name the bank repeats would show twice (see plainName in bucket-name.js).
+ * @param {string[]} texts
+ * @param {string} displayName
+ * @returns {string[]}
+ */
+function nameFirst(texts, displayName) {
+  const source = texts.find((raw) => normalise(raw) === displayName);
+  return source === undefined ? texts : [source, ...texts.filter((raw) => raw !== source)];
+}
+
+/**
  * @param {State} state
  * @param {string} survivorId
  * @param {string[]} mergedIds
- * @param {{displayName:string,categoryId?:string}} opts
+ * @param {{displayName:string,ownName?:true,categoryId?:string}} opts `ownName` when the kept name has it
  * @returns {Changes}
  */
-export function mergeBuckets(state, survivorId, mergedIds, { displayName, categoryId }) {
+export function mergeBuckets(state, survivorId, mergedIds, { displayName, ownName, categoryId }) {
   const survivor = state.buckets.find((b) => b.id === survivorId);
   if (!survivor) throw new Error(`Unknown bucket ${survivorId}`);
   const merged = new Set(mergedIds);
@@ -95,7 +115,8 @@ export function mergeBuckets(state, survivorId, mergedIds, { displayName, catego
     for (const e of b.exampleRawTexts) if (!examples.includes(e)) examples.push(e);
   }
   /** @type {Bucket} */
-  const next = { id: survivor.id, keys, displayName, exampleRawTexts: examples.slice(0, 5) };
+  const next = { id: survivor.id, keys, displayName, exampleRawTexts: nameFirst(examples, displayName).slice(0, 5) };
+  if (ownName) next.ownName = true;
   if (categoryId !== undefined) next.categoryId = categoryId;
   const group = [survivor, ...mergedIds.filter((id) => id !== survivorId).map((id) => state.buckets.find((x) => x.id === id))];
   if (group.every((b) => b?.stoppedAfter)) {
@@ -116,6 +137,112 @@ export function mergeBuckets(state, survivorId, mergedIds, { displayName, catego
     if (accounts.length) changes.put.accounts = accounts;
   }
   return changes;
+}
+
+/** @param {Transaction} t */
+const keyOf = (t) => normalise(t.rawText, t.rawType);
+
+/**
+ * Up to 5 raw examples for a bucket holding these transactions: one its name comes from, then the
+ * oldest.
+ * @param {Transaction[]} txns
+ * @param {string} displayName
+ * @returns {string[]}
+ */
+const examplesOf = (txns, displayName) =>
+  nameFirst([...new Set(byDate(txns).map((t) => t.rawText))], displayName).slice(0, 5);
+
+/**
+ * The descriptions in a bucket, most transactions first. They come from its keys, the amount rules
+ * that point to it, and its transactions. A key can belong to another bucket, when an amount rule
+ * or a normaliser change put the transactions here.
+ * @param {State} state
+ * @param {string} bucketId
+ * @returns {Description[]}
+ */
+export function bucketDescriptions(state, bucketId) {
+  const bucket = state.buckets.find((b) => b.id === bucketId);
+  if (!bucket) throw new Error(`Unknown bucket ${bucketId}`);
+  /** @type {Map<string, Transaction[]>} */
+  const byKey = new Map(bucket.keys.map((k) => [k, []]));
+  for (const r of state.rules) if (r.bucketId === bucketId && !byKey.has(r.pattern)) byKey.set(r.pattern, []);
+  for (const t of state.transactions) {
+    if (t.bucketId !== bucketId) continue;
+    const key = keyOf(t);
+    const list = byKey.get(key);
+    if (list) list.push(t); else byKey.set(key, [t]);
+  }
+  return [...byKey].map(([key, txns]) => ({ key, count: txns.length, exampleRawTexts: examplesOf(txns, key) }))
+    .sort((a, b) => b.count - a.count || cmp(a.key, b.key));
+}
+
+/**
+ * Move some of a bucket's descriptions to one new bucket: their transactions, the keys this bucket
+ * owns, and its amount rules for them. Both keep the category and any Stopped mark. The new bucket
+ * is named after its largest description, and so is the original if its name was a description that
+ * moved. A name the user typed stays on the original.
+ * @param {State} state
+ * @param {string} bucketId
+ * @param {string[]} keys at least one of the bucket's descriptions, and not all
+ * @returns {{changes: Changes, newBucketId: string}}
+ */
+export function splitBucket(state, bucketId, keys) {
+  const bucket = state.buckets.find((b) => b.id === bucketId);
+  if (!bucket) throw new Error(`Unknown bucket ${bucketId}`);
+  const moving = new Set(keys);
+  const descriptions = bucketDescriptions(state, bucketId);
+  const goes = descriptions.filter((d) => moving.has(d.key));
+  const stays = descriptions.filter((d) => !moving.has(d.key));
+  if (goes.length === 0 || stays.length === 0 || goes.length !== moving.size) throw new Error('Split some of the descriptions, not all');
+
+  const newBucketId = crypto.randomUUID();
+  const txns = state.transactions.filter((t) => t.bucketId === bucketId);
+  const transactions = txns.filter((t) => moving.has(keyOf(t))).map((t) => ({ ...t, bucketId: newBucketId }));
+  const rules = state.rules.filter((r) => r.bucketId === bucketId && moving.has(r.pattern)).map((r) => ({ ...r, bucketId: newBucketId }));
+  const keptName = !bucket.ownName && moving.has(bucket.displayName) ? stays[0].key : bucket.displayName;
+  /** @type {Bucket} */
+  const kept = {
+    ...bucket,
+    keys: bucket.keys.filter((k) => !moving.has(k)),
+    displayName: keptName,
+    exampleRawTexts: examplesOf(txns.filter((t) => !moving.has(keyOf(t))), keptName),
+  };
+  const { ownName: _own, ...rest } = bucket;
+  /** @type {Bucket} */
+  const made = {
+    ...rest,
+    id: newBucketId,
+    keys: bucket.keys.filter((k) => moving.has(k)),
+    displayName: goes[0].key,
+    exampleRawTexts: examplesOf(transactions, goes[0].key),
+  };
+  return {
+    newBucketId,
+    changes: {
+      put: {
+        buckets: [kept, made],
+        ...(transactions.length ? { transactions } : {}),
+        ...(rules.length ? { rules } : {}),
+      },
+    },
+  };
+}
+
+/**
+ * Rename a bucket. Null means the name is the one already shown, so there is nothing to store.
+ * @param {State} state
+ * @param {string} bucketId
+ * @param {string} name
+ * @param {ShowTuning} tuning
+ * @returns {Changes|{error: string}|null}
+ */
+export function renameBucket(state, bucketId, name, tuning) {
+  const bucket = state.buckets.find((b) => b.id === bucketId);
+  if (!bucket) throw new Error(`Unknown bucket ${bucketId}`);
+  const displayName = name.trim();
+  if (!displayName) return { error: 'Enter a bucket name.' };
+  if (displayName === shownName(bucket, tuning)) return null;
+  return { put: { buckets: [{ ...bucket, displayName, ownName: true }] } };
 }
 
 /**

@@ -724,6 +724,7 @@ tr.stopped { opacity: .75; }
 .toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 0.75rem 1rem; margin-bottom: 1rem; }
 .toolbar input.search { width: 18.5rem; }
 .view-heading + .toolbar { margin-top: 1rem; }
+.view-heading + .inline-form { margin: 0.75rem 0 1.25rem; }
 .toolbar select { width: 11rem; }
 /* A date's label is beside it, so all the filters share a line. */
 .toolbar .field:has(input[type="date"]) { display: flex; align-items: center; gap: 0.5rem; }

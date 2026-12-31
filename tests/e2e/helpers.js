@@ -98,6 +98,18 @@ export const writeStore = (page, name, rows, { clear = false } = {}) => page.eva
 );
 
 /**
+ * Make every save fail from now on, as if IndexedDB refused to write. A reload puts it right.
+ * @param {Page} page
+ */
+export const failSaves = (page) => page.evaluate(() => {
+  const real = IDBDatabase.prototype.transaction;
+  IDBDatabase.prototype.transaction = function (stores, mode, options) {
+    if (mode === 'readwrite') throw new Error('Saving is turned off for this test.');
+    return real.call(this, stores, mode, options);
+  };
+});
+
+/**
  * Merge `patch` into the stored settings row. Reload the page for the app to see it.
  * @param {Page} page
  * @param {Record<string, unknown>} patch

@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { emptyState, applyToState } from '../../src/changes.js';
 import { buildContext, resolve } from '../../src/resolve.js';
 import { setSplit, setCategoryOverride, dismissUnusual } from '../../src/overrides.js';
+import { mergeBuckets, splitBucket, renameBucket } from '../../src/buckets.js';
 import { pairKey, decidePair } from '../../src/transfers.js';
 import { typicalMonth } from '../../src/typical.js';
 import tuning from '../../src/tuning.js';
@@ -18,7 +19,7 @@ import { prepareFiles } from '../../src/import.js';
 /** A small backup that uses every field of every backed-up type, with two batches and three transactions. */
 const base = () => ({
   app: 'living-costs',
-  schemaVersion: 5,
+  schemaVersion: 6,
   exportedAt: '2026-11-04T10:00:00.000Z',
   accounts: [
     {
@@ -41,7 +42,7 @@ const base = () => ({
     { id: 'a3', name: 'Other card', currency: 'GBP', kind: 'placeholder', repaymentBucketIds: ['b2'] },
   ],
   buckets: [
-    { id: 'b1', keys: ['SHOP'], displayName: 'Shop', categoryId: 'c1', stoppedAfter: '2026-07-05', exampleRawTexts: ['SHOP 123'] },
+    { id: 'b1', keys: ['SHOP'], displayName: 'Shop', ownName: true, categoryId: 'c1', stoppedAfter: '2026-07-05', exampleRawTexts: ['SHOP 123'] },
     { id: 'b2', keys: ['CARD CO', 'CARD COMPANY'], displayName: 'CARD CO', exampleRawTexts: [] },
     { id: 'b3', keys: [], displayName: 'Streaming', categoryId: 'c1', exampleRawTexts: [] },
   ],
@@ -118,7 +119,7 @@ test('buildBackup holds the work and the transactions, and leaves out local sett
   ]);
   assert.equal(b.app, 'living-costs');
   assert.equal(b.schemaVersion, DATA_VERSION);
-  assert.equal(DATA_VERSION, 5);
+  assert.equal(DATA_VERSION, 6);
   assert.equal(b.exportedAt, NOW.toISOString());
   assert.ok(Array.isArray(b.overrides) && Array.isArray(b.transferPairs));
   assert.equal(b.transferPairs.length, s.transferPairs.size);
@@ -145,6 +146,17 @@ test('round trip: a JSON copy of the fixture backup validates and deep-equals th
   assert.deepEqual(data.transferPairs, [...s.transferPairs.values()]);
   assert.deepEqual(data.offeredDefaultIds, s.settings.offeredDefaultIds);
   assert.equal(data.exportedAt, NOW.toISOString());
+});
+
+test('round trip: a split and a renamed bucket', async () => {
+  const s = await fixtureState();
+  const [a, b, c] = s.buckets.filter((x) => x.keys.length === 1);
+  applyToState(s, mergeBuckets(s, a.id, [b.id], { displayName: a.displayName }));
+  applyToState(s, splitBucket(s, a.id, [b.keys[0]]).changes);
+  applyToState(s, /** @type {any} */ (renameBucket(s, c.id, 'Renamed by me', tuning)));
+  const data = dataOf(JSON.parse(JSON.stringify(buildBackup(s, NOW))));
+  assert.deepEqual(data.buckets, s.buckets);
+  assert.deepEqual(data.transactions, s.transactions);
 });
 
 test('round trip: every field of every backed-up type is copied', () => {
@@ -247,7 +259,7 @@ test('restoreChanges writes the backup, keeps helpDismissed, sets the schema ver
   const data = dataOf(base());
   const current = { ...emptyState().settings, helpDismissed: true, lastBackupAt: '2026-10-01T09:00:00.000Z', offeredDefaultIds: ['x'] };
   const c = restoreChanges(data, current);
-  assert.deepEqual(c.put?.settings, [{ id: 'settings', schemaVersion: 5, offeredDefaultIds: ['groceries', 'salary'], helpDismissed: true }]);
+  assert.deepEqual(c.put?.settings, [{ id: 'settings', schemaVersion: 6, offeredDefaultIds: ['groceries', 'salary'], helpDismissed: true }]);
   assert.deepEqual(c.put?.accounts, data.accounts);
   assert.deepEqual(c.put?.buckets, data.buckets);
   assert.deepEqual(c.put?.rules, data.rules);
@@ -294,7 +306,7 @@ test('anything that is not a backup object from this app is rejected without thr
 const NEWER = 'This backup is from a newer version of this app. Reload the page to get the latest version, then try again.';
 
 test('a newer schema version is refused', () => {
-  assert.deepEqual(errorsOf({ ...base(), schemaVersion: 6 }), [NEWER]);
+  assert.deepEqual(errorsOf({ ...base(), schemaVersion: 7 }), [NEWER]);
   assert.deepEqual(errorsOf({ ...base(), schemaVersion: 99 }), [NEWER]);
 });
 
@@ -302,7 +314,7 @@ test('a version 1 backup is upgraded and restores', () => {
   const b = /** @type {any} */ ({ ...base(), schemaVersion: 1 });
   b.rules = [{ ...b.rules[0], normaliserVersion: 1 }];
   const data = dataOf(b);
-  assert.equal(data.schemaVersion, 5);
+  assert.equal(data.schemaVersion, 6);
   assert.equal('normaliserVersion' in data.rules[0], false);
 });
 
@@ -314,7 +326,7 @@ test('a version 2 backup is upgraded: a Transfer category named Savings becomes 
     { id: 'c4', name: 'Savings pot', kind: 'spend', budgetType: 'variable', position: 3 },
   ];
   const data = dataOf(b);
-  assert.equal(data.schemaVersion, 5);
+  assert.equal(data.schemaVersion, 6);
   const c3 = data.categories.find((c) => c.id === 'c3');
   const c4 = data.categories.find((c) => c.id === 'c4');
   assert.equal(c3?.kind, 'saving');
@@ -420,6 +432,14 @@ test('a bucket stoppedAfter that is not an ISO date is rejected', () => {
   const b = /** @type {any} */ (base());
   b.buckets[0].stoppedAfter = '5 July';
   assert.equal(errorsOf(b).length, 1);
+});
+
+test('a bucket ownName that is not true is rejected', () => {
+  for (const bad of [false, 1, 'yes', null]) {
+    const b = base();
+    /** @type {any} */ (b.buckets[0]).ownName = bad;
+    assert.equal(validateBackup(b).ok, false, String(bad));
+  }
 });
 
 test('duplicate IDs, keys and fingerprints are refused', () => {

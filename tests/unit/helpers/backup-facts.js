@@ -26,7 +26,8 @@ export function restoreBackup(json, label) {
 /**
  * The transaction count; each transaction's bucket display name, how it resolves, and its parts
  * with category names (several for a split); the confirmed and rejected pair keys; overrides
- * counted by kind; and the buckets marked Stopped.
+ * counted by kind; the buckets marked Stopped; and the names marked as typed, only when there are
+ * some, since the facts frozen before version 6 don't have them.
  * @param {State} state
  */
 export function factsOf(state) {
@@ -42,6 +43,7 @@ export function factsOf(state) {
     .sort((a, b) => cmp(JSON.stringify(a), JSON.stringify(b)));
   const pairs = [...state.transferPairs.values()];
   const overrides = [...state.overrides.values()];
+  const ownNames = state.buckets.filter((b) => b.ownName).map((b) => b.displayName).sort(cmp);
   return {
     transactions: state.transactions.length,
     pairs: {
@@ -56,6 +58,7 @@ export function factsOf(state) {
     },
     stopped: state.buckets.filter((b) => b.stoppedAfter).map((b) => [b.displayName, b.stoppedAfter])
       .sort((a, b) => cmp(String(a[0]), String(b[0]))),
+    ...(ownNames.length ? { ownNames } : {}),
     rows,
   };
 }

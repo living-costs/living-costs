@@ -282,11 +282,13 @@ function readBucket(o, label, p) {
   const keys = get(o, 'keys');
   const displayName = get(o, 'displayName');
   const categoryId = get(o, 'categoryId');
+  const ownName = get(o, 'ownName');
   const exampleRawTexts = get(o, 'exampleRawTexts');
   c.need(isId(id), 'ID');
   // Keys come from the normaliser, which never returns an empty string.
   c.need(isIdList(keys), 'list of keys');
   c.need(isText(displayName), 'name');
+  if (has(o, 'ownName')) c.need(ownName === true, 'mark for a typed name');
   if (has(o, 'categoryId')) c.need(isId(categoryId), 'category');
   c.need(isTextList(exampleRawTexts), 'list of examples');
   const stoppedAfter = get(o, 'stoppedAfter');
@@ -298,6 +300,7 @@ function readBucket(o, label, p) {
     displayName: isText(displayName) ? displayName : '',
     exampleRawTexts: isTextList(exampleRawTexts) ? [...exampleRawTexts] : [],
   };
+  if (ownName === true) bucket.ownName = true;
   if (isId(categoryId)) bucket.categoryId = categoryId;
   if (isIsoDate(stoppedAfter)) bucket.stoppedAfter = stoppedAfter;
   return bucket;

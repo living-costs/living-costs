@@ -61,7 +61,7 @@ export function createAmountRule(state, { sourceBucketId, amountMinor, expected,
     bucketId: crypto.randomUUID(),
   };
   /** @type {Bucket} */
-  const bucket = { id: rule.bucketId, keys: [], displayName, exampleRawTexts: [] };
+  const bucket = { id: rule.bucketId, keys: [], displayName, ownName: true, exampleRawTexts: [] };
   /** @type {Map<string, number>} */
   const counts = new Map();
   /** @type {Transaction[]} */
