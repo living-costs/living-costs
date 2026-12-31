@@ -124,6 +124,24 @@ test('leaving through the nav closes the view', async () => {
   await expect(table()).toBeVisible();
 });
 
+test('the Bucket menu and By bucket agree', async () => {
+  await open('Subscriptions');
+  const menu = page.getByLabel('Bucket', { exact: true });
+  const pressed = bucketTable().locator('button[aria-pressed="true"]');
+  const all = await listRows().count();
+  // selectOption does not move focus, so focus the menu as a keyboard user would have.
+  await menu.focus();
+  await menu.selectOption({ label: 'Spotify' });
+  await expect(pressed).toHaveText(['Spotify']);
+  await expect(menu).toBeFocused();
+  await expect(listRows()).toHaveCount(12);
+  await menu.selectOption({ label: 'All buckets' });
+  await expect(pressed).toHaveCount(0);
+  await expect(menu).toBeFocused();
+  await expect(listRows()).toHaveCount(all);
+  await back().click();
+});
+
 test('moving the last transaction out empties the view, and it shows in Ignore as moved here', async () => {
   await open('Big one-offs');
   const select = page.getByLabel(/^Counts as for .*BIG BOILER CO.* on 20\/01\/2026$/);

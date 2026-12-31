@@ -188,8 +188,11 @@ function startSplit(app, t, prefix) {
  * @param {HTMLElement} root
  * @param {App} app
  * @param {string} prefix the list's prefix, as given to countsAsCell
+ * @param {(t: Transaction, categoryIds: string[]) => void} [before] called before a split is saved,
+ *   with its parts' categories and focus back on the row, so a list can move focus off a row the
+ *   split will remove
  */
-export function appendSplitDialog(root, app, prefix) {
+export function appendSplitDialog(root, app, prefix, before) {
   if (!draft || draft.prefix !== prefix) return;
   const d = draft;
   const t = app.store.state.transactions.find((x) => x.id === d.txnId);
@@ -197,7 +200,7 @@ export function appendSplitDialog(root, app, prefix) {
     draft = null;
     return;
   }
-  const dialog = splitDialog(app, t, d);
+  const dialog = splitDialog(app, t, d, before);
   root.append(dialog);
   showModalWhenConnected(dialog);
 }
@@ -208,9 +211,10 @@ export function appendSplitDialog(root, app, prefix) {
  * @param {App} app
  * @param {Transaction} t
  * @param {SplitDraft} d
+ * @param {(t: Transaction, categoryIds: string[]) => void} [before] as for appendSplitDialog
  * @returns {HTMLElement}
  */
-function splitDialog(app, t, d) {
+function splitDialog(app, t, d, before) {
   const cats = sortedCategories(app.store.state);
   const exp = currencyExponent(t.currency);
   const total = Math.abs(t.amountMinor);
@@ -330,6 +334,7 @@ function splitDialog(app, t, d) {
     draft = null;
     /** @type {HTMLDialogElement} */ (dialog).close();
     focusKey(selectKey(d.prefix, t));
+    before?.(t, parts.map((p) => p.categoryId));
     try {
       await app.store.apply(result);
     } catch (err) {

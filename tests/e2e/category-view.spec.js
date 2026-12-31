@@ -45,6 +45,9 @@ const bucketColumn = (header) => bucketTable().evaluate((table, name) => {
 const bucketRow = (name) => bucketTable().getByRole('row')
   .filter({ has: page.getByRole('rowheader', { name, exact: true }) });
 
+/** The transaction list's Bucket filter. */
+const bucketMenu = () => page.getByLabel('Bucket', { exact: true });
+
 /** The transaction list's body rows. */
 const listRows = () => page.getByRole('region', { name: 'Matching transactions' }).locator('tbody tr');
 
@@ -293,6 +296,41 @@ test('a bucket name filters the list and toggles off', async () => {
   for (const text of await page.locator('#screen td .raw').allTextContents()) expect(text).toContain('SPOTIFY');
   await spotify.click();
   await expect(spotify).toHaveAttribute('aria-pressed', 'false');
+  await expect(listRows()).toHaveCount(all);
+});
+
+test('a chosen bucket is not kept after leaving', async () => {
+  await open('Regular spending', 'Subscriptions');
+  const spotify = bucketRow('Spotify').getByRole('button', { name: 'Spotify', exact: true });
+  const ways = [
+    () => back().click(),
+    () => page.goBack(),
+    async () => { await openScreen(page, 'Buckets'); await openScreen(page, 'Typical month'); },
+  ];
+  for (const leave of ways) {
+    await spotify.click();
+    await expect(spotify).toHaveAttribute('aria-pressed', 'true');
+    await leave();
+    await expect(viewHeading('Subscriptions')).toHaveCount(0);
+    await open('Regular spending', 'Subscriptions');
+    await expect(bucketTable().locator('button[aria-pressed="true"]')).toHaveCount(0);
+    await expect(bucketMenu().locator('option:checked')).toHaveText('All buckets');
+  }
+});
+
+test('the Bucket menu and By bucket agree', async () => {
+  await open('Regular spending', 'Subscriptions');
+  const pressed = bucketTable().locator('button[aria-pressed="true"]');
+  const all = await listRows().count();
+  // selectOption does not move focus, so focus the menu as a keyboard user would have.
+  await bucketMenu().focus();
+  await bucketMenu().selectOption({ label: 'Spotify' });
+  await expect(pressed).toHaveText(['Spotify']);
+  await expect(bucketMenu()).toBeFocused();
+  await expect(listRows()).toHaveCount(12);
+  await bucketMenu().selectOption({ label: 'All buckets' });
+  await expect(pressed).toHaveCount(0);
+  await expect(bucketMenu()).toBeFocused();
   await expect(listRows()).toHaveCount(all);
 });
 

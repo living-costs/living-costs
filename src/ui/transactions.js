@@ -74,7 +74,8 @@ export function render(root, app) {
 
 /**
  * Search, filters and results with a Counts as control per row. Typing or changing a filter
- * redraws only the results, so focus and text are kept.
+ * redraws only the results, so focus and text are kept. The Category filter, and the Bucket
+ * filter with `only`, redraw the screen, as other controls show or depend on them.
  * @param {HTMLElement} root
  * @param {App} app
  * @param {{bucketId?: string, only?: Only, countIn?: HTMLElement}} filters a fixed bucket hides the Bucket filter; `only` limits the list to
@@ -98,12 +99,20 @@ export function renderTransactionList(root, app, filters) {
 
   const countEl = h('p', { class: 'muted', 'aria-live': 'polite' });
   const results = h('div');
-  const update = () => drawResults(app, results, countEl, v, fixed, p, only);
+  /** The latest results' own. @type {Leaving} */
+  let leaving = () => {};
+  const update = () => { leaving = drawResults(app, results, countEl, v, fixed, p, only); };
   /**
-   * @param {'query'|'bucketId'|'from'|'to'} key
+   * @param {'query'|'from'|'to'} key
    * @returns {(e: Event) => void}
    */
   const set = (key) => (e) => { v[key] = valueOf(e); update(); };
+  /** With `only`, the By bucket buttons beside the list show the same choice, so redraw them too.
+   *  @param {Event} e */
+  const setBucket = (e) => {
+    v.bucketId = valueOf(e);
+    if (only) app.rerender(); else update();
+  };
 
   const buckets = state.buckets.filter((b) => (!only || only.bucketIds.includes(b.id)) && (!groupBucketIds || groupBucketIds.has(b.id))).sort((a, b) => compareNames(a.displayName, b.displayName) || cmp(a.id, b.id));
   root.append(
@@ -116,7 +125,7 @@ export function renderTransactionList(root, app, filters) {
         value: v.category, uncategorised: true, quiet: true, focusKey: `${p}-category`,
         onChange: (value) => { v.category = value; app.rerender(); },
       }) : null,
-      fixed ? null : field('Bucket', h('select', { 'data-focus-key': `${p}-bucket`, onChange: set('bucketId') },
+      fixed ? null : field('Bucket', h('select', { 'data-focus-key': `${p}-bucket`, onChange: setBucket },
         h('option', { value: '', selected: v.bucketId === '' }, 'All buckets'),
         ...buckets.map((b) => h('option', { value: b.id, selected: b.id === v.bucketId }, shownName(b, app.tuning)))), { quiet: true }),
       field('From', h('input', { type: 'date', value: v.from, 'data-focus-key': `${p}-from`, onInput: set('from') })),
@@ -125,8 +134,14 @@ export function renderTransactionList(root, app, filters) {
     results);
   filters.countIn?.append(countEl);
   update();
-  appendSplitDialog(root, app, p);
+  appendSplitDialog(root, app, p, (t, categoryIds) => leaving(t, categoryIds));
 }
+
+/**
+ * Called before a change to what a transaction counts as is saved, with the category ids it will
+ * count as (undefined for none).
+ * @typedef {(t: Transaction, categoryIds: (string|undefined)[]) => void} Leaving
+ */
 
 /**
  * Redraw the results and the count line.
@@ -137,6 +152,7 @@ export function renderTransactionList(root, app, filters) {
  * @param {string|undefined} fixed
  * @param {string} prefix the list's prefix for ids and focus keys
  * @param {Only|undefined} only
+ * @returns {Leaving} moves focus off a row the change will remove
  */
 function drawResults(app, results, countEl, v, fixed, prefix, only) {
   const state = app.store.state;
@@ -149,7 +165,7 @@ function drawResults(app, results, countEl, v, fixed, prefix, only) {
   countEl.textContent = `Showing ${shown.length} of ${found.length}.`;
   if (shown.length === 0) {
     results.replaceChildren(h('p', null, 'No transactions match.'));
-    return;
+    return () => {};
   }
   const ctx = buildContext(state);
   const cats = sortedCategories(state);
@@ -159,25 +175,21 @@ function drawResults(app, results, countEl, v, fixed, prefix, only) {
   /**
    * Before a change that the Category filter will hide, move focus to a neighbour row's Counts as
    * (or, with none, to the Category select), so the redraw keeps it.
-   * @param {Transaction} t
-   * @param {number} i
-   * @param {string|undefined} categoryId
+   * @type {Leaving}
    */
-  const leaving = (t, i, categoryId) => {
-    if (!matches || matches(categoryId)) return;
+  const leaving = (t, categoryIds) => {
+    if (!matches || categoryIds.some(matches)) return;
+    const i = shown.findIndex((n) => n.id === t.id);
     const near = [...shown.slice(i + 1), ...shown.slice(0, i).reverse()].map((n) => `${prefix}-counts-${n.id}`).find((k) => keyed(k));
     focusKey(near ?? `${prefix}-category`);
   };
-  /**
-   * @param {Transaction} t
-   * @param {number} i
-   */
-  const row = (t, i) => h('tr', null,
+  /** @param {Transaction} t */
+  const row = (t) => h('tr', null,
     h('td', null, formatDate(t.date)),
     h('td', null, h('span', { class: 'raw' }, shownText(t.rawText, ctx.buckets.get(t.bucketId), app.tuning)),
       h('span', { class: 'detail' }, accounts.get(t.accountId) ?? '')),
     h('td', { class: 'num' }, formatMoney(t.amountMinor, t.currency)),
-    h('td', null, countsAsCell(app, t, ctx, cats, prefix, (id) => leaving(t, i, id)),
+    h('td', null, countsAsCell(app, t, ctx, cats, prefix, (id) => leaving(t, [id])),
       only?.partMinor.has(t.id) && resolve(t, ctx).source === 'split'
         ? h('span', { class: 'detail' }, `${formatMoney(only.partMinor.get(t.id) ?? 0, t.currency)} of this counts as ${only.categoryName}`)
         : null));
@@ -187,4 +199,5 @@ function drawResults(app, results, countEl, v, fixed, prefix, only) {
         h('th', { scope: 'col' }, 'Date'), h('th', { scope: 'col' }, 'Description'),
         h('th', { scope: 'col', class: 'num' }, 'Amount'), h('th', { scope: 'col' }, 'Counts as'))),
       h('tbody', null, ...shown.map(row)))));
+  return leaving;
 }
