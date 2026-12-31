@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { emptyState, applyToState } from '../../src/changes.js';
 import { buildContext, resolve } from '../../src/resolve.js';
 import { setSplit, setCategoryOverride, dismissUnusual } from '../../src/overrides.js';
+import { mergeBuckets, splitBucket, renameBucket } from '../../src/buckets.js';
 import { pairKey, decidePair } from '../../src/transfers.js';
 import { typicalMonth } from '../../src/typical.js';
 import tuning from '../../src/tuning.js';
@@ -145,6 +146,17 @@ test('round trip: a JSON copy of the fixture backup validates and deep-equals th
   assert.deepEqual(data.transferPairs, [...s.transferPairs.values()]);
   assert.deepEqual(data.offeredDefaultIds, s.settings.offeredDefaultIds);
   assert.equal(data.exportedAt, NOW.toISOString());
+});
+
+test('round trip: a split and a renamed bucket', async () => {
+  const s = await fixtureState();
+  const [a, b, c] = s.buckets.filter((x) => x.keys.length === 1);
+  applyToState(s, mergeBuckets(s, a.id, [b.id], { displayName: a.displayName }));
+  applyToState(s, splitBucket(s, a.id, [b.keys[0]]).changes);
+  applyToState(s, /** @type {any} */ (renameBucket(s, c.id, 'Renamed by me', tuning)));
+  const data = dataOf(JSON.parse(JSON.stringify(buildBackup(s, NOW))));
+  assert.deepEqual(data.buckets, s.buckets);
+  assert.deepEqual(data.transactions, s.transactions);
 });
 
 test('round trip: every field of every backed-up type is copied', () => {
