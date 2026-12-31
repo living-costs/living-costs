@@ -1,6 +1,6 @@
 # Clearing the open issues: design
 
-Status: draft, waiting for the owner's approval.
+Status: approved by the owner, 2026-12-31. The #82 entry was changed after approval, while planning.
 
 ## Why
 
@@ -37,7 +37,7 @@ Issues #62 to #83 hold every known fault and gap in the app. This clears the lis
 
 ## 5. Tests and tidying (#82, #83)
 
-- **#82:** the backup facts include `skippedCheck` and `remindersOff`, only when an account has them. If a frozen expected file would then need to change, stop and ask: those files stay untouched.
+- **#82:** a new test checks that every frozen backup's `skippedCheck` and `remindersOff` survive a restore, comparing with the backup file itself. `factsOf` stays as it is: the version 5 and 6 backups already hold both settings, so adding them there would mean editing frozen expected files.
 - **#83:** rewrap the comment.
 
 ## 6. Foreign amounts (#76)
