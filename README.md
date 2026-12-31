@@ -6,12 +6,14 @@ Everything happens in your browser. The app has no server and no account, and yo
 
 ## Using it
 
-1. Download CSV statements from each bank and card account, ideally covering the last 12 months.
-2. Open the app and import them on the **Accounts** screen. It remembers each account's column layout for next time.
-3. Work through the **Categorise** card. It shows the biggest uncategorised groups of transactions first.
-4. Confirm transfers between your own accounts on the **Transfers** screen, so they don't count as spending.
-5. Read your **Typical month**.
-6. Save a backup on the **Backup** screen. It keeps your categories and decisions. To see everything again on another browser, restore the backup there and re-import your statements.
+1. **Download CSV statements** from each bank, savings and credit card account, ideally covering the last 12 months.
+2. **Import them** on the **Accounts** screen. You can add several files for one account at once, and it remembers each account's column layout for next time. **Months covered** shows any gaps. A dot on the Accounts button means a new statement should be ready to import.
+3. **Confirm transfers** between your own accounts on the **Transfers** screen, so they don't count as spending. If you repay a card whose statements you don't import, add it there too, and its repayments count as spending.
+4. **Categorise** your spending. The app groups matching payments into buckets and shows the biggest first. It suggests categories for merchants it recognises, but only applies one when you accept it. Stop when the percentage looks good enough.
+5. **Read your Typical month**: income, regular spending and what remains. You can choose which months it uses, compare one month against it, open a category to see what is behind it, and copy your regular spending into a spreadsheet.
+6. **Save a backup** on the **Backup** screen. It holds everything, including your transactions, so restoring it in another browser needs no re-import. A dot on the Backup button means there are changes you haven't backed up.
+
+Come back when you have new statements: import them, and the app remembers how you categorised the same payments before. The **Buckets**, **Transactions** and **Categories** screens let you search, correct and reorganise at any time.
 
 ## Disclaimer and Terms of Use
 
