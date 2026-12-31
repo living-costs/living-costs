@@ -162,7 +162,7 @@ The spec changes this behaviour: `card.csv` lacks Bank B's columns, so "Import a
 - Main design doc, "Wrong account" line: add that the step names any missing columns and offers Update columns, that Import anyway is only offered when every saved column is present once, and a link to this feature's spec.
 - `README.md`, step 2, after the sentence about remembering each account's column layout: "If a bank changes its layout, choose the same account and then **Update columns**."
 
-- [ ] **Step 7: Run every check** with `caffeinate -diu npm run check -- --workers=4`. Expected: banned, unit, types and browser tests all PASS. Report any failure as it is.
+- [ ] **Step 7: Run every check** with `npm run banned && npm test && npm run types`, then `caffeinate -diu npx playwright test --workers=4`. (`npm run check -- --workers=4` would drop the worker limit.) Expected: banned, unit, types and browser tests all PASS. Report any failure as it is.
 
 - [ ] **Step 8: Commit** `Import: update an account's columns when its bank changes format`.
 
