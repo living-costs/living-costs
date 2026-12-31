@@ -34,6 +34,23 @@ test('every frozen backup upgrades, validates and restores to its frozen facts',
   }
 });
 
+// factsOf leaves these out, and the frozen facts can't change.
+test("every frozen backup keeps its accounts' reminder settings", () => {
+  /** @param {{id: string, skippedCheck?: string, remindersOff?: boolean}[]} accounts */
+  const settingsOf = (accounts) => accounts
+    .map((a) => [a.id, a.skippedCheck ?? null, a.remindersOff ?? null])
+    .sort(([a], [b]) => String(a).localeCompare(String(b)));
+  for (const v of versions) {
+    const raw = JSON.parse(readFileSync(backupFile(`v${v}.json`), 'utf8'));
+    const state = restoreBackup(raw, `v${v}.json`);
+    assert.deepEqual(settingsOf(state.accounts), settingsOf(raw.accounts), `v${v}.json`);
+  }
+  // So the comparison above can't pass on nothing.
+  const { accounts } = JSON.parse(readFileSync(backupFile('v5.json'), 'utf8'));
+  assert.ok(accounts.some((a) => a.skippedCheck), 'v5.json has no skipped reminder');
+  assert.ok(accounts.some((a) => a.remindersOff), 'v5.json has no account with reminders off');
+});
+
 test('normaliser and fingerprint output is pinned to DATA_VERSION', async () => {
   const rows = [...(await fixtureState()).transactions].sort((a, b) => (a.fingerprint < b.fingerprint ? -1 : a.fingerprint > b.fingerprint ? 1 : 0));
   const hash = createHash('sha256')

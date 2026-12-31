@@ -209,7 +209,7 @@ test('delete all data starts afresh', async ({ page }) => {
   expect((await readStore(page, 'categories')).length).toBeGreaterThan(0);
 });
 
-/** The database's version, and the index names of each store that has any. @param {Page} page */
+/** The database's version, its store names, and the index names of each store that has any. @param {Page} page */
 const databaseShape = (page) => page.evaluate(() => new Promise((resolve, reject) => {
   const req = indexedDB.open('living-costs');
   req.onerror = () => reject(req.error);
@@ -221,7 +221,7 @@ const databaseShape = (page) => page.evaluate(() => new Promise((resolve, reject
       .map((n) => [n, [...tx.objectStore(n).indexNames]])
       .filter(([, list]) => list.length));
     db.close();
-    resolve({ version: db.version, indexes });
+    resolve({ version: db.version, stores: names, indexes });
   };
 }));
 
@@ -254,31 +254,57 @@ const recreateAtVersion1 = (page, rows, indexes) => page.evaluate(
   { stores: rows, list: indexes },
 );
 
-/** @type {[string, [string, string][]][]} */
+/** Every store name, as IndexedDB lists them. */
+const SORTED_STORES = [...STORES].sort();
+
+/** @type {[string, [string, string][], Record<string, string[]>][]} title, indexes to make, indexes by store */
 const VERSION_1_INDEXES = [
   ['a version 1 database loses its unused indexes and keeps its data',
-    [['transactions', 'accountId'], ['transactions', 'batchId'], ['batches', 'fileHash']]],
-  ['a version 1 database with only some of the indexes is upgraded too', [['transactions', 'batchId']]],
-  ['a version 1 database with none of the indexes is upgraded too', []],
+    [['transactions', 'accountId'], ['transactions', 'batchId'], ['batches', 'fileHash']],
+    { batches: ['fileHash'], transactions: ['accountId', 'batchId'] }],
+  ['a version 1 database with only some of the indexes is upgraded too',
+    [['transactions', 'batchId']], { transactions: ['batchId'] }],
+  ['a version 1 database with none of the indexes is upgraded too', [], {}],
 ];
 
-for (const [title, indexes] of VERSION_1_INDEXES) {
+for (const [title, indexes, byStore] of VERSION_1_INDEXES) {
   test(title, async ({ page }) => {
     await setupFixtureApp(page);
     const before = await readAll(page);
     expect(before.transactions.length).toBeGreaterThan(0);
     await recreateAtVersion1(page, before, indexes);
-    expect((await databaseShape(page)).version).toBe(1);
+    expect(await databaseShape(page)).toEqual({ version: 1, stores: SORTED_STORES, indexes: byStore });
 
     await page.reload();
     await expect(heading(page)).toHaveText('Typical month');
     expect(await readAll(page)).toEqual(before);
-    expect(await databaseShape(page)).toEqual({ version: 2, indexes: {} });
+    expect(await databaseShape(page)).toEqual({ version: 2, stores: SORTED_STORES, indexes: {} });
   });
 }
+
+// The upgrade must make a missing store before it looks in it for an index.
+test('a version 1 database without the batches store is upgraded too', async ({ page }) => {
+  await page.goto('./');
+  await expect(heading(page)).toHaveText('Help');
+  const before = await readAll(page);
+  const { batches, ...rows } = before;
+  expect(batches).toEqual([]);
+  expect(before.transactions).toEqual([]);
+  await recreateAtVersion1(page, rows, [['transactions', 'batchId']]);
+  expect(await databaseShape(page)).toEqual({
+    version: 1,
+    stores: SORTED_STORES.filter((n) => n !== 'batches'),
+    indexes: { transactions: ['batchId'] },
+  });
+
+  await page.reload();
+  await expect(heading(page)).toHaveText('Help');
+  expect(await databaseShape(page)).toEqual({ version: 2, stores: SORTED_STORES, indexes: {} });
+  expect(await readAll(page)).toEqual(before);
+});
 
 test('a new database has no indexes', async ({ page }) => {
   await page.goto('./');
   await expect(heading(page)).toHaveText('Help');
-  expect(await databaseShape(page)).toEqual({ version: 2, indexes: {} });
+  expect(await databaseShape(page)).toEqual({ version: 2, stores: SORTED_STORES, indexes: {} });
 });
