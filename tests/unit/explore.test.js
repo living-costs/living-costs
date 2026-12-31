@@ -84,7 +84,7 @@ test('categoryContents: an Ignore category with overrides, a split and a transac
   assert.deepEqual(c.accounts.map((/** @type {any} */ a) => [a.accountId, a.out, a.in]), [['A', 4400, 7000], ['B', 5000, 0]]);
   assert.deepEqual(c.accounts[0].cells, [
     { month: '2026-01', total: -1300, partial: false }, { month: '2026-02', total: 7000, partial: false },
-    { month: '2026-03', total: -2600, partial: false }, { month: '2026-04', total: -500, partial: true }]);
+    { month: '2026-03', total: -2600, partial: false }, { month: '2026-04', total: -500, partial: false, outside: true }]);
   assert.deepEqual(c.accounts[1].cells, [
     { month: '2026-01', total: null, partial: false }, { month: '2026-02', total: -5000, partial: true },
     { month: '2026-03', total: 0, partial: false }, { month: '2026-04', total: null, partial: false }]);
@@ -95,6 +95,12 @@ test('categoryContents: an Ignore category with overrides, a split and a transac
     { bucketId: 'cafe', categoryId: null, count: 2, total: -900, latestDate: '2026-03-10', moved: 2 }]);
   assert.equal(c.partMinor.get(t7.id), -600);
   assert.equal(c.transactionIds.has(t6.id), false);
+});
+
+test('categoryContents: a month outside every statement is marked outside', () => {
+  const [a, b] = contents(categoryContents(S, tuning, 'work')).accounts;
+  assert.deepEqual(a.cells[3], { month: '2026-04', total: -500, partial: false, outside: true });
+  assert.deepEqual(b.cells[1], { month: '2026-02', total: -5000, partial: true });
 });
 
 test('categoryContents: cells, bucket totals and in minus out all add up to the same net', () => {

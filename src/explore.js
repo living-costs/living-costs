@@ -12,8 +12,8 @@ import { cmp, compareNames } from './order.js';
 /**
  * total: the signed net (in minus out) of the category's transactions that month, or null when
  * the account doesn't cover the month and has nothing in it. partial: the account covers the
- * month only in part, or not at all but has something in it.
- * @typedef {{month:string,total:number|null,partial:boolean}} ContentsCell
+ * month only in part. outside: it doesn't cover the month at all, but has something in it.
+ * @typedef {{month:string,total:number|null,partial:boolean,outside?:true}} ContentsCell
  */
 /**
  * out and in: positive sums of the account's negative and positive amounts here.
@@ -183,7 +183,7 @@ export function categoryContents(state, tuning, categoryId) {
       const status = kinds.get(accountId) === 'placeholder' ? 'missing' : accountMonthStatus(ivs.get(accountId) ?? [], month);
       if (status === 'covered') return { month, total: total ?? 0, partial: false };
       if (status === 'partial') return { month, total: total ?? 0, partial: true };
-      return total === undefined ? { month, total: null, partial: false } : { month, total, partial: true };
+      return total === undefined ? { month, total: null, partial: false } : { month, total, partial: false, outside: true };
     },
   });
 }

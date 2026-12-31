@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { summaryText, outAndIn } from '../../src/ui/category-explorer.js';
+import { summaryText, outAndIn, accountLabel } from '../../src/ui/category-explorer.js';
 
 /** A plain money formatter: minor units as "N.NN". */
 const m = (/** @type {number} */ minor) => (minor / 100).toFixed(2);
@@ -27,4 +27,10 @@ test('summaryText: a budget type left on a kind without one is not shown', () =>
 test('outAndIn: out and in, and nothing when both are zero', () => {
   assert.equal(outAndIn({ out: 500, in: 0 }, (n) => `£${(n / 100).toFixed(2)}`), '£5.00 out');
   assert.equal(outAndIn({ out: 0, in: 0 }, m), '');
+});
+
+test('accountLabel: the name alone when nothing went out or in, else the name and the sums', () => {
+  const money = (/** @type {number} */ n) => `£${(n / 100).toFixed(2)}`;
+  assert.equal(accountLabel('Joint', { out: 0, in: 0 }, money), 'Joint');
+  assert.equal(accountLabel('Joint', { out: 500, in: 0 }, money), 'Joint: £5.00 out');
 });

@@ -64,6 +64,18 @@ export function outAndIn(sums, money) {
 }
 
 /**
+ * An account's label above its months: its name, then what went out and in, if anything did.
+ * @param {string} name
+ * @param {{out: number, in: number}|undefined} sums
+ * @param {(minor: number) => string} money
+ * @returns {string}
+ */
+export function accountLabel(name, sums, money) {
+  const sides = sums ? outAndIn(sums, money) : '';
+  return sides ? `${name}: ${sides}` : name;
+}
+
+/**
  * The one summary line: kind (and budget type, when the kind has one), how many transactions in
  * how many buckets, money out and in, and the months they span.
  * @param {CategoryContents} contents
@@ -162,10 +174,7 @@ export function renderExplorer(screen, app, o) {
       h('h4', { id: 'explore-each-month' }, 'Each month'),
       monthGrid({
         prefix: 'explore', series: contents.accounts, currency, money, pressed: view.month,
-        label: (accountId) => {
-          const a = sums.get(accountId);
-          return `${accountNames.get(accountId) ?? ''}: ${a ? outAndIn(a, money) : ''}`;
-        },
+        label: (accountId) => accountLabel(accountNames.get(accountId) ?? '', sums.get(accountId), money),
         onToggle: (next) => { view.month = next; app.rerender(); },
       })));
   } else {
