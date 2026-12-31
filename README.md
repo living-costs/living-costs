@@ -86,4 +86,4 @@ npm run categories   # Categories Editor for src/default-categories.js, http://l
 
 ## Credits
 
-The favicon is adapted from the "bird" emoji in [Noto Emoji](https://github.com/googlefonts/noto-emoji) by Google, used under the [Apache License 2.0](https://www.apache.org/licenses/LICENSE-2.0).
+The favicon is adapted from the "money with wings" emoji in [Noto Emoji](https://github.com/googlefonts/noto-emoji) by Google, used under the [Apache License 2.0](https://www.apache.org/licenses/LICENSE-2.0).
