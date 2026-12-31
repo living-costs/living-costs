@@ -235,10 +235,17 @@ test('placeholder', async ({ page }) => {
   await expect(page.getByRole('table', { name: 'Your categories' })
     .getByRole('rowheader', { name: 'Other Card (not itemised)', exact: true })).toBeVisible();
 
+  await openScreen(page, 'Categorise');
+  const group = (/** @type {string} */ name) => page.getByRole('group', { name, exact: true });
+  await expect(group('Cards not itemised').getByRole('button')).toHaveText(['Other Card (not itemised)']);
+  await expect(group('Variable spending').getByRole('button', { name: 'Other Card' })).toHaveCount(0);
+
   await openScreen(page, 'Accounts');
   await openSection(page, 'Months covered');
-  const byMonth = page.getByRole('table', { name: 'Months covered' });
+  const byMonth = page.getByRole('table', { name: /^Months covered, / });
   const cells = byMonth.getByRole('row').filter({ has: page.getByRole('rowheader', { name: 'Other Card', exact: true }) }).getByRole('cell');
   await expect(cells.first()).toHaveText('Not itemised');
+  // One cell across the row, in each year's table.
+  await expect(cells).toHaveCount(await byMonth.count());
   expect(new Set(await cells.allTextContents())).toEqual(new Set(['Not itemised']));
 });

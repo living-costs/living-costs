@@ -4,7 +4,7 @@ import tuning from '../../src/tuning.js';
 import { emptyState, applyToState } from '../../src/changes.js';
 import { addDays, monthRange } from '../../src/dates.js';
 import { divRound } from '../../src/money.js';
-import { typicalMonth, partContents, median, percentile, unusualFlags, categoryDetail, settleChoices } from '../../src/typical.js';
+import { typicalMonth, partContents, median, percentile, unusualMarks, categoryDetail, settleChoices } from '../../src/typical.js';
 
 const YEAR = monthRange('2025-11', '2026-10');
 
@@ -350,14 +350,17 @@ test('rows with equal figures are in name order ignoring case', () => {
 /** @param {any} o @param {string[]} keys */
 const pick = (o, keys) => Object.fromEntries(keys.map((k) => [k, o[k]]));
 
-test('unusualFlags: exactly the percent is not unusual', () => {
-  assert.deepEqual(unusualFlags([100, 100, 0, 200, 100, 125], 25), [false, false, true, true, false, false]);
+test('unusualMarks: exactly the percent is not marked', () => {
+  assert.deepEqual(unusualMarks([100, 100, 0, 200, 100, 125], 25), [null, null, 'low', 'high', null, null]);
 });
 
-test('unusualFlags handles zero and negative medians', () => {
-  assert.deepEqual(unusualFlags([0, 0, 5], 25), [false, false, true]);
-  assert.deepEqual(unusualFlags([-100, -100, -300], 25), [false, false, true]);
-  assert.deepEqual(unusualFlags([], 25), []);
+test('unusualMarks: nothing is marked when the median is 0', () => {
+  assert.deepEqual(unusualMarks([0, 0, 5], 25), [null, null, null]);
+});
+
+test('unusualMarks: below zero, further from zero is high', () => {
+  assert.deepEqual(unusualMarks([-100, -100, -300, 50], 25), [null, null, 'high', 'low']);
+  assert.deepEqual(unusualMarks([], 25), []);
 });
 
 test('categoryDetail: variable over two accounts with different coverage', () => {
@@ -380,12 +383,13 @@ test('categoryDetail: variable over two accounts with different coverage', () =>
   const [a, s] = d.accounts;
   assert.deepEqual(a.cells.map((c) => c.month), YEAR);
   assert.deepEqual(a.cells.map((c) => c.total), YEAR.map((m) => (m === '2026-03' ? 20000 : 10000)));
-  assert.deepEqual(a.cells.map((c) => c.unusual), YEAR.map((m) => m === '2026-03'));
+  assert.deepEqual(a.cells.map((c) => c.unusual), YEAR.map((m) => (m === '2026-03' ? 'high' : null)));
+  // The line at the usual month is drawn at the share.
+  assert.equal(a.share, median(a.cells.map((c) => c.total)));
   assert.equal(s.cells.length, 12);
   assert.deepEqual(s.cells.slice(0, 9).map((c) => c.total), Array(9).fill(null));
   assert.deepEqual(s.cells.slice(9).map((c) => c.total), [5000, 5000, 5000]);
-  // Flags use only S's covered months: over all 12 as 0, its median would be 0 and Aug to Oct unusual.
-  assert.deepEqual(s.cells.map((c) => c.unusual), Array(12).fill(false));
+  assert.deepEqual(s.cells.map((c) => c.unusual), Array(12).fill(null));
   assert.deepEqual(d.buckets, []);
 });
 

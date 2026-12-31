@@ -36,7 +36,14 @@ test('default: the window pickers show the latest 12 months, with no reset butto
   await expect(page.getByLabel('From', { exact: true })).toHaveValue('2025-11');
   await expect(page.getByLabel('to', { exact: true })).toHaveValue('2026-10');
   await expect(page.getByRole('button', { name: 'Latest 12 months' })).toHaveCount(0);
-  await expect(page.getByLabel('From', { exact: true }).locator('option').first()).toHaveText('Oct 2026'); // newest first
+});
+
+test('month lists run oldest first, with No month at the top of Compare with', async () => {
+  const months = ['Nov 2025', 'Dec 2025', 'Jan 2026', 'Feb 2026', 'Mar 2026', 'Apr 2026', 'May 2026', 'Jun 2026',
+    'Jul 2026', 'Aug 2026', 'Sep 2026', 'Oct 2026'];
+  await expect(page.getByLabel('From', { exact: true }).locator('option')).toHaveText(months);
+  await expect(page.getByLabel('to', { exact: true }).locator('option')).toHaveText(months);
+  await expect(page.getByLabel('Compare with').locator('option')).toHaveText(['No month', ...months]);
 });
 
 test('a chosen window recalculates and keeps focus', async () => {
@@ -177,4 +184,15 @@ test('No month puts the tables back', async () => {
     .toHaveText(['Tick', 'Category', 'Per month', 'Per year', 'Share of largest']);
   await expect(page.locator('dl.summary')).toHaveCount(1);
   await expect(page.getByText('Annual categories use the typical figure')).toHaveCount(0);
+});
+
+test("the compared month's bars are solid, in a different colour from Typical", async () => {
+  await page.getByLabel('Compare with').selectOption('2026-10');
+  const look = (/** @type {string} */ sel) => page.locator(sel).first().evaluate((el) => {
+    const { backgroundColor, borderTopWidth } = getComputedStyle(el);
+    return [backgroundColor, borderTopWidth];
+  });
+  expect(await look('table.typical .bar.month')).toEqual(['rgb(123, 45, 128)', '0px']);
+  expect(await look('table.typical .bar:not(.month)')).toEqual(['rgb(176, 107, 181)', '0px']);
+  await page.getByLabel('Compare with').selectOption('');
 });

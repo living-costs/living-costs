@@ -7,7 +7,7 @@
 
 /** @import {State, Changes, Transaction, TransferPair, Account} from './types.js' */
 import { daysBetween } from './dates.js';
-import { createCategory } from './categories.js';
+import { createCategory, NOT_ITEMISED } from './categories.js';
 import { setBucketCategory } from './buckets.js';
 import { combine } from './changes.js';
 import { cmp } from './order.js';
@@ -115,7 +115,7 @@ export function unpair(key) {
 export function markPlaceholder(state, { bucketId, cardName, currency }) {
   const name = cardName.trim();
   if (!name) throw new Error('A card name is needed');
-  const base = `${name} (not itemised)`;
+  const base = `${name} ${NOT_ITEMISED}`;
   const taken = new Set(state.categories.map((c) => c.name.trim().toLowerCase()));
   let catName = base;
   for (let i = 2; taken.has(catName.toLowerCase()); i++) catName = `${base} ${i}`;

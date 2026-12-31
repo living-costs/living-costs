@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import tuning from '../../src/tuning.js';
-import { shownName } from '../../src/bucket-name.js';
+import { shownName, shownText } from '../../src/bucket-name.js';
 
 const show = (/** @type {string} */ displayName, keys = [displayName]) => shownName({ displayName, keys }, tuning.keepCapitals);
 
@@ -34,3 +34,18 @@ test('a name the user typed is left alone', () => {
 });
 
 test('a name with no letters is left alone', () => assert.equal(show('--'), '--'));
+
+const energy = { displayName: 'EXAMPLE ENERGY', keys: ['EXAMPLE ENERGY', 'EXAMPLE ENERGY DD'] };
+const text = (/** @type {string} */ raw, /** @type {typeof energy|undefined} */ bucket) => shownText(raw, bucket, tuning.keepCapitals);
+
+test('text that is the bucket name is shown as the name is', () => {
+  assert.equal(text('EXAMPLE ENERGY', energy), 'Example Energy');
+  assert.equal(text(' Example  ENERGY ', energy), 'Example Energy');
+});
+
+test('any other text stays exactly as the bank wrote it', () => {
+  assert.equal(text('CARD PURCHASE EXAMPLE ENERGY', energy), 'CARD PURCHASE EXAMPLE ENERGY');
+  assert.equal(text('EXAMPLE ENERGY DD', energy), 'EXAMPLE ENERGY DD'); // merged in
+  assert.equal(text('EXAMPLE ENERGY', { ...energy, displayName: 'Power' }), 'EXAMPLE ENERGY'); // renamed
+  assert.equal(text('EXAMPLE ENERGY', undefined), 'EXAMPLE ENERGY');
+});

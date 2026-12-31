@@ -24,7 +24,7 @@ const overflow = (page) => page.evaluate(
 /** In Months covered, the cell for one account and month (e.g. "Nov 2025"). */
 async function monthCell(page, account, month) {
   await openSection(page, 'Months covered');
-  const table = page.getByRole('table', { name: 'Months covered' });
+  const table = page.getByRole('table', { name: `Months covered, ${month.slice(-4)}`, exact: true });
   const headers = await table.getByRole('columnheader').allTextContents();
   const i = headers.indexOf(month);
   expect(i).toBeGreaterThan(0);
@@ -129,7 +129,7 @@ test('imports Bank A with a new mapping', async ({ page }) => {
   await expect(await batchRow(page, 'bank-a-current.csv')).toContainText(String(rows));
   await expect(await batchRow(page, 'bank-a-current.csv')).toContainText('01/11/2025 to 31/10/2026');
   await expect(await monthCell(page, 'Bank A current', 'Nov 2025'))
-    .toHaveText(`✓ ${rowsIn('bank-a-current.csv', '11/2025')}`);
+    .toHaveText(String(rowsIn('bank-a-current.csv', '11/2025')));
   expect(await overflow(page)).toBeLessThanOrEqual(0);
   await expectNoAxeViolations(page);
 });
@@ -274,8 +274,8 @@ test('three monthly files in one pick', async ({ page }) => {
 
   for (const f of files) await expect(await batchRow(page, f)).toHaveCount(1);
   await expect(await batchRow(page, 'bank-b-2026-08.csv')).toContainText('01/08/2026 to 31/08/2026');
-  await expect(await monthCell(page, 'Bank B joint', 'Aug 2026')).toHaveText(`✓ ${expected.rowCounts['bank-b-2026-08.csv']}`);
-  await expect(await monthCell(page, 'Bank B joint', 'Sep 2026')).toHaveText(`✓ ${expected.rowCounts['bank-b-2026-09.csv']}`);
+  await expect(await monthCell(page, 'Bank B joint', 'Aug 2026')).toHaveText(String(expected.rowCounts['bank-b-2026-08.csv']));
+  await expect(await monthCell(page, 'Bank B joint', 'Sep 2026')).toHaveText(String(expected.rowCounts['bank-b-2026-09.csv']));
   await expectNoAxeViolations(page);
 
   // Undo asks first. Declined, nothing is removed.
@@ -292,7 +292,7 @@ test('three monthly files in one pick', async ({ page }) => {
   await expect.poll(() => dialogs.length).toBe(1);
   expect(dialogs[0]).toBe(`confirm: Remove the ${sep} transactions from bank-b-2026-09.csv? You can import the file again later.`);
   await expect(await batchRow(page, 'bank-b-2026-09.csv')).toHaveCount(1);
-  await expect(await monthCell(page, 'Bank B joint', 'Sep 2026')).toHaveText(`✓ ${sep}`);
+  await expect(await monthCell(page, 'Bank B joint', 'Sep 2026')).toHaveText(String(sep));
   expect((await readStore(page, 'batches')).length).toBe(3);
   expect((await readStore(page, 'transactions')).length).toBe(25);
 
@@ -310,7 +310,7 @@ test('three monthly files in one pick', async ({ page }) => {
   expect(dialogs[2]).toBe(`confirm: Remove the ${25 - sep} transactions from bank-b-2026-08.csv, bank-b-2026-10.csv? You can import the files again later.`);
   for (const f of files) await expect(await batchRow(page, f)).toHaveCount(0);
   await openSection(page, 'Months covered');
-  await expect(page.getByRole('table', { name: 'Months covered' })).toHaveCount(0);
+  await expect(page.getByRole('table', { name: /^Months covered/ })).toHaveCount(0);
   await expect(page.getByText('Nothing imported yet.')).toBeVisible();
   await expectNoAxeViolations(page);
 
@@ -382,7 +382,43 @@ test('savings covered period can be widened', async ({ page }) => {
   await importButton(page).click();
   await expect(await batchRow(page, 'bank-a-savings.csv')).toContainText('01/11/2025 to 31/10/2026');
   await expect(await monthCell(page, 'Savings', 'Nov 2025'))
-    .toHaveText(`✓ ${rowsIn('bank-a-savings.csv', '11/2025')}`);
+    .toHaveText(String(rowsIn('bank-a-savings.csv', '11/2025')));
+});
+
+test('Months covered has a table for each year, with equal columns', async ({ page }) => {
+  await page.setViewportSize({ width: 1024, height: 800 });
+  await importFiles(page, { files: ['bank-a-current.csv'], account: BANK_A, covers: ['01/11/2025', '31/10/2026'] });
+  await importFiles(page, { files: ['bank-b-2026-08.csv'], account: BANK_B, covers: 'whole-month' });
+  // Its first transaction is on 27 November, so it covers that month in part.
+  await importFiles(page, { files: ['bank-a-savings.csv'], account: { new: { name: 'Savings', kind: 'bank' }, mapping: 'savings' } });
+  await openSection(page, 'Months covered');
+
+  const tables = page.getByRole('table', { name: /^Months covered/ });
+  await expect(tables).toHaveCount(2);
+  await expect(tables.nth(0)).toHaveAccessibleName('Months covered, 2026');
+  await expect(tables.nth(1)).toHaveAccessibleName('Months covered, 2025');
+  for (const t of await tables.all()) {
+    const widths = await t.locator('thead th').evaluateAll((els) => els.slice(1).map((e) => e.getBoundingClientRect().width));
+    expect(widths).toHaveLength(12);
+    expect(Math.max(...widths) - Math.min(...widths)).toBeLessThanOrEqual(1);
+  }
+  const box = page.getByRole('region', { name: 'Months covered', exact: true }).locator('.scroll');
+  expect(await box.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(0);
+
+  const missing = await monthCell(page, 'Bank B joint', 'Jul 2026');
+  await expect(missing).toHaveText('None');
+  await expect(missing.locator('span')).toHaveCSS('color', 'rgb(106, 88, 112)'); // muted, not red
+  const part = await monthCell(page, 'Savings', 'Nov 2025');
+  await expect(part).toHaveText(`${rowsIn('bank-a-savings.csv', '11/2025')}, part of the month`);
+  await expect(part.locator('.visually-hidden')).toHaveText(', part of the month');
+  await expect(part.locator(':scope > span')).toHaveCSS('border-top-style', 'dashed');
+  // Before the first month anything covers, and after the last.
+  await expect(await monthCell(page, 'Bank A current', 'Jan 2025')).toHaveText('');
+  await expect(await monthCell(page, 'Bank A current', 'Dec 2026')).toHaveText('');
+  for (const colorScheme of /** @type {const} */ (['light', 'dark'])) {
+    await page.emulateMedia({ colorScheme });
+    await expectNoAxeViolations(page);
+  }
 });
 
 test('lists parse errors', async ({ page }, testInfo) => {

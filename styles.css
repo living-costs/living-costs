@@ -247,16 +247,20 @@ table.statements :is(td, th):is(.num, :last-child) { overflow-wrap: normal; whit
 }
 /* Break between dates, not inside one. */
 table.statements td:nth-child(2) { overflow-wrap: normal; }
-/* Each month's cell is a tile, with a missing month outlined. The words carry the meaning. */
-table.by-month { width: 100%; border-collapse: separate; border-spacing: 3px; }
-table.by-month :is(td, th) { border: 0; padding: 0; white-space: nowrap; overflow-wrap: normal; }
-table.by-month tbody th { padding-right: 0.75rem; }
+/* Equal columns that fill the card. A window too narrow for them scrolls inside the card. */
+table.by-month { table-layout: fixed; width: 100%; min-width: 46rem; margin-bottom: 1rem; border-collapse: separate; border-spacing: 3px; }
+table.by-month :is(td, th) { border: 0; padding: 0; }
+table.by-month th:first-child { width: 10rem; padding-right: 0.75rem; white-space: normal; overflow-wrap: anywhere; }
+table.by-month thead th:first-child { color: var(--ink); font-size: 1rem; font-weight: 600; }
 table.by-month :is(td, thead th:not(:first-child)) { text-align: center; }
-table.by-month thead .year { display: block; font-size: 0.75rem; }
-table.by-month thead th { vertical-align: top; }
-table.by-month td > span { display: block; padding: 0.35rem 0.4rem; border: 1px solid transparent; border-radius: 5px; background: var(--soft); font-variant-numeric: tabular-nums; }
-table.by-month .cell-partial > span { border: 1px dashed var(--control); }
-table.by-month .cell-missing > span { border-color: var(--danger); background: none; color: var(--danger); font-weight: 600; }
+table.by-month td > span { position: relative; display: block; padding: 0.25rem 0; border-radius: 5px; font-variant-numeric: tabular-nums; }
+/* The key's swatches share the cells' looks. */
+.cell-covered > span, .swatch.cell-covered { border: 1px solid transparent; background: var(--soft); }
+.cell-partial > span, .swatch.cell-partial { border: 1px dashed var(--control); }
+.cell-missing > span, .swatch.cell-missing { border: 1px solid var(--line); color: var(--muted); }
+.by-month-key { margin: 0; font-size: 0.875rem; }
+.by-month-key .key { display: inline-flex; align-items: center; gap: 0.35rem; margin-right: 1rem; color: var(--muted); }
+.swatch { display: inline-block; width: 1.5rem; height: 1rem; border-radius: 4px; }
 table.by-month tbody td.cell-not-itemised { text-align: left; color: var(--muted); }
 table.by-month tbody tr:hover > * { background: none; }
 
@@ -307,7 +311,8 @@ select { appearance: none; padding-right: 2.1rem; }
   content: "";
   position: absolute;
   right: 0.85rem;
-  top: calc(50% - 0.35rem);
+  /* The turned corner hangs below its box, so it sits a little above the middle to look level. */
+  top: calc(50% - 0.35rem - 1.5px);
   width: 0.45rem;
   height: 0.45rem;
   border: solid var(--muted);
@@ -355,7 +360,7 @@ table.categories { width: 100%; margin: 0; }
 table.categories td, table.categories tr:not(.group) > th { vertical-align: middle; }
 /* Bold names open. A category with nothing in it doesn't. */
 table.categories tbody th { font-weight: 400; }
-table.categories .group > th { font-weight: 600; padding-top: 1.25rem; color: var(--muted); font-size: 0.875rem; }
+table.categories .group > th { font-weight: 600; padding-top: 1.25rem; color: var(--danger); font-size: 1rem; }
 table.categories tbody:nth-child(2) .group > th { padding-top: 0.5rem; }
 table.categories tbody .group:hover > * { background: none; }
 .row > .actions { flex-basis: 100%; }
@@ -392,6 +397,7 @@ table.categories tbody .group:hover > * { background: none; }
 .bucket-card .month-cells > * { padding-bottom: 0; }
 .examples > li { display: flex; gap: 0.25rem 1rem; font-size: 0.93rem; }
 .examples .raw { flex: 1; min-width: 0; }
+.examples .num { margin-left: auto; }
 .ask { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 1.5rem; margin-bottom: 0.375rem; }
 .ask p { margin: 0; }
 .ask p button { margin-left: 0.5rem; }
@@ -566,6 +572,7 @@ hgroup p { margin: 0 0 0.5rem; }
 .summary-cap { margin: 0 0 0.5rem; font-size: 0.95rem; font-weight: 600; }
 /* Takes the card's width without widening it, so a long list of names wraps. */
 .ticked-which { width: 0; min-width: 100%; margin: 0.25rem 0 0; font-size: 0.9rem; color: var(--muted); }
+.ticked-which button { margin-left: 0.25rem; }
 /* No column gap: the dd's padding makes it, so the total rules run unbroken across both columns. */
 dl.summary { display: grid; grid-template-columns: 1fr auto; align-items: baseline; gap: 0.2rem 0; margin: 0; }
 dl.summary dt { font-weight: 600; }
@@ -592,7 +599,8 @@ table.typical.aligned { width: 100%; min-width: max-content; }
 table.typical tbody th { font-weight: 600; }
 .bars { display: grid; gap: 2px; }
 .bars .bar { height: 0.75rem; }
-.bar.month { background: transparent; border: 2px solid var(--bar); }
+/* Always the lower of the two bars, so the colour isn't the only difference. */
+.bar.month { background: var(--accent); }
 .bar-key { margin: 0 0 0.25rem; }
 .bar-key .key { display: inline-flex; align-items: center; gap: 0.35rem; margin-right: 1rem; color: var(--muted); }
 .bar-key .bar { display: inline-block; width: 1.5rem; height: 0.75rem; }
@@ -657,8 +665,17 @@ button.link[aria-pressed="true"] { background: var(--accent); color: var(--on-ac
 .month-cells .year { min-height: 1.3em; }
 /* The border keeps the bars visible in forced colours. */
 .month-bar { width: calc(100% - 0.375rem); max-width: 2.5rem; margin: 0.125rem 0 0.25rem; border: 1px solid var(--bar); border-radius: 3px 3px 0 0; background: var(--bar); }
-.unusual .month-bar { border-width: 2px; background: none; }
-.unusual .whole { font-weight: 700; }
+.month-cells .mark { color: var(--danger); font-weight: 600; }
+/* A faint line at an account's usual month, measured up from the foot of its bars: the cells'
+   bottom margin and padding, the month and year, and the bar's margin. It comes first, so the
+   cells paint over it, and their text has a background so it isn't struck through. */
+.month-row { position: relative; display: grid; grid-template-columns: subgrid; }
+.month-row > .month-cells { grid-column: 1 / -1; }
+.month-row :is(.usual-line, .usual-label) { position: absolute; bottom: calc(1rem + 2.6 * 0.8125rem + var(--usual)); }
+.usual-line { inset-inline: 0; border-top: 1px dashed var(--control); }
+.usual-label { left: 100%; padding-left: 0.5rem; translate: 0 50%; white-space: nowrap; font-size: 0.8125rem; color: var(--muted); }
+.month-row :is(.whole, .mark, .uncovered) { background: var(--page); }
+.month-row [aria-pressed="true"] :is(.whole, .mark) { background: var(--soft); }
 .partial .month-bar { background: repeating-linear-gradient(45deg, var(--bar) 0 3px, transparent 3px 6px); }
 /* Money the other way, such as a refund: a height would read as spending. */
 .month-bar.stub { height: 4px; background: none; }

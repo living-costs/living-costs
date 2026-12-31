@@ -125,6 +125,20 @@ export function accountsByMonth(state, tuning) {
 }
 
 /**
+ * The months as calendar years, for a table each: newest year first, January to December, with
+ * null for a month that isn't in `months`.
+ * @param {string[]} months ascending
+ * @returns {{year:string, months:(string|null)[]}[]}
+ */
+export function monthsByYear(months) {
+  const years = [...new Set(months.map((m) => m.slice(0, 4)))].reverse();
+  return years.map((year) => ({
+    year,
+    months: monthRange(`${year}-01`, `${year}-12`).map((m) => (months.includes(m) ? m : null)),
+  }));
+}
+
+/**
  * Months that at least one account covers fully. A gap in one account doesn't remove the month
  * for the others: each account counts only its own covered months (analysisWindow.accountMonths).
  * @param {State} state

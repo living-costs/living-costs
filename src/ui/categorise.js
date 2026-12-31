@@ -8,7 +8,7 @@
 /** @import {PressedMonth} from './month-grid.js' */
 /** @typedef {ReturnType<typeof bucketMonths>} BucketMonths */
 import { h } from '../dom.js';
-import { shownName } from '../bucket-name.js';
+import { isBucketName, shownName, shownText } from '../bucket-name.js';
 import { bucketCounts, cardQueue, progress, percentDone, monthlyFigure, bucketMonths } from '../progress.js';
 import { relatedBuckets, unusualTransactions, repeatingAmounts } from '../insights.js';
 import { createAmountRule, resolveFlag } from '../rules.js';
@@ -205,13 +205,13 @@ function card(app, bucket, counts) {
             onClick: () => { app.session.skipped.add(bucket.id); app.rerender(); },
           }, 'Skip for now'),
           h('button', { type: 'button', class: 'secondary', onClick: () => app.navigate('typical') }, 'Stop here')),
-        examples(all)),
+        examples(bucket, all)),
       each && each.list),
     question(app, bucket, cats, assign, suggested, el),
     related(app, bucket, counts, save),
-    unusual(app, all, sortedCategories(state), save),
+    unusual(app, bucket, all, sortedCategories(state), save),
     repeating(app, bucket, all, save),
-    flagged(app, all, save),
+    flagged(app, bucket, all, save),
   ];
   for (const child of children) if (child) el.append(child);
   return el;
@@ -275,23 +275,26 @@ function eachMonth(app, bucket, count, months) {
 }
 
 /**
- * Up to three of the bucket's rows, newest first, preferring different raw texts.
+ * Up to three of the bucket's rows, newest first, preferring different raw texts. Text that only
+ * repeats the card's heading is left out.
+ * @param {Bucket} bucket
  * @param {Transaction[]} all
  * @returns {HTMLElement}
  */
-function examples(all) {
+function examples(bucket, all) {
   const newest = [...all].sort((a, b) => cmp(b.date, a.date));
   const seen = new Set();
   const distinct = newest.filter((t) => !seen.has(t.rawText) && seen.add(t.rawText));
   const picked = [...distinct, ...newest.filter((t) => !distinct.includes(t))].slice(0, 3);
   return h('ul', { class: 'plain-list examples', 'aria-label': 'Example transactions' },
     ...picked.map((t) => h('li', null,
-      h('span', { class: 'muted' }, formatDate(t.date)), ' ', h('span', { class: 'raw', title: t.rawText }, t.rawText), ' ',
+      h('span', { class: 'muted' }, formatDate(t.date)), ' ',
+      isBucketName(t.rawText, bucket.displayName) ? null : h('span', { class: 'raw', title: t.rawText }, t.rawText), ' ',
       h('span', { class: 'num' }, absMoney(t)))));
 }
 
 /** The columns the groups sit in, by group id. */
-const COLUMNS = [['variable'], ['annual'], ['fixed', 'oneoff', 'saving'], ['income', 'ignored']];
+const COLUMNS = [['variable'], ['annual'], ['fixed', 'oneoff', 'notitemised', 'saving'], ['income', 'ignored']];
 
 /**
  * What is this for? The suggestion with its Accept, New category…, then every category in its group.
@@ -417,17 +420,18 @@ function related(app, bucket, counts, save) {
 /**
  * Unusual amounts, each with Move to another category… and It's normal.
  * @param {App} app
+ * @param {Bucket} bucket
  * @param {Transaction[]} all the whole bucket
  * @param {Category[]} cats in name order, for Move to
  * @param {Save} save
  * @returns {HTMLElement|null}
  */
-function unusual(app, all, cats, save) {
+function unusual(app, bucket, all, cats, save) {
   const list = unusualTransactions(all, app.store.state.overrides, app.tuning);
   return part('card-unusual', 'Unusual amounts', list.map((t) => {
     const id = `unusual-${t.id}`;
     const item = h('li', null,
-      h('span', { id }, `${formatDate(t.date)} · `, h('span', { class: 'raw' }, t.rawText), ` · ${absMoney(t)}`),
+      h('span', { id }, `${formatDate(t.date)} · `, h('span', { class: 'raw' }, shownText(t.rawText, bucket, app.tuning.keepCapitals)), ` · ${absMoney(t)}`),
       h('div', { class: 'row-actions' },
         h('button', {
           type: 'button', class: 'secondary', 'aria-describedby': id, 'data-focus-key': `move-${t.id}`,
@@ -575,11 +579,12 @@ function repeatForm(app, bucket, r, save) {
 /**
  * Rows an amount rule flagged as extra, each with It belongs there and Keep it here.
  * @param {App} app
+ * @param {Bucket} bucket
  * @param {Transaction[]} all the whole bucket
  * @param {Save} save
  * @returns {HTMLElement|null}
  */
-function flagged(app, all, save) {
+function flagged(app, bucket, all, save) {
   const state = app.store.state;
   const list = all.filter((t) => t.flaggedRuleId)
     .sort((a, b) => cmp(a.date, b.date));
@@ -591,7 +596,7 @@ function flagged(app, all, save) {
     const reason = `Matched ${target ? shownName(target, app.tuning.keepCapitals) : 'an amount rule'}, but it already had ${had} this ${rule?.expected.period ?? 'month'}.`;
     return h('li', null,
       h('div', { id },
-        h('span', null, `${formatDate(t.date)} · `, h('span', { class: 'raw' }, t.rawText), ` · ${absMoney(t)}`),
+        h('span', null, `${formatDate(t.date)} · `, h('span', { class: 'raw' }, shownText(t.rawText, bucket, app.tuning.keepCapitals)), ` · ${absMoney(t)}`),
         h('p', null, reason)),
       h('div', { class: 'row-actions' },
         h('button', {

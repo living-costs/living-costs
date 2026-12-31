@@ -47,10 +47,11 @@ import { summariseContents } from './explore.js';
 /** @typedef {{mixedCurrencies:true,currencies:string[]}} MixedCurrencies */
 /** @typedef {{windowMonths:number,coverageGapDays:number,variableRange:number[],unusualMonthPercent:number}} TypicalTuning */
 
+/** Well above or below the row's usual month. @typedef {'high'|'low'} Unusual */
 /**
  * One window month of one account's series, in the category's natural direction. total is null
- * when the account doesn't fully cover that month; such a cell is never unusual.
- * @typedef {{month:string,total:number|null,unusual:boolean}} MonthCell
+ * when the account doesn't fully cover that month; such a cell is never marked.
+ * @typedef {{month:string,total:number|null,unusual:Unusual|null}} MonthCell
  */
 /**
  * share: Variable, that account's median month; Annual, its yearly total scaled to 12 months;
@@ -114,20 +115,24 @@ export function percentile(values, p) {
 }
 
 /**
- * One flag per total: true when it differs from the median of the totals by more than `percent`
- * of that median. With a median of 0, any total that isn't 0 is unusual.
+ * One mark per total: high or low when it differs from the median of the totals by more than
+ * `percent` of that median, otherwise null. High is further from zero, on the median's side.
+ * With a median of 0 nothing is marked, since then every payment would be, such as a yearly bill.
  * @param {number[]} totals
  * @param {number} percent
- * @returns {boolean[]}
+ * @returns {(Unusual|null)[]}
  */
-export function unusualFlags(totals, percent) {
+export function unusualMarks(totals, percent) {
   const m = median(totals);
-  return totals.map((t) => (m === 0 ? t !== 0 : Math.abs(t - m) * 100 > percent * Math.abs(m)));
+  return totals.map((t) => {
+    if (m === 0 || Math.abs(t - m) * 100 <= percent * Math.abs(m)) return null;
+    return Math.sign(m) * (t - m) > 0 ? 'high' : 'low';
+  });
 }
 
 /**
  * One cell per window month: the month's total from `sums` (0 when absent), or null when the
- * account doesn't cover it. Unusual flags are worked out over the covered months only.
+ * account doesn't cover it. High and low are worked out over the covered months only.
  * @param {string[]} months the window months, oldest first
  * @param {Set<string>} covered the months the account covers
  * @param {Map<string, number>} sums month → total
@@ -136,11 +141,11 @@ export function unusualFlags(totals, percent) {
  */
 export function monthCells(months, covered, sums, percent) {
   const totals = months.filter((m) => covered.has(m)).map((m) => sums.get(m) ?? 0);
-  const flags = unusualFlags(totals, percent);
+  const marks = unusualMarks(totals, percent);
   let i = 0;
   return months.map((month) => {
-    if (!covered.has(month)) return { month, total: null, unusual: false };
-    const cell = { month, total: totals[i], unusual: flags[i] };
+    if (!covered.has(month)) return { month, total: null, unusual: null };
+    const cell = { month, total: totals[i], unusual: marks[i] };
     i += 1;
     return cell;
   });

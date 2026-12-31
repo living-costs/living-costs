@@ -183,7 +183,9 @@ const moved = (t, ctx) => {
  * account's cells stay while a move can still be undone), in account order. Each cell is a
  * window month: the absolute total of the kept transactions, or null when the account doesn't
  * fully cover it. `against` marks a month whose money went the other way from most of the
- * account's, such as a refund, since an absolute total can't show it. Unusual flags are worked out as on the category view, over covered months only.
+ * account's, such as a refund, since an absolute total can't show it. High and low are
+ * worked out as on the category view, over covered months only, and a marked month that went the
+ * other way is low.
  * @param {State} state
  * @param {ProgressTuning & {unusualMonthPercent:number}} tuning
  * @param {BucketCount} count from bucketCounts
@@ -211,7 +213,8 @@ export function bucketMonths(state, tuning, count) {
     const main = months.reduce((sum, m) => sum + (covered.has(m) ? signed.get(m) ?? 0 : 0), 0);
     const cells = monthCells(months, covered, sums, tuning.unusualMonthPercent).map((c) => {
       const net = signed.get(c.month) ?? 0;
-      return c.total !== null && net * main < 0 ? { ...c, against: /** @type {'in'|'out'} */ (net > 0 ? 'in' : 'out') } : c;
+      if (c.total === null || net * main >= 0) return c;
+      return { ...c, unusual: c.unusual && /** @type {const} */ ('low'), against: /** @type {'in'|'out'} */ (net > 0 ? 'in' : 'out') };
     });
     return { accountId: a.id, cells };
   });

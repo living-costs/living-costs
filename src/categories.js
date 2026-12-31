@@ -250,15 +250,28 @@ export function sortedCategories(state) {
   return [...state.categories].sort((a, b) => compareNames(a.name, b.name) || cmp(a.id, b.id));
 }
 
+/** How the category made for a card whose statements aren't imported ends (transfers.js). */
+export const NOT_ITEMISED = '(not itemised)';
+export const NOT_ITEMISED_TITLE = 'Cards not itemised';
+
+/**
+ * Whether the category holds repayments to a card whose statements aren't imported, which are
+ * listed apart. By name, so renaming one without the words puts it back with the rest.
+ * @param {Pick<Category, 'name'|'kind'>} category
+ * @returns {boolean}
+ */
+export const isNotItemised = ({ name, kind }) => kind === 'spend' && name.toLowerCase().includes(NOT_ITEMISED);
+
 /** @type {[id: string, title: string][]} */
 const GROUPS = [
   ['variable', 'Variable spending'], ['annual', 'Annual spending'], ['fixed', 'Fixed spending'],
-  ['oneoff', 'One-off spending'], ['saving', 'Savings'], ['income', 'Income and contributions'],
+  ['oneoff', 'One-off spending'], ['notitemised', NOT_ITEMISED_TITLE], ['saving', 'Savings'], ['income', 'Income and contributions'],
   ['ignored', 'Not counted'],
 ];
 
 /** @param {Category} c */
 function groupOf(c) {
+  if (isNotItemised(c)) return 'notitemised';
   if (c.kind === 'spend') return c.budgetType ?? 'variable';
   if (c.kind === 'saving') return 'saving';
   return c.kind === 'transfer' || c.kind === 'ignore' ? 'ignored' : 'income';

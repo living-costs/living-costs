@@ -133,7 +133,7 @@ test('uncategorised: categorise in place and it leaves; the last one leaves the 
 
 test('changing the window, opening and Back keep the window', async () => {
   const from = page.getByLabel('From', { exact: true });
-  // Options run newest first; the second oldest drops Nov 2025 from the window, keeping Jan 2026.
+  // The second month drops Nov 2025 from the window, keeping Jan 2026.
   await from.selectOption('2025-12');
   const chosen = 'Dec 2025';
   await expect(from.locator('option:checked')).toHaveText(chosen);

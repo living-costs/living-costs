@@ -7,8 +7,8 @@
 /** @import {Account, Batch} from '../types.js' */
 import { h } from '../dom.js';
 import { undoBatches } from '../import.js';
-import { accountsByMonth } from '../coverage.js';
-import { formatDate, formatMonth, localDay, monthOf } from '../dates.js';
+import { accountsByMonth, monthsByYear } from '../coverage.js';
+import { formatDate, formatMonth, localDay, monthOf, monthRange } from '../dates.js';
 import { statementsReady, latestCheck } from '../statements.js';
 import { renderImport, importActive } from './import.js';
 import { whileSaving, isSaving, queueSave } from './saving.js';
@@ -210,14 +210,13 @@ function accountCard(app, account, own) {
   return card;
 }
 
-/** @type {Record<string, (count: number) => string>} */
-const CELL_TEXT = {
-  covered: (n) => `✓ ${n}`,
-  partial: (n) => `Partial ${n}`,
-  missing: () => 'None',
-};
+/** The rows of accountsByMonth. @typedef {ReturnType<typeof accountsByMonth>['rows']} CoverageRows */
+
+/** What each look means. Screen readers hear it in the cells. @type {[status: string, text: string][]} */
+const COVERAGE_KEY = [['covered', 'Whole month'], ['partial', 'Part of the month'], ['missing', 'No statement']];
 
 /**
+ * A table for each calendar year, newest first, so more months add tables and not columns.
  * @param {App} app
  * @returns {HTMLElement}
  */
@@ -233,21 +232,40 @@ function byMonth(app) {
   const last = formatMonth(months[months.length - 1]);
   card.append(
     help(`Transactions in each month your statements cover, ${first === last ? first : `${first} to ${last}`}.`),
-    h('div', { class: 'scroll', tabindex: '0', role: 'region', 'aria-labelledby': 'by-month-heading' },
-      h('table', { class: 'by-month', 'aria-labelledby': 'by-month-heading' },
-        h('thead', null, h('tr', null,
-          h('th', { scope: 'col' }, 'Account'),
-          ...months.map((m, i) => {
-            const [name, year] = formatMonth(m).split(' ');
-            // The year shows once, and again when it changes. Screen readers hear it every time.
-            return h('th', { scope: 'col' }, `${name} `,
-              h('span', { class: i === 0 || m.endsWith('-01') ? 'year' : 'visually-hidden' }, year));
-          }))),
-        h('tbody', null, ...rows.map(({ account, cells }) => h('tr', null,
-          h('th', { scope: 'row' }, account.name),
-          ...(account.kind === 'placeholder'
-            ? [h('td', { colspan: String(months.length), class: 'cell-not-itemised' }, 'Not itemised')]
-            : cells.map((c) => h('td', { class: `cell-${c.status}` }, h('span', null, CELL_TEXT[c.status](c.count)))))))))),
-  );
+    h('div', { class: 'scroll', tabindex: '0', role: 'region', 'aria-label': 'Months covered by year' },
+      ...monthsByYear(months).map(({ year, months: shown }) => yearTable(year, shown, rows))),
+    h('p', { class: 'by-month-key', 'aria-hidden': 'true' },
+      ...COVERAGE_KEY.map(([status, text]) => h('span', { class: 'key' }, h('span', { class: `swatch cell-${status}` }), text))));
   return card;
+}
+
+/**
+ * @param {string} year
+ * @param {(string|null)[]} months January to December, null for one no account's statements reach
+ * @param {CoverageRows} rows
+ * @returns {HTMLElement}
+ */
+function yearTable(year, months, rows) {
+  return h('table', { class: 'by-month', 'aria-label': `Months covered, ${year}` },
+    h('thead', null, h('tr', null,
+      h('th', { scope: 'col' }, year),
+      ...monthRange(`${year}-01`, `${year}-12`).map((m) => h('th', { scope: 'col' },
+        formatMonth(m).split(' ')[0], h('span', { class: 'visually-hidden' }, ` ${year}`))))),
+    h('tbody', null, ...rows.map(({ account, cells }) => h('tr', null,
+      h('th', { scope: 'row' }, account.name),
+      ...(account.kind === 'placeholder'
+        ? [h('td', { colspan: String(months.length), class: 'cell-not-itemised' }, 'Not itemised')]
+        : months.map((m) => coverageCell(cells.find((c) => c.month === m))))))));
+}
+
+/**
+ * The month's transaction count, or None. Its look says whether the statements cover the whole
+ * month, and part of a month is also said in words for screen readers.
+ * @param {CoverageRows[number]['cells'][number]|undefined} cell
+ * @returns {HTMLElement}
+ */
+function coverageCell(cell) {
+  if (!cell) return h('td');
+  return h('td', { class: `cell-${cell.status}` }, h('span', null, cell.status === 'missing' ? 'None' : String(cell.count),
+    cell.status === 'partial' ? h('span', { class: 'visually-hidden' }, ', part of the month') : null));
 }

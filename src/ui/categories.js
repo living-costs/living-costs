@@ -10,7 +10,8 @@ import {
   KIND_LABELS, BUDGET_LABELS, focusKey, keyed, plural, valueOf, field, help, options, selectBox, emptyDraft, categoryForm,
 } from './form.js';
 import {
-  KINDS, isBudgeted, updateCategory, deleteCategory, orderedCategories, sortedCategories, categoryUseCount,
+  KINDS, NOT_ITEMISED_TITLE, isBudgeted, isNotItemised, updateCategory, deleteCategory, orderedCategories, sortedCategories,
+  categoryUseCount,
 } from '../categories.js';
 import { openableCategoryIds } from '../explore.js';
 import { renderCategoryExplorer, reset as resetExplorer, openKey } from './category-explorer.js';
@@ -158,6 +159,10 @@ function guide(app) {
  */
 function table(app, list) {
   const openable = openableCategoryIds(app.store.state);
+  // One section for each kind, with cards not itemised apart from the rest of Spend.
+  /** @type {[title: string, items: Category[]][]} */
+  const sections = KINDS.map((kind) => [KIND_LABELS[kind], list.filter((c) => c.kind === kind && !isNotItemised(c))]);
+  sections.splice(KINDS.indexOf('spend') + 1, 0, [NOT_ITEMISED_TITLE, list.filter(isNotItemised)]);
   return h('section', { class: 'card', 'aria-labelledby': 'categories-heading' },
     h('h3', { id: 'categories-heading', class: 'visually-hidden' }, 'Your categories'),
     h('div', { class: 'scroll', tabindex: '0', role: 'region', 'aria-labelledby': 'categories-heading' },
@@ -165,12 +170,9 @@ function table(app, list) {
         h('thead', null, h('tr', null,
           h('th', { scope: 'col' }, 'Name'), h('th', { scope: 'col' }, 'Kind'),
           h('th', { scope: 'col' }, 'Budget type'), h('th', { scope: 'col' }, 'Actions'))),
-        ...KINDS.map((kind) => {
-          const inKind = list.filter((c) => c.kind === kind);
-          return inKind.length === 0 ? null : h('tbody', null,
-            h('tr', { class: 'group' }, h('th', { scope: 'rowgroup', colspan: '4' }, KIND_LABELS[kind])),
-            ...inKind.map((c) => row(app, c, openable.has(c.id))));
-        }))));
+        ...sections.map(([title, items]) => (items.length === 0 ? null : h('tbody', null,
+          h('tr', { class: 'group' }, h('th', { scope: 'rowgroup', colspan: '4' }, title)),
+          ...items.map((c) => row(app, c, openable.has(c.id)))))))));
 }
 
 /**

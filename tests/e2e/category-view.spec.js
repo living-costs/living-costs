@@ -93,6 +93,7 @@ test('the bucket lines add up to the figure', async () => {
   expect(adds.length).toBeGreaterThan(0);
   expect(adds.reduce((s, t) => s + minor(t), 0)).toBe(250000);
   await expect(bucketRow('Example Employer LTD Salary')).toContainText('£2,500.00');
+  await expect(page.locator('.usual-line')).toHaveCount(0); // Fixed
   await expect(bucketRow('Example Employer LTD Salary')).toContainText('25/10/2026');
   await expect(page.getByText('Mark a charge Stopped only if it has ended and nothing replaced it.', { exact: false })).toBeVisible();
   await back().click();
@@ -122,12 +123,62 @@ test('Groceries shows one row of month cells per account, with not covered month
   // The large June shop makes June unusual, and says so.
   const june = bankA.getByRole('button', { name: /^Jun 2026/ });
   await expect(june).toHaveClass(/unusual/);
-  await expect(june).toHaveAccessibleName(/, unusual$/);
+  await expect(june).toHaveAccessibleName(/, unusually high$/);
+  await expect(june.locator('.mark')).toHaveText('High');
   // Both accounts' bars are on one scale.
   const height = (/** @type {import('@playwright/test').Locator} */ l) => l.locator('.month-bar').evaluate((el) => el.getBoundingClientRect().height);
   const [a, b] = [bankA, bankB].map((g) => g.getByRole('button', { name: /^Oct 2026/ }));
   const amount = async (/** @type {import('@playwright/test').Locator} */ l) => minor((await l.locator('.exact').textContent()) ?? '');
   expect(await height(a) / await height(b)).toBeCloseTo(await amount(a) / await amount(b), 0);
+});
+
+test('Variable: a line at each account\'s usual month, on the same scale as its bars', async () => {
+  await expect(page.locator('.usual-line')).toHaveCount(2);
+  await expect(page.locator('.usual-label')).toHaveText(['Usual £309', 'Usual £429']);
+  for (const [name, usual] of /** @type {const} */ ([[/^Bank A current: /, 30934], [/^Bank B joint: /, 42850]])) {
+    const row = page.locator('.month-row').filter({ has: page.getByRole('group', { name }) });
+    await expect(row.locator('.usual-line')).toHaveAttribute('aria-hidden', 'true');
+    await expect(row.locator('.usual-label')).toHaveAttribute('aria-hidden', 'true');
+    const oct = row.getByRole('button', { name: /^Oct 2026/ });
+    const bar = await oct.locator('.month-bar').boundingBox();
+    const line = await row.locator('.usual-line').boundingBox();
+    if (!bar || !line) throw new Error('not shown');
+    const total = minor((await oct.locator('.exact').textContent()) ?? '');
+    expect(Math.abs((bar.y + bar.height - line.y) - (usual / total) * bar.height)).toBeLessThanOrEqual(2);
+  }
+});
+
+test("text the same as its bucket's name is shown as the name is, and other text as the bank wrote it", async () => {
+  const texts = async () => new Set(await listRows().locator('.raw').allTextContents());
+  expect(await texts()).toContain('CARD PURCHASE TESCO STORES 2041');
+  await back().click();
+  await open('Regular spending', 'Utilities');
+  expect(await texts()).toContain('Example Energy');
+  expect(await texts()).not.toContain('EXAMPLE ENERGY');
+  await back().click();
+  await open('Regular spending', 'Groceries');
+});
+
+test('Annual: no line at a usual month', async () => {
+  await back().click();
+  await open('Regular spending', 'Council tax');
+  await expect(page.locator('.month-bar').first()).toBeVisible();
+  await expect(page.locator('.usual-line')).toHaveCount(0);
+  await back().click();
+  await open('Regular spending', 'Groceries');
+});
+
+test('a pressed High month passes axe in dark, and nothing scrolls the page at 320px', async () => {
+  const june = page.getByRole('group', { name: /^Bank A current: / }).getByRole('button', { name: /^Jun 2026/ });
+  await june.click();
+  for (const colorScheme of /** @type {const} */ (['dark', 'light'])) {
+    await page.emulateMedia({ colorScheme });
+    await expectNoAxeViolations(page);
+  }
+  await page.setViewportSize({ width: 320, height: 640 });
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await june.click();
 });
 
 test('month filter combines with search', async () => {
@@ -154,7 +205,7 @@ test('month filter combines with search', async () => {
 
 test('splitting a transaction out updates the month cell, and the split row says which part counts', async () => {
   const june = page.getByRole('group', { name: /^Bank A current: / }).getByRole('button', { name: /^Jun 2026/ });
-  const juneTotal = async () => minor((await june.locator('.visually-hidden').textContent() ?? '').replace('Jun 2026 ', '').replace(', unusual', ''));
+  const juneTotal = async () => minor((await june.locator('.visually-hidden').textContent() ?? '').replace('Jun 2026 ', '').replace(', unusually high', ''));
   const before = await juneTotal();
   const search = page.getByLabel('Search transactions');
   await search.fill('650.00');
@@ -186,7 +237,7 @@ test('splitting a transaction out updates the month cell, and the split row says
 
 test('moving a row to another category removes it and puts focus on Transactions', async () => {
   const june = page.getByRole('group', { name: /^Bank A current: / }).getByRole('button', { name: /^Jun 2026/ });
-  const juneTotal = async () => minor((await june.locator('.visually-hidden').textContent() ?? '').replace('Jun 2026 ', '').replace(', unusual', ''));
+  const juneTotal = async () => minor((await june.locator('.visually-hidden').textContent() ?? '').replace('Jun 2026 ', '').replace(', unusually high', ''));
   const before = await juneTotal();
   const all = await listRows().count();
   expect(all).toBeGreaterThan(1);

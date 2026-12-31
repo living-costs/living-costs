@@ -213,6 +213,36 @@ test('rename inline, with errors and cancel', async ({ page }) => {
   await expect(table(page).getByRole('rowheader', { name: 'Presents', exact: true })).toHaveCount(1);
 });
 
+test('cards not itemised have their own section after Spend, by their name', async ({ page }) => {
+  await openCategories(page);
+  await openForm(page);
+  await page.getByLabel('Name', { exact: true }).fill('Test card (not itemised)');
+  await page.getByRole('button', { name: 'Add category' }).click();
+  const sections = table(page).locator('th[scope=rowgroup]');
+  await expect(sections).toHaveText(['Spend', 'Cards not itemised', 'Income', 'Contribution', 'Saving', 'Transfer', 'Ignore']);
+  const section = (/** @type {string} */ title) => table(page).locator('tbody')
+    .filter({ has: page.locator('th[scope=rowgroup]', { hasText: new RegExp(`^${title}$`) }) });
+  await expect(section('Cards not itemised').locator('th[scope=row]')).toHaveText(['Test card (not itemised)']);
+  await expect(page.getByLabel('Kind for Test card (not itemised)')).toHaveValue('spend');
+  await expectNoAxeViolations(page);
+
+  await page.getByRole('button', { name: 'Rename Test card (not itemised)' }).click();
+  await page.getByLabel('New name for Test card (not itemised)').fill('Test card');
+  await page.getByRole('button', { name: 'Save', exact: true }).click();
+  await expect(section('Spend').locator('th[scope=row]', { hasText: /^Test card$/ })).toHaveCount(1);
+  await expect(section('Cards not itemised')).toHaveCount(0);
+});
+
+test('section headings are the red Delete uses, in light and dark', async ({ page }) => {
+  await openCategories(page);
+  const colour = (/** @type {import('@playwright/test').Locator} */ l) => l.first().evaluate((el) => getComputedStyle(el).color);
+  for (const colorScheme of /** @type {const} */ (['light', 'dark'])) {
+    await page.emulateMedia({ colorScheme });
+    expect(await colour(table(page).locator('th[scope=rowgroup]'))).toBe(await colour(page.getByRole('button', { name: 'Delete Insurance' })));
+    await expectNoAxeViolations(page);
+  }
+});
+
 test('deleting a category in use asks where its items go', async ({ page }) => {
   const cats = await readStore(page, 'categories');
   const gifts = cats.find((c) => c.name === 'Gifts');
