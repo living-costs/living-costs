@@ -39,3 +39,16 @@ test('version and prefixes', () => {
   assert.equal(NORMALISER_VERSION, 1);
   assert.deepEqual(PREFIXES, ['PAYPAL *', 'SQ *', 'SP ', 'MOLLIE *', 'ZETTLE_*', 'SUMUP *', 'CARD PURCHASE ']);
 });
+
+test('long runs of the characters the patterns look for normalise quickly', () => {
+  const run = (/** @type {string} */ piece) => piece.repeat(Math.ceil(40_000 / piece.length)).slice(0, 40_000);
+  // The X at the end makes a pattern that wants the end of the text fail at every start.
+  for (const piece of ['.', '*', ' ', '-', '…', '&', '\t', '.*', '. ', '* ', '.-', '.&…', '*.&- ', '**..', '1', '*1', '1/', '1JAN', '11-', 'SP ', 'SQ *']) {
+    for (const raw of [run(piece), `${run(piece)}X`, `X${run(piece)}X`]) {
+      const start = performance.now();
+      normalise(raw);
+      const ms = performance.now() - start;
+      assert.ok(ms < 200, `${JSON.stringify(piece)} took ${Math.round(ms)} ms`);
+    }
+  }
+});
