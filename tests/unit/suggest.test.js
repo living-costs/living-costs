@@ -5,6 +5,9 @@ import { emptyState, applyToState } from '../../src/changes.js';
 import { assignBuckets } from '../../src/buckets.js';
 import { seedDefaults, updateCategory, deleteCategory } from '../../src/categories.js';
 import defaults from '../../src/default-categories.js';
+import { rematch } from '../../src/rematch.js';
+import { normalise } from '../../src/normalise.js';
+import { normalise as normaliseV1 } from '../../src/normalise-v1.js';
 import { fixtureState } from './helpers/fixture-state.js';
 
 const M = [
@@ -114,6 +117,20 @@ test('suggestCategory: an amount-rule bucket with no keys gets none', () => {
   s.transactions.push({ ...txn(-900, 'TESCO'), bucketId: 'rb' });
   assert.equal(suggestCategory(s, ruleBucket, M), null);
   assert.ok(suggestCategory(s, bucket, M));
+});
+
+test('a bucket that lost its key in an upgrade still gets a suggestion, unless its name was typed', () => {
+  const { s, groceries } = build([]);
+  const raws = ['TESCO STORES\t12.50 US', 'TESCO STORES\t8.00 USD', 'TESCO STORES\t3.10 US'];
+  const old = raws.map((raw, i) => ({ id: `u${i}`, keys: [normaliseV1(raw)], displayName: normaliseV1(raw), exampleRawTexts: [raw] }));
+  Object.assign(old[2], { displayName: 'TESCO STORES', ownName: true });
+  const transactions = raws.map((raw, i) => ({ ...txn(-500, raw), bucketId: `u${i}` }));
+  const { buckets } = rematch(/** @type {any} */ ({ ...s, buckets: old, transactions }), normaliseV1, normalise);
+  assert.deepEqual(buckets.map((b) => b.keys), [['TESCO STORES'], [], []]);
+  const after = { ...s, buckets, transactions };
+  assert.deepEqual([...bucketSuggestions(after, M)].map(([id, c]) => [id, c.id]), [['u0', groceries.id], ['u1', groceries.id]]);
+  assert.equal(suggestCategory(after, buckets[1], M)?.id, groceries.id);
+  assert.equal(suggestCategory(after, buckets[2], M), null);
 });
 
 test('bucketSuggestions: one entry per suggestible bucket, keyed by bucket id', () => {

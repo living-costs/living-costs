@@ -167,6 +167,6 @@ test('texts that are only the bucket name count as one', () => {
 
 test('examples are filled up with the newest others', () => {
   const named = { displayName: 'Treats', keys: [] };
-  assert.deepEqual(examplesFor(newestFirst('SAMPLE CAFE', 'SAMPLE CAFE', 'MADE UP SHOP'), named).sort(), ['t0', 't1', 't2']);
+  assert.deepEqual(examplesFor(newestFirst('SAMPLE CAFE', 'SAMPLE CAFE', 'MADE UP SHOP'), named), ['t0', 't1', 't2']);
   assert.deepEqual(examplesFor(newestFirst('SAMPLE CAFE', 'SAMPLE CAFE', 'SAMPLE CAFE', 'MADE UP SHOP'), named), ['t0', 't1', 't3']);
 });

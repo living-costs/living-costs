@@ -2,6 +2,9 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { rematch } from '../../src/rematch.js';
 import { normalise } from '../../src/normalise.js';
+import { normalise as normaliseV1 } from '../../src/normalise-v1.js';
+import { shownName } from '../../src/bucket-name.js';
+import tuning from '../../src/tuning.js';
 import { buildBackup, validateBackup } from '../../src/backup.js';
 import { fixtureState } from './helpers/fixture-state.js';
 import { NOW } from './pipeline.js';
@@ -42,13 +45,43 @@ test('a merged key goes to the bucket with more transactions; the other keeps it
   assert.deepEqual(r.transactions, d.transactions);
 });
 
-test('a tie goes to the earlier bucket', () => {
+/** Each key's owner after rematching to one shared key, whichever order the buckets are in. */
+const ownerOfX = (/** @type {any} */ over) => [false, true].map((reversed) => {
+  const d = data(over);
+  if (reversed) d.buckets.reverse();
+  return rematch(d, oldN, () => 'X').buckets.filter((b) => b.keys.includes('X')).map((b) => b.id);
+});
+const oneEach = [tx('1', 'X1', 'b1'), tx('2', 'X2', 'b2')];
+
+test('a tie goes to the lowest ID, in any order', () => {
+  assert.deepEqual(ownerOfX({ buckets: [bucket('b1', ['X1']), bucket('b2', ['X2'])], transactions: oneEach }), [['b1'], ['b1']]);
+  // Plain string order, not number or alphabetical order.
+  assert.deepEqual(ownerOfX({
+    buckets: [bucket('a9', ['X1']), bucket('a10', ['X2']), bucket('B1', ['X3'])],
+  }), [['B1'], ['B1']]);
+});
+
+test('a categorised bucket wins a tie, in any order, but not against more transactions', () => {
+  const buckets = [bucket('b1', ['X1']), { ...bucket('b2', ['X2']), categoryId: 'c1' }];
+  const categories = [{ id: 'c1' }];
+  assert.deepEqual(ownerOfX({ buckets, categories, transactions: oneEach }), [['b2'], ['b2']]);
+  assert.deepEqual(ownerOfX({ buckets, categories: [], transactions: oneEach }), [['b1'], ['b1']], 'a category that is gone');
+  assert.deepEqual(ownerOfX({ buckets, categories, transactions: [...oneEach, tx('3', 'X1', 'b1')] }), [['b1'], ['b1']]);
+});
+
+test('the order of the buckets decides no key', () => {
+  const texts = ['EXAMPLE SHOP', 'SAMPLE CAFE', 'MADE UP BAR'];
+  const made = texts.flatMap((name, n) => [1, 2, 3, 4].map((i) => ({ id: `${(i * 7 + n) % 5}-${n}${i}`, raw: `${name}\t${i}.00 US` })));
   const d = data({
-    buckets: [bucket('b1', ['X1']), bucket('b2', ['X2'])],
-    transactions: [tx('1', 'X1', 'b1'), tx('2', 'X2', 'b2')],
+    categories: [{ id: 'c1' }],
+    buckets: made.map(({ id, raw }, i) => ({ ...bucket(id, [normaliseV1(raw)], [raw]), ...(i % 4 > 1 ? { categoryId: 'c1' } : {}) })),
+    transactions: made.map(({ id, raw }, i) => tx(`t${i}`, raw, id)),
   });
-  const r = rematch(d, oldN, () => 'X');
-  assert.deepEqual(r.buckets.map((b) => b.keys), [['X'], []]);
+  const owners = (/** @type {any} */ x) => rematch(x, normaliseV1, normalise).buckets
+    .flatMap((b) => b.keys.map((k) => [k, b.id])).sort();
+  const forward = owners(d);
+  assert.deepEqual(forward.map(([k]) => k), [...texts].sort());
+  assert.deepEqual(owners({ ...d, buckets: [...d.buckets].reverse() }), forward);
 });
 
 test('a rule pattern follows its key; the source bucket gains it and the rule bucket stays keyless', () => {
@@ -123,6 +156,99 @@ test('nothing else changes', () => {
   assert.deepEqual(r.buckets.map(({ keys, ...rest }) => rest), d.buckets.map((/** @type {any} */ { keys, ...rest }) => rest));
   assert.deepEqual(r.buckets[0].keys, ['Z']);
   assert.deepEqual(r.rules.map(({ pattern, ...rest }) => rest), d.rules.map((/** @type {any} */ { pattern, ...rest }) => rest));
+});
+
+// Two buckets that a foreign amount split, as normaliser v1 stored them.
+const [US, USD, USD2] = ['EXAMPLE SHOP\t12.50 US', 'EXAMPLE SHOP\t8.00 USD', 'Example Shop\t8.00 USD'];
+const foreign = () => data({
+  buckets: [
+    { ...bucket('b1', ['EXAMPLE SHOP 12.50 US'], [US]), displayName: 'EXAMPLE SHOP 12.50 US' },
+    { ...bucket('b2', ['EXAMPLE SHOP 8.00 USD'], [USD]), displayName: 'EXAMPLE SHOP 8.00 USD' },
+  ],
+  transactions: [tx('1', US, 'b1'), tx('2', USD, 'b2'), tx('3', USD2, 'b2')],
+});
+const names = (/** @type {any} */ d) => d.buckets.map((/** @type {any} */ b) => b.displayName);
+
+test('a statement name follows its key', () => {
+  const d = foreign();
+  const r = rematch(d, normaliseV1, normalise);
+  assert.deepEqual(names(r), ['EXAMPLE SHOP', 'EXAMPLE SHOP']);
+  assert.deepEqual(r.buckets.map((b) => b.keys), [[], ['EXAMPLE SHOP']]);
+  assert.deepEqual(r.transactions, d.transactions);
+  assert.deepEqual(r.buckets.map((b) => shownName(b, tuning)), ['Example Shop', 'Example Shop']);
+});
+
+test('a typed name stays', () => {
+  const d = foreign();
+  d.buckets[0].ownName = true;
+  d.buckets[1].displayName = 'My shop';
+  const r = rematch(d, normaliseV1, normalise);
+  assert.deepEqual(names(r), ['EXAMPLE SHOP 12.50 US', 'My shop']);
+  assert.deepEqual(r.buckets.map((b) => shownName(b, tuning)), ['EXAMPLE SHOP 12.50 US', 'My shop']);
+});
+
+test('a name typed before names were marked is marked when it becomes statement text', () => {
+  const d = foreign();
+  d.buckets[0].displayName = 'EXAMPLE SHOP'; // typed: the old key was EXAMPLE SHOP 12.50 US
+  const r = rematch(d, normaliseV1, normalise);
+  assert.deepEqual(r.buckets.map((b) => b.ownName), [true, undefined]);
+  assert.deepEqual(r.buckets.map((b) => shownName(b, tuning)), ['EXAMPLE SHOP', 'Example Shop']);
+});
+
+test("a statement name takes the new key most of the bucket's own transactions have, or the first on a tie", () => {
+  const n = (/** @type {string} */ s) => s.split(' ')[1];
+  const named = (/** @type {string[]} */ ...own) => names(rematch(data({
+    buckets: [{ ...bucket('b1', ['P'], ['P C']), displayName: 'P' }, bucket('b2', [])],
+    // Another bucket's transactions, and ones under another old key, don't count.
+    transactions: [...own.map((raw, i) => tx(`o${i}`, raw, 'b1')), ...[1, 2, 3].map((i) => tx(`x${i}`, 'P X', 'b2')),
+      ...[1, 2, 3].map((i) => tx(`q${i}`, 'Q Y', 'b1'))],
+  }), (s) => s.split(' ')[0], n))[0];
+  assert.equal(named('P A', 'P B', 'P B'), 'B');
+  assert.equal(named('P A', 'P B'), 'A');
+  assert.equal(named(), 'C', 'from an example');
+});
+
+test('a statement name with no transactions or examples is normalised as text', () => {
+  const d = data({ buckets: [{ ...bucket('b1', ['gone']), displayName: 'gone' }] });
+  assert.deepEqual(names(rematch(d, oldN, (s) => s.toUpperCase())), ['GONE']);
+});
+
+test('a statement name follows its key when an amount rule took every transaction', () => {
+  const d = foreign();
+  d.buckets = [{ ...d.buckets[0], exampleRawTexts: [] }, bucket('b2', [], [US])];
+  d.transactions = [tx('1', US, 'b2')];
+  const [b] = rematch(d, normaliseV1, normalise).buckets;
+  assert.deepEqual([b.displayName, b.keys], ['EXAMPLE SHOP', ['EXAMPLE SHOP']]);
+});
+
+test('a bucket that loses its key keeps an example its name comes from', () => {
+  const others = ['A', 'B', 'C', 'D', 'E'].map((x) => `OTHER ${x}`);
+  const d = foreign();
+  // Merged when examples were capped without keeping one for the name.
+  d.buckets[0].keys.push(...others);
+  d.buckets[0].exampleRawTexts = others;
+  const [b] = rematch(d, normaliseV1, normalise).buckets;
+  assert.deepEqual(b.keys, others);
+  assert.deepEqual(b.exampleRawTexts, [US, ...others.slice(0, 4)]);
+  assert.equal(shownName(b, tuning), 'Example Shop');
+});
+
+test('text the two normalisers agree on keeps its key, even a key that would normalise differently', () => {
+  // CARD 1234 PURCHASE SHOP gave this key, and normalising the key itself would strip a prefix.
+  const key = 'CARD PURCHASE SHOP';
+  assert.equal(normalise(key), 'SHOP');
+  const d = data({
+    buckets: [{ ...bucket('b1', [key]), displayName: key }, bucket('b2', ['SHOP'])],
+    rules: [{ id: 'r1', pattern: key, matchType: 'keyAmount', amountMinor: -1, bucketId: 'b1' }],
+  });
+  assert.deepEqual(rematch(d, normaliseV1, normalise), d);
+});
+
+test('from version 1 of the normaliser, data with no tabs is unchanged', async () => {
+  const v = validateBackup(buildBackup(await fixtureState(), NOW));
+  const d = /** @type {any} */ (v).data;
+  assert.ok(d.transactions.length > 0 && d.transactions.every((/** @type {any} */ t) => !t.rawText.includes('\t')));
+  assert.deepEqual(rematch(d, normaliseV1, normalise), d);
 });
 
 test('the current normaliser on both sides changes nothing on the fixture data', async () => {

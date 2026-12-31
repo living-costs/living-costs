@@ -37,10 +37,43 @@ test('version 1 data upgrades silently on load', async ({ page }) => {
   await expect(subscriptionsPerMonth(page)).toHaveText(/** @type {string} */ (subscriptions));
 
   const [settings] = await readStore(page, 'settings');
-  expect(settings).toMatchObject({ schemaVersion: 6, lastBackupAt, unbackedChanges: true, helpDismissed: true });
+  expect(settings).toMatchObject({ schemaVersion: 7, lastBackupAt, unbackedChanges: true, helpDismissed: true });
   expect((await readStore(page, 'rules')).some((r) => 'normaliserVersion' in r)).toBe(false);
   expect(await readStore(page, 'transactions')).toHaveLength(transactions);
   expect(await page.evaluate(() => /** @type {any} */ (window).__csp)).toEqual([]);
+});
+
+test('version 6 buckets that differ only by a foreign amount get one name and one key', async ({ page }) => {
+  await setupFixtureApp(page);
+  const [batch] = await readStore(page, 'batches');
+  const [like] = (await readStore(page, 'transactions')).filter((t) => t.batchId === batch.id);
+  const texts = ['EXAMPLE SHOP\t12.50 US', 'EXAMPLE SHOP\t8.00 USD', 'EXAMPLE SHOP\t8.00 USD'];
+  await writeStore(page, 'transactions', texts.map((rawText, i) => ({
+    id: `shop${i}`, fingerprint: `shop${i}`, accountId: batch.accountId, batchId: batch.id, date: like.date,
+    amountMinor: -1000 - i, currency: like.currency, rawText, bucketId: i === 0 ? 'shop-us' : 'shop-usd',
+  })));
+  await writeStore(page, 'batches', [{ ...batch, rowCount: batch.rowCount + texts.length }]);
+  await writeStore(page, 'buckets', [['shop-us', texts[0]], ['shop-usd', texts[1]]].map(([id, raw]) => ({
+    id, keys: [raw.replace('\t', ' ')], displayName: raw.replace('\t', ' '), exampleRawTexts: [raw],
+  })));
+  await patchSettings(page, { schemaVersion: 6 });
+  const before = await readAll(page);
+
+  await page.reload();
+  await expect(heading(page)).toHaveText('Typical month');
+  await page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: 'Buckets' }).click();
+  await expect(page.locator('#screen').getByRole('button', { name: 'Example Shop', exact: true })).toHaveCount(2);
+
+  const after = await readAll(page);
+  expect(after.settings).toEqual([{ ...before.settings[0], schemaVersion: 7 }]);
+  expect(after.buckets.flatMap((b) => b.keys).filter((k) => /\d\.\d/.test(k))).toEqual([]);
+  // Everything but those two buckets' names and keys is as it was.
+  const renamed = { 'shop-us': [], 'shop-usd': ['EXAMPLE SHOP'] };
+  expect(after).toEqual({
+    ...before,
+    settings: after.settings,
+    buckets: before.buckets.map((b) => (b.id in renamed ? { ...b, keys: renamed[b.id], displayName: 'EXAMPLE SHOP' } : b)),
+  });
 });
 
 test('an unusable unbackedChanges is dropped by an upgrade', async ({ page }) => {
@@ -51,7 +84,7 @@ test('an unusable unbackedChanges is dropped by an upgrade', async ({ page }) =>
   await page.reload();
   await expect(heading(page)).toHaveText('Help');
   const [settings] = await readStore(page, 'settings');
-  expect(settings.schemaVersion).toBe(6);
+  expect(settings.schemaVersion).toBe(7);
   expect('unbackedChanges' in settings).toBe(false);
 });
 
@@ -64,7 +97,7 @@ test('data with no settings row is treated as version 1', async ({ page }) => {
   await expect(heading(page)).toHaveText('Help');
   expect(await readStore(page, 'transactions')).toHaveLength(transactions);
   const [settings] = await readStore(page, 'settings');
-  expect(settings).toMatchObject({ id: 'settings', schemaVersion: 6 });
+  expect(settings).toMatchObject({ id: 'settings', schemaVersion: 7 });
 });
 
 test('a current-version load does not rewrite the data', async ({ page }) => {
@@ -204,7 +237,7 @@ test('delete all data starts afresh', async ({ page }) => {
   await expect(heading(page)).toHaveText('Help');
   await expect(page.getByRole('navigation', { name: 'Main' }).getByRole('button').first()).toBeVisible();
   const [settings] = await readStore(page, 'settings');
-  expect(settings.schemaVersion).toBe(6);
+  expect(settings.schemaVersion).toBe(7);
   expect(await readStore(page, 'transactions')).toHaveLength(0);
   expect((await readStore(page, 'categories')).length).toBeGreaterThan(0);
 });

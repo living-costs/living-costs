@@ -35,7 +35,7 @@ A comma or space left at the end is removed. The first part keeps the bank's cap
 
 ## Limits
 
-- **Display only.** Stored text and names, search, sorting, bucket matching, suggestions and backups don't change. `DATA_VERSION` stays the same.
+- **Display only.** (Replaced in part by section 6 of `2026-12-31-open-issues-design.md`: the normaliser now leaves out a final foreign amount after a tab, with a data upgrade to version 7. Leaving out a repeated name is still display only.) Stored text and names, search, sorting, bucket matching, suggestions and backups don't change. `DATA_VERSION` stays the same.
 - **No bank detection or per-bank settings.** Other users may bring other formats. Text that doesn't fit the rule is shown as it is today.
 - A town cut short by the bank stays cut short.
 - Two buckets can show the same name, when their stored names differ only in a cut-off amount. They can be merged by hand, as now.

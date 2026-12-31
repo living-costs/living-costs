@@ -89,12 +89,15 @@ No settings row and no data counts as a fresh install, so nothing is upgraded.
 
 ## Rematching after a normaliser change
 
-This runs when a step declares it. Today no step does, so it's tested with an injected test normaliser.
+This runs when a step declares it. The step to version 7 is the first: the normaliser began leaving out a final amount after a tab (see section 6 of `2026-12-31-open-issues-design.md`).
 
 **Guarantees:**
 
-- No transaction's `bucketId` changes. No bucket is deleted or recategorised. Display names, examples, Stopped marks, overrides, splits, flag decisions and transfer pairs don't change. Fingerprints are built from raw text, not normalised text, so they're unaffected.
-- Afterwards, each bucket's `keys` are the new-normaliser keys of the raw texts it represents, so a re-import or new import with the same text lands in the same bucket.
+- No transaction's `bucketId` changes. No bucket is deleted or recategorised. Names the user typed, Stopped marks, overrides, splits, flag decisions and transfer pairs don't change. Fingerprints are built from raw text, not normalised text, so they're unaffected.
+- A bucket name that is statement text follows its key, so several buckets can end up with the same name. A name typed before names were marked as typed, which only now equals statement text, gets the mark (`ownName`).
+- Examples don't change, with one exception. When a bucket loses its key and none of its examples gives its name, one of its own transactions' texts is added first, still at most five. Without it, the name would pass for a typed one.
+- Data whose text both normalisers treat alike changes only its version.
+- Afterwards, each bucket's `keys` are the new-normaliser keys of the raw texts it represents, so a re-import or new import with the same text lands in the same bucket. The exception is a key that went to another bucket (see Conflict below).
 - A key still belongs to at most one bucket, as validation already requires.
 - Each amount rule's `pattern` is the new-normaliser key of the transactions it routes.
 
@@ -103,9 +106,9 @@ This runs when a step declares it. Today no step does, so it's tested with an in
 **How (a sketch; details are the builder's call within the guarantees):**
 
 - **Map old keys to new keys.** For every transaction, its old key is the old normaliser's output and its new key is the new one's, both from `rawText` and `rawType`. The same goes for each bucket's examples, using the old and new normalisers on `rawText` alone. This gives an old-to-new key map.
-- **Bucket keys.** Each bucket that owns old key K gains every new key that K maps to. Ownership comes from `bucket.keys`, not from `bucketId`, so routing by a rule and merging don't confuse it. A key that maps to nothing (no transactions or examples left) gets the new normaliser applied to the old key's own text, as a best effort.
-- **Rule patterns.** A rule's pattern is an old key, so the new pattern is what that key maps to. If it maps to more than one, the new pattern is the most common among the transactions in the rule's bucket at the rule's amount. If nothing maps it, the new normaliser runs on the old pattern.
-- **Conflict (Claude's call):** if the new normaliser gives the same key from more than one bucket (two descriptions the old normaliser kept apart now normalise alike), the key goes to the bucket with the most transactions producing it, then to the earliest in `state.buckets` order on a tie. The other buckets keep everything they have. Only future imports go to the winner. This happens silently, as the owner asked for silent upgrades, and the user can still merge buckets by hand.
+- **Bucket keys.** Each bucket that owns old key K gains every new key that K maps to. Ownership comes from `bucket.keys`, not from `bucketId`, so routing by a rule and merging don't confuse it. A key that maps to nothing (no transactions or examples left) stays as it is when both normalisers give the same result for the key's own text, because normalising a key again can change it. Otherwise it becomes the new normaliser's result, as a best effort.
+- **Rule patterns.** A rule's pattern is an old key, so the new pattern is what that key maps to. If it maps to more than one, the new pattern is the most common among the transactions in the rule's bucket at the rule's amount. If nothing maps it, it is treated as a bucket key with nothing left is.
+- **Conflict (Claude's call):** if the new normaliser gives the same key from more than one bucket (two descriptions the old normaliser kept apart now normalise alike), the key goes to the bucket with the most transactions producing it, then on a tie to a bucket with a category, then to the lowest ID. The order the buckets are listed in never decides, because stored data and backups can differ in it. The other buckets keep everything they have. Only future imports go to the winner. This happens silently, as the owner asked for silent upgrades, and the user can still merge buckets by hand.
 - A bucket left with no keys after rematching keeps its transactions and stays valid, as rule buckets already do.
 
 ## Release tags (owner's request)

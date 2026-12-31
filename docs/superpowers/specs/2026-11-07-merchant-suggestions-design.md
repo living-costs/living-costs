@@ -96,7 +96,7 @@ The builder may move an individual entry to a better category where the dataset'
 
 The matcher works on the bucket's keys (`Bucket.keys`), each one the output of `normalise()`. Dates, references, card fragments and processor prefixes such as `SQ *` are already gone from them.
 
-**Several keys or none (Claude's call).** A merged bucket has several keys. Every key is matched, and longest-wins applies across all of them. If the longest matches point at different categories, there is no suggestion. `displayName` is never matched, so a bucket made by an amount rule (`keys: []`) gets no suggestion.
+**Several keys or none (Claude's call).** A merged bucket has several keys. Every key is matched, and longest-wins applies across all of them. If the longest matches point at different categories, there is no suggestion. A bucket with no keys is matched on its `displayName` only when that is statement text, because an upgrade can give its key to another bucket (added with data version 7). A typed name is never matched, so a bucket made by an amount rule (`keys: []`) gets no suggestion.
 
 1. **Squash both sides** the same way:
    - Upper-case.

@@ -74,7 +74,7 @@ export function isStatementName({ displayName, ownName, keys, exampleRawTexts },
 function plainName(bucket, tuning) {
   const { displayName, exampleRawTexts } = bucket;
   if (!isStatementName(bucket)) return displayName;
-  // Longer examples are skipped: withoutRepeat leaves them whole, and normalising them can be slow.
+  // Longer examples are skipped: withoutRepeat leaves them whole.
   const example = exampleRawTexts.find((raw) => raw.length <= tuning.repeatedNameMaxLength && normalise(raw) === displayName);
   if (example === undefined) return displayName;
   const once = withoutRepeat(example, tuning);
