@@ -1,6 +1,6 @@
 # Aubergine follow-ups: design
 
-Date: 2026-12-31. Status: awaiting the owner's approval.
+Date: 2026-12-31. Status: approved by the owner on 2026-12-31.
 
 ## Why
 
