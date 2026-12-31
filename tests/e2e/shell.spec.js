@@ -13,7 +13,3 @@ test('loads with CSP and makes no requests after load', async ({ page }) => {
   );
   expect(csp).toContain("require-trusted-types-for 'script'");
 });
-
-test('fails on purpose, to check that e2e blocks merging', async () => {
-  expect(1).toBe(2);
-});
