@@ -33,7 +33,7 @@ async function setup(page) {
   await importFiles(page, { files: ['card.csv'], account: FIXTURE_ACCOUNTS.card, covers: ['01/11/2025', '05/12/2026'] });
 }
 
-/** On Accounts, the list and the dot agree on which accounts are ready. @param {Page} page @param {string[]} names */
+/** On Accounts, the list and the dot agree on which accounts are ready. @param {Page} page @param {string[]} names in the order listed */
 async function expectReady(page, names) {
   const button = navButton(page, 'Accounts');
   if (names.length === 0) {
@@ -43,8 +43,7 @@ async function expectReady(page, names) {
     return;
   }
   await expect(items(page)).toHaveCount(names.length);
-  // In any order: accounts are stored by their random ids.
-  for (const name of names) await expect(items(page).filter({ hasText: name })).toHaveCount(1);
+  await expect(items(page)).toContainText(names);
   await expect(button).toHaveClass(/\bdot\b/);
   await expect(button).toHaveAccessibleName('Accounts, statements ready to import');
 }

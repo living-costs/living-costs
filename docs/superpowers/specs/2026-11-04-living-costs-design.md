@@ -133,7 +133,7 @@ Settings       { offeredDefaultIds[], lastBackupAt?, unbackedChanges?, schemaVer
 - **Nothing is ever deleted automatically.**
 - **Wrong account:** if the file's header signature doesn't match the chosen account's saved mapping, the app warns before importing.
 - **Undo** removes a batch's transactions, or every batch from one multi-file import. Fingerprint-keyed decisions stay dormant.
-- **Months covered:** a table for each calendar year, newest first, with accounts as rows and twelve equal month columns. Each cell is that month's transaction count: filled when the month is covered, with a dashed border when it is partly covered, or None where a statement is missing. Months outside those any account covers are blank. Placeholder accounts show "Not itemised". Coverage comes from each batch's declared covered period. Coverage comes from each file's first and last transaction dates, so a quiet spell where two files meet looks like a gap. A gap of up to `coverageGapDays` between consecutive batches in one account counts as covered. A partial month whose previous and next months are both covered also counts as covered (owner's decision, 2026-11-06). A missing statement that runs across a month boundary leaves both months partial, so it is still shown.
+- **Months covered:** a table for each calendar year, newest first, with accounts as rows and twelve equal month columns. Accounts are in order of kind (bank, card, savings, then cards that aren't imported), then name. Each cell is that month's transaction count: filled when the month is covered, with a dashed border when it is partly covered, or None where a statement is missing. Months outside those any account covers are blank. Placeholder accounts show "Not itemised". Coverage comes from each batch's declared covered period. Coverage comes from each file's first and last transaction dates, so a quiet spell where two files meet looks like a gap. A gap of up to `coverageGapDays` between consecutive batches in one account counts as covered. A partial month whose previous and next months are both covered also counts as covered (owner's decision, 2026-11-06). A missing statement that runs across a month boundary leaves both months partial, so it is still shown.
 
 ## Extending formats
 
@@ -400,7 +400,7 @@ There's a simple top navigation (owner's design). The three main screens, Help, 
 - **Buckets:** the all-buckets list.
 - **Transactions:** a searchable list with Counts as.
 - **Transfers:** one section at a time: Suggested, Confirmed, Not transfers, and Cards you don't import.
-- **Accounts:** one section at a time: Import, Months covered, and Your accounts, which has each account's kind and statements, with Undo. An import in progress is kept while another section shows, and plans again before saving if the data has changed.
+- **Accounts:** one section at a time: Import, Months covered, and Your accounts, which has each account's kind and statements, with Undo. Accounts are in the same order wherever they are listed: by kind, then name. See `2026-12-31-account-order-design.md`. An import in progress is kept while another section shows, and plans again before saving if the data has changed.
 - **Categories.**
 - **Backup:** one section at a time: Save, Restore, and Start again, which has Clear categorisation and Delete all data. While there are changes that aren't backed up, Save has the same dot as the Backup button.
 

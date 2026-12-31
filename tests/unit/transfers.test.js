@@ -195,7 +195,9 @@ test('markPlaceholder adds " 2" when the category name is taken', () => {
   applyToState(s, markPlaceholder(s, { bucketId: 'bk', cardName: ' Other Card ', currency: 'GBP' }));
   applyToState(s, markPlaceholder(s, { bucketId: 'bk2', cardName: 'other card', currency: 'GBP' }));
   assert.deepEqual(s.categories.map((c) => c.name), ['Other Card (not itemised)', 'other card (not itemised) 2']);
-  assert.deepEqual(s.accounts.filter((a) => a.kind === 'placeholder').map((a) => a.name), ['Other Card', 'other card']);
+  /** @param {string} bucketId */
+  const cardFor = (bucketId) => s.accounts.find((a) => a.kind === 'placeholder' && a.repaymentBucketIds.includes(bucketId))?.name;
+  assert.deepEqual([cardFor('bk'), cardFor('bk2')], ['Other Card', 'other card']);
 });
 
 // A small made-up Other Card statement, in the card format. Its payments received mirror the

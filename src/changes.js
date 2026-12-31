@@ -1,4 +1,5 @@
 /** @import {State, Changes, StoreName} from './types.js' */
+import { compareAccounts } from './accounts.js';
 import { DATA_VERSION } from './version.js';
 
 /** @type {Record<StoreName, string>} */
@@ -26,7 +27,7 @@ function keyOf(obj, field) {
 }
 
 /**
- * Apply all puts (upsert), then all dels, mutating `state`.
+ * Apply all puts (upsert), then all dels, mutating `state`. Accounts are kept in compareAccounts order.
  * @param {State} state
  * @param {Changes} changes
  * @returns {void}
@@ -48,6 +49,7 @@ export function applyToState(state, changes) {
       }
     }
   }
+  if (changes.put?.accounts?.length) state.accounts.sort(compareAccounts);
   for (const [store, keys] of Object.entries(changes.del ?? {})) {
     const name = /** @type {StoreName} */ (store);
     if (name === 'settings') continue;
