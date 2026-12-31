@@ -1,6 +1,7 @@
 import { test, expect } from '@playwright/test';
 import {
   expectNoAxeViolations, trackCspViolations, readStore, expectBesideHeading, failSaves, importFiles,
+  expectErrorInDialog,
 } from './helpers.js';
 import { importedState } from '../unit/helpers/fixture-state.js';
 import { seedApp } from './seed.js';
@@ -274,6 +275,46 @@ test('merge', async ({ page }) => {
   expect(farm[0].categoryId).toBe(groceries.id);
   expect(farm[0].keys).toEqual(expect.arrayContaining(['FARM SHOP', 'MARKET STALL']));
   expect(buckets.some((b) => b.displayName === 'MARKET STALL')).toBe(false);
+});
+
+test('a failed merge says so in the dialog', async ({ page }) => {
+  const before = await readStore(page, 'buckets');
+  await page.getByLabel('Select Market Stall').check();
+  await page.getByLabel('Select Farm Shop').check();
+  await page.getByRole('button', { name: 'Merge…' }).click();
+  const dialog = mergeDialog(page);
+  const merge = dialog.getByRole('button', { name: 'Merge', exact: true });
+  const cancel = dialog.getByRole('button', { name: 'Cancel' });
+  await failSaves(page);
+  await merge.click();
+  await expectErrorInDialog(page, dialog);
+  await expect(cancel).toBeFocused();
+
+  // Another error with the dialog still open replaces the first.
+  await page.evaluate(() => { Promise.reject(new Error('Something else failed.')); });
+  await expect(dialog.getByRole('alert')).toContainText('Something else failed.');
+  await expect(page.getByRole('alert')).toHaveCount(1);
+
+  // Failing again, on a narrow and short window where the dialog has to scroll.
+  await page.setViewportSize({ width: 320, height: 400 });
+  await merge.click();
+  await expect(dialog.getByRole('alert')).toContainText('Saving is turned off for this test.');
+  await expectErrorInDialog(page, dialog);
+  expect(await dialog.evaluate((el) => [el.scrollWidth - el.clientWidth,
+    document.documentElement.scrollWidth - document.documentElement.clientWidth])).toEqual([0, 0]);
+  // The buttons are still reached by keyboard, without leaving the dialog.
+  await expect(cancel).toBeFocused();
+  await page.keyboard.press('Shift+Tab');
+  await expect(merge).toBeFocused();
+  await expect(merge).toBeInViewport({ ratio: 1 });
+  await page.keyboard.press('Tab');
+  await expect(cancel).toBeFocused();
+  await expect(cancel).toBeInViewport({ ratio: 1 });
+
+  await cancel.click();
+  await expect(dialog).toHaveCount(0);
+  await expect(page.getByRole('alert')).toHaveCount(0);
+  expect(await readStore(page, 'buckets')).toEqual(before);
 });
 
 test('drill in', async ({ page }) => {
@@ -647,6 +688,7 @@ test('a failed split keeps the ticks', async ({ page }) => {
   await expect(page.getByText('Saving is turned off for this test.')).toHaveCount(1);
   await expect(splitDialog(page)).toBeVisible();
   await expect(farm).toBeChecked();
+  await expectErrorInDialog(page, splitDialog(page));
   await expect(bucketHeading(page, 'Market Stall')).toBeVisible();
   expect(await readStore(page, 'buckets')).toEqual(before);
 });

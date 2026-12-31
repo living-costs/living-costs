@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { expectNoAxeViolations, trackCspViolations, importFiles, readStore, openScreen, setBucketCategory, openSection } from './helpers.js';
+import { expectNoAxeViolations, trackCspViolations, importFiles, readStore, openScreen, setBucketCategory, openSection, failSaves, expectErrorInDialog } from './helpers.js';
 import { importedState } from '../unit/helpers/fixture-state.js';
 import { seedApp } from './seed.js';
 
@@ -310,6 +310,22 @@ test('a confirmed transfer shows Transfer with no select', async ({ page }) => {
   await expect(source(page, AMAZON)).toHaveText('Transfer');
   expect((await row(page, AMAZON).textContent())?.match(/transfer/gi)).toHaveLength(1);
   await expect(page.getByLabel(AMAZON_LABEL)).toHaveCount(0);
+});
+
+test('a failed transaction split says so in the dialog', async ({ page }) => {
+  await find(page, '£60.69');
+  await page.getByLabel(AMAZON_LABEL).selectOption({ label: 'Split…' });
+  const dialog = splitDialog(page);
+  const part = (n) => dialog.getByRole('group', { name: `Part ${n}` });
+  await part(1).getByLabel('Amount').fill('40.00');
+  await part(1).getByLabel('Category').selectOption({ label: 'Household maintenance' });
+  await part(2).getByLabel('Amount').fill('20.69');
+  await part(2).getByLabel('Category').selectOption({ label: 'Gifts' });
+  await failSaves(page);
+  await dialog.getByRole('button', { name: 'Save split' }).click();
+  await expectErrorInDialog(page, dialog);
+  await expect(part(1).getByLabel('Amount')).toHaveValue('40.00');
+  expect(await readStore(page, 'overrides')).toEqual([]);
 });
 
 test('cancelling on a split row leaves the split unchanged', async ({ page }) => {
