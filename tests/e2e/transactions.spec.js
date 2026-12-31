@@ -1,8 +1,8 @@
 import { test, expect } from '@playwright/test';
 import { expectNoAxeViolations, trackCspViolations, importFiles, readStore, openScreen, setBucketCategory, openSection } from './helpers.js';
+import { importedState } from '../unit/helpers/fixture-state.js';
+import { seedApp } from './seed.js';
 
-const BANK_A = { new: { name: 'Bank A current', kind: 'bank' }, mapping: 'bankA' };
-const CARD = { new: { name: 'Credit card', kind: 'card' }, mapping: 'card' };
 // The synthetic £60.69 Amazon charge on the card, on 24/09/2026.
 const AMAZON = 'AMAZON.CO.UK*115GL077M';
 const AMAZON_LABEL = `Counts as for ${AMAZON} on 24/09/2026`;
@@ -33,10 +33,7 @@ async function find(page, query) {
 
 test.beforeEach(async ({ page }) => {
   await trackCspViolations(page);
-  await page.goto('./');
-  await expect(screenHeading(page)).toHaveText('Help');
-  await importFiles(page, { files: ['bank-a-current.csv'], account: BANK_A });
-  await importFiles(page, { files: ['card.csv'], account: CARD });
+  await seedApp(page, await importedState(['bankA', 'card']));
   await openTransactions(page);
 });
 

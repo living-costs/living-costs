@@ -1,17 +1,52 @@
-# Checks on every push and pull request; deploy to GitHub Pages from main once they all pass.
+# Checks on every pull request, then deploy to GitHub Pages from main.
+# Merging doesn't repeat the checks when a pull request run has already passed them on the same
+# files. If there's any doubt about that, every check runs before the deploy.
 # The deploy job never runs npm: it publishes index.html, styles.css, favicon.svg and src/ as they are.
 # Every action is pinned by full commit SHA, with its release tag in the comment.
+# tests/unit/workflow.test.js pins the conditions that keep an unchecked version from deploying.
 name: checks
 
 on:
-  push:
   pull_request:
+  push:
+    branches: [main]
 
 permissions:
   contents: read
 
+# A newer commit on a pull request replaces the older run. Runs on main queue, so an older merge
+# can never deploy over a newer one.
+concurrency:
+  group: ${{ github.event_name == 'pull_request' && format('checks-pr-{0}', github.event.pull_request.number) || 'checks-main' }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
+  # On main only: have these exact files already passed? Skipped on a pull request, and if it
+  # fails, passed is empty and the checks run.
+  lookup:
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    permissions:
+      contents: read
+      actions: read
+    outputs:
+      passed: ${{ steps.lookup.outputs.passed }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 22
+      - id: lookup
+        run: node tools/passed-before.js
+        env:
+          GH_TOKEN: ${{ github.token }}
+
   banned:
+    needs: lookup
+    if: ${{ !cancelled() && needs.lookup.outputs.passed != 'true' }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -24,6 +59,8 @@ jobs:
       - run: npm run banned
 
   unit:
+    needs: lookup
+    if: ${{ !cancelled() && needs.lookup.outputs.passed != 'true' }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -36,6 +73,8 @@ jobs:
       - run: npm test
 
   types:
+    needs: lookup
+    if: ${{ !cancelled() && needs.lookup.outputs.passed != 'true' }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -47,10 +86,17 @@ jobs:
       - run: npm ci --ignore-scripts
       - run: npm run types
 
-  e2e:
+  # The browser tests, split over six machines. The e2e job below reports them as one check.
+  browser:
+    needs: lookup
+    if: ${{ !cancelled() && needs.lookup.outputs.passed != 'true' }}
     runs-on: ubuntu-latest
-    # A normal run takes about 3 minutes. Fail fast if a download stalls.
-    timeout-minutes: 10
+    # A normal run takes about a minute. Fail fast if a download stalls.
+    timeout-minutes: 5
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4, 5, 6]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -65,11 +111,54 @@ jobs:
       # only added fonts via apt, which once took 10 minutes on a slow Ubuntu mirror.
       # If Chrome fails to launch with a missing library, add --with-deps back.
       - run: npx playwright install chromium
-      - run: npm run e2e
+      - run: npm run e2e -- --shard=${{ matrix.shard }}/6
+
+  # The required check. always(), because GitHub counts a skipped required check as passed: this
+  # must run, and fail, when a browser machine fails or is cancelled.
+  e2e:
+    needs: [lookup, browser]
+    if: ${{ always() && needs.lookup.outputs.passed != 'true' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - run: test "$RESULT" = success
+        env:
+          RESULT: ${{ needs.browser.result }}
+
+  # Record that these files passed, for the lookup after merging. A pull request's checkout is the
+  # branch merged into main, so its tree is what main will hold if nothing else merges first.
+  # The results are spelled out because the skipped lookup would otherwise make this skip too.
+  record:
+    needs: [banned, unit, types, e2e]
+    if: >-
+      !cancelled() && github.event_name == 'pull_request' &&
+      needs.banned.result == 'success' && needs.unit.result == 'success' &&
+      needs.types.result == 'success' && needs.e2e.result == 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - id: tree
+        run: |
+          git rev-parse 'HEAD^{tree}' > tree.txt
+          echo "tree=$(cat tree.txt)" >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: checks-passed-${{ steps.tree.outputs.tree }}
+          path: tree.txt
+          retention-days: 30
+          overwrite: true
+          if-no-files-found: error
 
   deploy:
-    needs: [banned, unit, types, e2e]
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    needs: [lookup, banned, unit, types, e2e]
+    if: >-
+      !cancelled() && github.event_name == 'push' && github.ref == 'refs/heads/main' &&
+      (needs.lookup.outputs.passed == 'true' ||
+      (needs.banned.result == 'success' && needs.unit.result == 'success' &&
+      needs.types.result == 'success' && needs.e2e.result == 'success'))
     runs-on: ubuntu-latest
     # Job permissions replace the top-level ones, so contents: read is repeated for checkout.
     permissions:

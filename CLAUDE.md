@@ -54,6 +54,7 @@ Known limits: this does not stop data leaving through navigation, and meta-tag C
 - Add real statement and backup filename patterns to `.gitignore`.
 - Add a GitHub Actions source check that fails on banned patterns, including `fetch(`, `XMLHttpRequest`, `innerHTML`, `eval(`, `http://`, and `https://`. Allow documented exceptions only, such as the CSP or test fixtures.
 - The deploy job never runs `npm`. It copies `index.html`, `styles.css`, `favicon.svg` and `src/` and publishes them. Checks run in separate jobs that the deploy depends on. Third-party Actions are pinned by commit SHA.
+- A merge may deploy without running the checks again, only when a pull request run in this repository has already passed them on identical files (the same git tree). Otherwise every check runs first.
 
 ## Scope
 

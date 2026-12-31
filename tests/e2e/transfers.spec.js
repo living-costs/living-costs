@@ -1,16 +1,11 @@
 import fs from 'node:fs';
 import { test, expect } from '@playwright/test';
-import { expectNoAxeViolations, trackCspViolations, importFiles, readStore, writeStore, fixturePath, openScreen, navButton, openSection, sectionTab } from './helpers.js';
+import { expectNoAxeViolations, trackCspViolations, readStore, writeStore, fixturePath, openScreen, navButton, openSection, sectionTab } from './helpers.js';
+import { importedState } from '../unit/helpers/fixture-state.js';
+import { seedApp } from './seed.js';
 
 const expected = JSON.parse(fs.readFileSync(fixturePath('expected.json'), 'utf8'));
 
-const BANK_A = { new: { name: 'Bank A current', kind: 'bank' }, mapping: 'bankA' };
-const SAVINGS = { new: { name: 'Bank A savings', kind: 'bank' }, mapping: 'savings' };
-const CARD = { new: { name: 'Credit card', kind: 'card' }, mapping: 'card' };
-const BANK_B = { new: { name: 'Bank B joint', kind: 'bank' }, mapping: 'bankB' };
-
-/** @param {import('@playwright/test').Page} page */
-const screenHeading = (page) => page.locator('#screen h2');
 /** @param {import('@playwright/test').Page} page */
 const suggested = (page) => page.getByRole('list', { name: 'Suggested transfers' });
 /** @param {import('@playwright/test').Page} page */
@@ -25,12 +20,7 @@ const pairText = (pair) => pair.locator('.side, .amount').allTextContents();
 
 test.beforeEach(async ({ page }) => {
   await trackCspViolations(page);
-  await page.goto('./');
-  await expect(screenHeading(page)).toHaveText('Help');
-  await importFiles(page, { files: ['bank-a-current.csv'], account: BANK_A });
-  await importFiles(page, { files: ['bank-a-savings.csv'], account: SAVINGS });
-  await importFiles(page, { files: ['card.csv'], account: CARD });
-  await importFiles(page, { files: ['bank-b-2026-08.csv', 'bank-b-2026-09.csv', 'bank-b-2026-10.csv'], account: BANK_B });
+  await seedApp(page, await importedState(['bankA', 'savings', 'card', 'bankB']));
   await openScreen(page, 'Transfers');
 });
 

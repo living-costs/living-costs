@@ -5,6 +5,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { MAPPINGS } from '../fixtures/mappings.js';
+import { fixtureState } from '../unit/helpers/fixture-state.js';
+import { seedApp } from './seed.js';
 import { shownName } from '../../src/bucket-name.js';
 import tuning from '../../src/tuning.js';
 
@@ -306,15 +308,25 @@ export async function setBucketCategory(page, bucketName, categoryName) {
 const expectStoreCount = (page, name, n) => expect.poll(async () => (await readStore(page, name)).length).toBe(n);
 
 /**
- * Drive the real UI from a fresh page to the state `fixtureState()` builds in
- * tests/unit/helpers/fixture-state.js: the six main fixture files imported with whole-month
+ * Start the app from a fresh page with the full fixture state, `fixtureState()` in
+ * tests/unit/helpers/fixture-state.js. Ends on the Typical month screen. Call trackCspViolations
+ * first if the test checks for violations.
+ * @param {Page} page
+ */
+export async function setupFixtureApp(page) {
+  await seedApp(page, await fixtureState(), { helpDismissed: true });
+}
+
+/**
+ * Reach the same state as setupFixtureApp by hand, through the real UI, which is much slower.
+ * fixture-setup.spec.js uses it to check that the two give the same data: the six main fixture files imported with whole-month
  * covered periods, OTHER CARD PLC as a card you don't import, every other bucket categorised as
  * expected.intendedCategories says, the PAYPAL PAYMENT amounts −2.99 and −9.99 as their own
  * Subscriptions buckets, every suggested transfer confirmed, and Help dismissed. Ends on the
  * Typical month screen. Call trackCspViolations first if the test checks for violations.
  * @param {Page} page
  */
-export async function setupFixtureApp(page) {
+export async function clickThroughFixtureApp(page) {
   const expected = JSON.parse(fs.readFileSync(fixturePath('expected.json'), 'utf8'));
   const wholeYear = /** @type {[string, string]} */ (['01/11/2025', '31/10/2026']);
   await page.goto('./');
