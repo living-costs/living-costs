@@ -1,6 +1,6 @@
 # Account order: design
 
-Status: awaiting the owner's approval.
+Status: approved by the owner, 2026-12-31.
 
 ## Why
 
