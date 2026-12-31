@@ -1,7 +1,9 @@
 import { test, expect } from '@playwright/test';
 import {
-  expectNoAxeViolations, trackCspViolations, importFiles, readStore, openScreen, navButton, setBucketCategory, FIXTURE_ACCOUNTS, skipToCard, cardHeading, shown,
+  expectNoAxeViolations, trackCspViolations, readStore, openScreen, navButton, setBucketCategory, skipToCard, cardHeading, shown,
 } from './helpers.js';
+import { importedState, wholeMonths } from '../unit/helpers/fixture-state.js';
+import { seedApp } from './seed.js';
 
 /** The row of a bucket, found by its name. */
 const rowOf = (page, name) => page.getByRole('row').filter({ has: page.getByRole('button', { name, exact: true }) });
@@ -9,16 +11,8 @@ const categoryOf = async (page, name) => (await readStore(page, 'buckets')).find
 
 test.beforeEach(async ({ page }) => {
   await trackCspViolations(page);
-  // The first half of setupFixtureApp, without savings, and with nothing categorised.
-  await page.goto('./');
-  await expect(page.locator('#screen h2')).toHaveText('Help');
-  const wholeYear = /** @type {[string, string]} */ (['01/11/2025', '31/10/2026']);
-  await importFiles(page, { files: ['bank-a-current.csv'], account: FIXTURE_ACCOUNTS.bankA, covers: wholeYear });
-  await importFiles(page, { files: ['card.csv'], account: FIXTURE_ACCOUNTS.card, covers: wholeYear });
-  await importFiles(page, {
-    files: ['bank-b-2026-08.csv', 'bank-b-2026-09.csv', 'bank-b-2026-10.csv'], account: FIXTURE_ACCOUNTS.bankB, covers: 'whole-month',
-  });
-  await expect.poll(async () => (await readStore(page, 'batches')).length).toBe(5);
+  // As setupFixtureApp, without savings, and with nothing categorised.
+  await seedApp(page, await importedState(['bankA', 'card', 'bankB'], { period: wholeMonths }));
 });
 
 test.afterEach(async ({ page }) => {

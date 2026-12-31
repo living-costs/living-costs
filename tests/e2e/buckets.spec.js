@@ -1,8 +1,7 @@
 import { test, expect } from '@playwright/test';
-import { expectNoAxeViolations, trackCspViolations, importFiles, readStore, expectBesideHeading } from './helpers.js';
-
-const BANK_A = { new: { name: 'Bank A current', kind: 'bank' }, mapping: 'bankA' };
-const CARD = { new: { name: 'Credit card', kind: 'card' }, mapping: 'card' };
+import { expectNoAxeViolations, trackCspViolations, readStore, expectBesideHeading } from './helpers.js';
+import { importedState } from '../unit/helpers/fixture-state.js';
+import { seedApp } from './seed.js';
 
 /** @param {import('@playwright/test').Page} page */
 const screenHeading = (page) => page.locator('#screen h2');
@@ -46,10 +45,7 @@ async function openBuckets(page) {
 
 test.beforeEach(async ({ page }) => {
   await trackCspViolations(page);
-  await page.goto('./');
-  await expect(screenHeading(page)).toHaveText('Help');
-  await importFiles(page, { files: ['bank-a-current.csv'], account: BANK_A });
-  await importFiles(page, { files: ['card.csv'], account: CARD });
+  await seedApp(page, await importedState(['bankA', 'card']));
   await openBuckets(page);
 });
 

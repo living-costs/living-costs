@@ -4,7 +4,11 @@
 import { test, expect } from '@playwright/test';
 import { STORE_NAMES } from '../../src/db.js';
 import { canonical } from './canonical.js';
-import { clickThroughFixtureApp, setupFixtureApp, readStore } from './helpers.js';
+import {
+  clickThroughFixtureApp, setupFixtureApp, readStore, importFiles, FIXTURE_ACCOUNTS,
+} from './helpers.js';
+import { importedState } from '../unit/helpers/fixture-state.js';
+import { seedApp } from './seed.js';
 
 /** Every store's rows. @param {Page} page */
 async function dump(page) {
@@ -14,18 +18,37 @@ async function dump(page) {
   return rows;
 }
 
+/**
+ * What the app has saved after `setup`, in a browser of its own, ready to compare.
+ * @param {import('@playwright/test').Browser} browser
+ * @param {string | undefined} baseURL
+ * @param {(page: Page) => Promise<void>} setup
+ */
+async function rowsAfter(browser, baseURL, setup) {
+  const context = await browser.newContext({ baseURL });
+  const page = await context.newPage();
+  await setup(page);
+  const rows = canonical(await dump(page));
+  await context.close();
+  return rows;
+}
+
 test('clicking through the import gives the same data as fixtureState()', async ({ browser, baseURL }) => {
-  const after = async (/** @type {(page: Page) => Promise<void>} */ setup) => {
-    const context = await browser.newContext({ baseURL });
-    const page = await context.newPage();
-    await setup(page);
-    const rows = canonical(await dump(page));
-    await context.close();
-    return rows;
-  };
-  const clicked = await after(clickThroughFixtureApp);
+  const clicked = await rowsAfter(browser, baseURL, clickThroughFixtureApp);
   expect(clicked.transactions.length).toBeGreaterThan(0);
-  expect(await after(setupFixtureApp)).toEqual(clicked);
+  expect(await rowsAfter(browser, baseURL, setupFixtureApp)).toEqual(clicked);
+});
+
+test('importing two files with their own dates gives the same data as importedState()', async ({ browser, baseURL }) => {
+  const clicked = await rowsAfter(browser, baseURL, async (page) => {
+    await page.goto('./');
+    await importFiles(page, { files: ['bank-a-current.csv'], account: FIXTURE_ACCOUNTS.bankA });
+    await importFiles(page, { files: ['card.csv'], account: FIXTURE_ACCOUNTS.card });
+    await expect.poll(async () => (await readStore(page, 'batches')).length).toBe(2);
+  });
+  expect(clicked.transactions.length).toBeGreaterThan(0);
+  const seeded = async (/** @type {Page} */ page) => seedApp(page, await importedState(['bankA', 'card']));
+  expect(await rowsAfter(browser, baseURL, seeded)).toEqual(clicked);
 });
 
 test('the comparison notices a changed amount or category', async ({ page }) => {
