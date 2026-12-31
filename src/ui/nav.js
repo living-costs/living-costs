@@ -1,7 +1,8 @@
 // Top navigation: the three main screens as tabs, and the other six as two small labelled
 // groups. Transfers and Buckets are highlighted with a count while suggestions remain, and
 // Categorise shows how much is categorised by value. Accounts has a dot while a statement is
-// ready to import, and Backup while there are changes that aren't backed up. All of them are refreshed on every redraw (updateNav).
+// ready to import, and Backup while there are changes that aren't backed up. All of them are
+// refreshed on every redraw (updateNav).
 
 /** @import {App, ScreenName} from '../main.js' */
 import { h, clear } from '../dom.js';
