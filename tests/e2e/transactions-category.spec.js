@@ -243,6 +243,7 @@ test('a split that fails to save brings the dialog back, and Cancel returns to i
   await expect(countsAs()).toHaveCount(before);
   await expect(select).toBeFocused();
 
-  // Saving works again, and the filters are back to their defaults.
+  // Reload so saving works again. It resets window.__csp, so check what it has seen first.
+  expect(await page.evaluate(() => window.__csp)).toEqual([]);
   await page.reload();
 });
