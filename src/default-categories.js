@@ -1,4 +1,5 @@
 // Owner-editable default categories. Edit this list and push; no build step.
+// The order sets the number keys on Categorise for everyone: the first ten get 1 to 9, then 0.
 // Renames or type changes here never touch an existing user's category.
 // Removing an entry here does nothing to existing categories.
 

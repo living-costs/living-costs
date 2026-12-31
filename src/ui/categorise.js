@@ -158,7 +158,7 @@ function finished(app) {
  */
 function card(app, bucket, counts) {
   const state = app.store.state;
-  const cats = orderedCategories(state);
+  const cats = orderedCategories(state, app.defaults);
   const all = state.transactions.filter((t) => t.bucketId === bucket.id);
 
   /** @type {Save} */

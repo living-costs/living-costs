@@ -1,6 +1,7 @@
 import { test, expect } from '@playwright/test';
 import { expectNoAxeViolations, trackCspViolations, readStore, withExtraDefaults } from './helpers.js';
 import defaults from '../../src/default-categories.js';
+import { compareNames } from '../../src/order.js';
 
 /** @param {import('@playwright/test').Page} page */
 const screenHeading = (page) => page.locator('#screen h2');
@@ -44,18 +45,33 @@ test.afterEach(async ({ page }) => {
   expect(await page.evaluate(() => window.__csp)).toEqual([]);
 });
 
-test('lists the defaults, each under its kind', async ({ page }) => {
+test('lists the defaults by name, each under its kind', async ({ page }) => {
   await openCategories(page);
   const list = await names(page);
   expect(list).toHaveLength(defaults.length);
   const kinds = ['spend', 'income', 'contribution', 'saving', 'transfer', 'ignore'];
-  expect(list).toEqual(kinds.flatMap((kind) => defaults.filter((d) => d.kind === kind).map((d) => d.name)));
+  expect(list).toEqual(kinds.flatMap((kind) => defaults.filter((d) => d.kind === kind).map((d) => d.name).sort(compareNames)));
   await expect(table(page).locator('th[scope=rowgroup]')).toHaveText(['Spend', 'Income', 'Contribution', 'Saving', 'Transfer', 'Ignore']);
   await expect(page.getByLabel('Kind for Insurance')).toHaveValue('spend');
   await expect(page.getByLabel('Budget type for Insurance')).toHaveValue('annual');
   await expect(page.getByLabel('Budget type for Ignore')).toHaveCount(0);
   await expect(page.locator('#notices')).toBeEmpty();
   await expectNoAxeViolations(page);
+});
+
+test('a new or renamed category goes in its place by name, and keeps focus', async ({ page }) => {
+  await openCategories(page);
+  await openForm(page);
+  await page.getByLabel('Name', { exact: true }).fill('aardvarks');
+  await page.getByRole('button', { name: 'Add category' }).click();
+  await expect.poll(async () => (await names(page))[0]).toBe('aardvarks');
+
+  await page.getByRole('button', { name: 'Rename aardvarks' }).click();
+  await page.getByLabel('New name for aardvarks').fill('Zoo trips');
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('button', { name: 'Rename Zoo trips' })).toBeFocused();
+  const spend = defaults.filter((d) => d.kind === 'spend').length;
+  expect((await names(page))[spend]).toBe('Zoo trips');
 });
 
 test('explains each kind and budget type, with thresholds from tuning', async ({ page }) => {
@@ -107,12 +123,12 @@ test('create, retype and delete', async ({ page }) => {
   await expect(page.getByRole('button', { name: 'New category…' })).toBeFocused();
   await openForm(page);
 
-  // Create Pets (spend, Variable): it appears at the end of its kind.
+  // Create Pets (spend, Variable): it appears under its kind.
   await page.getByLabel('Name', { exact: true }).fill('Pets');
   await page.getByLabel('Kind', { exact: true }).selectOption({ label: 'Spend' });
   await page.getByLabel('Budget type', { exact: true }).selectOption({ label: 'Variable' });
   await page.getByRole('button', { name: 'Add category' }).click();
-  await expect(table(page).locator('tbody').first().locator('th[scope=row]').last()).toHaveText('Pets');
+  await expect(table(page).locator('tbody').first().getByRole('rowheader', { name: 'Pets', exact: true })).toBeVisible();
   await expect(page.getByLabel('Budget type for Pets')).toHaveValue('variable');
   await expect(page.getByLabel('Name', { exact: true })).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'New category…' })).toBeFocused();

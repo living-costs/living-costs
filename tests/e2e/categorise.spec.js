@@ -1,9 +1,10 @@
 import { test, expect } from '@playwright/test';
 import {
-  expectNoAxeViolations, trackCspViolations, importFiles, skipToCard, cardHeading, readStore, navButton, expectBesideHeading, shown, writeStore, failSaves,
+  expectNoAxeViolations, trackCspViolations, importFiles, skipToCard, cardHeading, readStore, navButton, expectBesideHeading, shown, writeStore, failSaves, withDefaults,
 } from './helpers.js';
 import { importedState } from '../unit/helpers/fixture-state.js';
 import { seedApp } from './seed.js';
+import defaults from '../../src/default-categories.js';
 
 const SALARY = 'EXAMPLE EMPLOYER LTD SALARY';
 
@@ -150,6 +151,15 @@ test('number key assigns', async ({ page }) => {
   const salary = (await readStore(page, 'buckets')).find((b) => b.displayName === SALARY);
   const categories = await readStore(page, 'categories');
   expect(categories.find((c) => c.id === salary.categoryId)?.name).toBe('Coffee shops');
+});
+
+test("the number keys follow the defaults file's order, for someone who already has categories", async ({ page }) => {
+  await withDefaults(page, defaults.toReversed());
+  await page.reload();
+  await openCategorise(page);
+  const [first, second] = defaults.toReversed();
+  await expect(question(page).getByRole('button', { name: new RegExp(`^1 ?${first.name}$`) })).toBeVisible();
+  expect(await pressTwoOnCard(page)).toBe(second.name);
 });
 
 test('focus stays in the card after a number key', async ({ page }) => {

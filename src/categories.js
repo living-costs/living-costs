@@ -201,16 +201,23 @@ export function deleteCategory(state, id, targetId) {
 }
 
 /**
+ * For the number keys, which go to the first ten. The defaults come first, in file order, so the
+ * owner's order reaches everyone whatever positions they have stored. The rest (the user's own, and
+ * defaults no longer in the file) follow, by position.
  * @param {State} state
- * @returns {Category[]} a new array, sorted by position
+ * @param {Default[]} defaults
+ * @returns {Category[]} a new array
  */
-export function orderedCategories(state) {
-  return [...state.categories].sort((a, b) => a.position - b.position);
+export function orderedCategories(state, defaults) {
+  const places = new Map(defaults.map((d, i) => [d.id, i]));
+  /** @param {Category} c */
+  const place = (c) => places.get(c.defaultId ?? '') ?? defaults.length;
+  return [...state.categories].sort((a, b) => place(a) - place(b) || a.position - b.position);
 }
 
 /**
- * For dropdowns, where people scan for a name. Ties (names equal ignoring case and accents)
- * fall back to id, so the order is fixed.
+ * For dropdowns and the Categories screen, where people scan for a name. Ties (names equal ignoring
+ * case and accents) fall back to id, so the order is fixed.
  * @param {State} state
  * @returns {Category[]} a new array, sorted by name
  */
@@ -248,7 +255,7 @@ function groupOf(c) {
 /**
  * The categories in the groups they are chosen from, each once. Those with a number key come
  * first in their group, in key order, and the rest are by name. Empty groups are left out.
- * @param {Category[]} categories in position order
+ * @param {Category[]} categories in orderedCategories order
  * @param {number} keys how many of the first ones have a key, up to ten: 1 to 9, then 0
  * @returns {{id: string, title: string, items: {category: Category, key: string|null}[]}[]}
  */
