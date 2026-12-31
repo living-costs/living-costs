@@ -21,8 +21,8 @@ These are the descriptions before ordinary case. A description that says no more
 
 **The rule.** Split the text in two at a space or tab, with the second part starting after character `repeatedNameColumn` (22, in `src/tuning.js`). Ignoring capitals and spacing:
 
-- If the second part starts with the whole first part, show the first part, then whatever follows the repeat, up to any tab. Text after that tab is a cut-off foreign amount.
-- If the second part is only the start of the first part (a cut-off copy), show the first part alone.
+- If the second part starts with the whole first part, ending at the end of a word, show the first part, then whatever follows the repeat, up to any tab. Text after that tab is a cut-off foreign amount.
+- If the second part is only the start of the first part (a cut-off copy) and at least half its length, show the first part alone. The length check stops a stray last letter, as in `TRANSFER TO SAMPLE SAVINGS T`, being taken for a copy.
 - Otherwise, show the text unchanged.
 
 A comma or space left at the end is removed. The first part keeps the bank's capitals.
