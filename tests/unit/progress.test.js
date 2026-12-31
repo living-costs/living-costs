@@ -219,6 +219,20 @@ test('bucketMonths: a month whose money goes the other way says which way, and i
   assert.deepEqual(accounts[1].cells.map((c) => c.against), [undefined, undefined, undefined]);
 });
 
+test('bucketMonths: one very large refund is the month marked against', () => {
+  const s = shopState();
+  s.batches[0].coversFrom = '2026-07-01';
+  s.transactions = [
+    txn('shop', -100, '2026-07-05'),
+    txn('shop', -100, '2026-08-05'),
+    txn('shop', -100, '2026-09-05'),
+    txn('shop', 900, '2026-10-05'),
+  ];
+  const { accounts } = bucketMonths(s, tuning, shopCount(s));
+  assert.deepEqual(accounts[0].cells.map((c) => c.total), [100, 100, 100, 900]);
+  assert.deepEqual(accounts[0].cells.map((c) => c.against), [undefined, undefined, undefined, 'in']);
+});
+
 test('bucketMonths: a marked month whose money went the other way is low, however large', () => {
   const s = shopState();
   s.transactions.find((t) => t.date === '2026-08-05').amountMinor = -6000;

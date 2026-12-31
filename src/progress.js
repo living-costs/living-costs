@@ -10,6 +10,7 @@
 /** @import {MonthCell} from './typical.js' */
 import { analysisWindow } from './coverage.js';
 import { monthCells } from './typical.js';
+import { mainDirection } from './month-bars.js';
 import { buildContext, resolve } from './resolve.js';
 import { monthOf } from './dates.js';
 import { divRound, soleCurrency } from './money.js';
@@ -210,7 +211,7 @@ export function bucketMonths(state, tuning, count) {
       signed.set(m, (signed.get(m) ?? 0) + t.amountMinor);
     }
     const covered = accountMonths.get(a.id) ?? new Set();
-    const main = months.reduce((sum, m) => sum + (covered.has(m) ? signed.get(m) ?? 0 : 0), 0);
+    const main = mainDirection(months.filter((m) => covered.has(m)).map((m) => signed.get(m) ?? 0));
     const cells = monthCells(months, covered, sums, tuning.unusualMonthPercent).map((c) => {
       const net = signed.get(c.month) ?? 0;
       if (c.total === null || net * main >= 0) return c;
