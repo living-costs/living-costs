@@ -61,6 +61,7 @@ Known limits: this does not stop data leaving through navigation, and meta-tag C
 ### In scope
 
 - CSV import with a saved column mapping per account or bank
+- Update an account's saved columns during an import, when the bank changes its file format
 - Import batches with undo
 - A basic table of accounts by month, to show missing statements
 - Basic duplicate detection
