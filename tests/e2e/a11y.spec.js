@@ -2,7 +2,11 @@
 // state.
 /** @import {Page} from '@playwright/test' */
 import { test, expect } from '@playwright/test';
-import { expectNoAxeViolations, trackCspViolations, setupFixtureApp, openScreen } from './helpers.js';
+import { expectNoAxeViolations, trackCspViolations, setupFixtureApp, openScreen, skipToCard } from './helpers.js';
+import { importedState } from '../unit/helpers/fixture-state.js';
+import { seedApp } from './seed.js';
+import { applyToState } from '../../src/changes.js';
+import { assignBuckets, mergeBuckets } from '../../src/buckets.js';
 
 /** Every nav label, in nav order (src/ui/nav.js). */
 const SCREENS = [
@@ -141,4 +145,49 @@ test("a section tab's focus outline isn't covered by the current tab beside it",
     const next = /** @type {HTMLElement} */ (el.nextElementSibling);
     return Number(getComputedStyle(el).zIndex) > (Number(getComputedStyle(next).zIndex) || 0);
   })).toBe(true);
+});
+
+/** axe in both themes, target size, and no sideways scrolling at 320px, in the page or its dialog. @param {Page} page */
+async function expectAccessible(page) {
+  await inBothThemes(page, () => expectNoAxeViolations(page));
+  expect(await shortTargets(page)).toEqual([]);
+  await page.setViewportSize({ width: 320, height: 640 });
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
+  expect(await page.evaluate(() => [...document.querySelectorAll('dialog')].filter((d) => d.scrollWidth > d.clientWidth).length)).toBe(0);
+  await page.setViewportSize({ width: 1280, height: 720 });
+}
+
+test('an opened bucket, its Rename form and the Split bucket dialog: axe, target size and 320px width', async ({ page }) => {
+  const state = await importedState(['bankA', 'card']);
+  const find = (/** @type {string} */ key) => state.buckets.find((/** @type {any} */ b) => b.keys.includes(key));
+  applyToState(state, mergeBuckets(state, find('MARKET STALL').id, [find('FARM SHOP').id], {
+    displayName: 'MARKET STALL', categoryId: state.categories.find((/** @type {any} */ c) => c.name === 'Groceries').id,
+  }));
+  await seedApp(page, state);
+  await openScreen(page, 'Buckets');
+  await page.getByRole('button', { name: 'Market Stall', exact: true }).click();
+  const rename = page.getByRole('button', { name: 'Rename', exact: true });
+  await expect(rename).toBeVisible();
+  await expectAccessible(page);
+  await rename.click();
+  await page.getByLabel('New name for Market Stall').fill('MARKET STALL');
+  await page.keyboard.press('Enter');
+  await expect(page.locator('#bucket-rename-error')).toBeVisible();
+  await expectAccessible(page);
+  await page.keyboard.press('Escape');
+  await page.getByRole('button', { name: 'Split bucket…' }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Split', exact: true }).click();
+  await expect(page.locator('#split-bucket-error')).toBeVisible();
+  await expectAccessible(page);
+});
+
+test('the merge dialog from the categorise card: axe, target size and 320px width', async ({ page }) => {
+  const state = await importedState(['bankA']);
+  applyToState(state, assignBuckets(state, [{ ...state.transactions[0], id: 'extra', fingerprint: 'extra', rawText: 'TESCO STORE', rawType: undefined }]));
+  await seedApp(page, state);
+  await openScreen(page, 'Categorise');
+  await skipToCard(page, 'TESCO STORES');
+  await page.getByRole('button', { name: 'Merge into this…' }).click();
+  await expect(page.getByRole('dialog', { name: 'Merge buckets' })).toBeVisible();
+  await expectAccessible(page);
 });

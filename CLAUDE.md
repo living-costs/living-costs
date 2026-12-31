@@ -65,7 +65,7 @@ Known limits: this does not stop data leaving through navigation, and meta-tag C
 - A basic table of accounts by month, to show missing statements
 - Basic duplicate detection
 - Text normalisation and buckets, ranked by total value
-- Manual bucket merging
+- Manual bucket merging, splitting and renaming
 - User-assigned categories, remembered for future imports
 - Transfer and card repayment handling, including cards whose statements aren't imported
 - Per-transaction overrides: move to another category, or split across several categories (for example an Amazon order)
