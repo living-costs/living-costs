@@ -1,9 +1,9 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import tuning from '../../src/tuning.js';
-import { shownName, shownText } from '../../src/bucket-name.js';
+import { isBucketName, shownName, shownText, withoutRepeat } from '../../src/bucket-name.js';
 
-const show = (/** @type {string} */ displayName, keys = [displayName]) => shownName({ displayName, keys }, tuning.keepCapitals);
+const show = (/** @type {string} */ displayName, keys = [displayName]) => shownName({ displayName, keys, exampleRawTexts: [] }, tuning);
 
 test('statement text is shown in ordinary case', () => {
   assert.equal(show('TESCO STORES'), 'Tesco Stores');
@@ -35,8 +35,8 @@ test('a name the user typed is left alone', () => {
 
 test('a name with no letters is left alone', () => assert.equal(show('--'), '--'));
 
-const energy = { displayName: 'EXAMPLE ENERGY', keys: ['EXAMPLE ENERGY', 'EXAMPLE ENERGY DD'] };
-const text = (/** @type {string} */ raw, /** @type {typeof energy|undefined} */ bucket) => shownText(raw, bucket, tuning.keepCapitals);
+const energy = { displayName: 'EXAMPLE ENERGY', keys: ['EXAMPLE ENERGY', 'EXAMPLE ENERGY DD'], exampleRawTexts: [] };
+const text = (/** @type {string} */ raw, /** @type {typeof energy|undefined} */ bucket) => shownText(raw, bucket, tuning);
 
 test('text that is the bucket name is shown as the name is', () => {
   assert.equal(text('EXAMPLE ENERGY', energy), 'Example Energy');
@@ -48,4 +48,53 @@ test('any other text stays exactly as the bank wrote it', () => {
   assert.equal(text('EXAMPLE ENERGY DD', energy), 'EXAMPLE ENERGY DD'); // merged in
   assert.equal(text('EXAMPLE ENERGY', { ...energy, displayName: 'Power' }), 'EXAMPLE ENERGY'); // renamed
   assert.equal(text('EXAMPLE ENERGY', undefined), 'EXAMPLE ENERGY');
+});
+
+const pad = (/** @type {string} */ name) => name.padEnd(22);
+
+test('a repeated name is left out', () => {
+  const cases = [
+    [`${pad('EXAMPLE BAKERY')}Example Bakery, Leeds`, 'EXAMPLE BAKERY, Leeds'],
+    [`${pad('SAMPLE CAFE')}Sample Cafe, Ghent\t4.`, 'SAMPLE CAFE, Ghent'],       // cut-off amount
+    [`${pad('SAMPLE CAFE')}Sample Cafe\t4.50`, 'SAMPLE CAFE'],
+    ['EXAMPLEONLINEBOOKSHOPS\tExampleonlinebookshop', 'EXAMPLEONLINEBOOKSHOPS'], // cut-off copy
+    ['EXAMPLE FURNITURE LTD Example Furniture Ltd,', 'EXAMPLE FURNITURE LTD'],   // one space
+    [`${pad('MADE UP, THANKS')}Made Up, Thanks\t\t\t`, 'MADE UP, THANKS'],       // comma in the name
+    ['INVENTED TOLL 1234567890\tInvented Toll 12345', 'INVENTED TOLL 1234567890'],
+    ['SAMPLE   7654321098765\tSample   765432', 'SAMPLE   7654321098765'],
+  ];
+  for (const [raw, expected] of cases) assert.equal(withoutRepeat(raw, 22), expected);
+});
+
+test('text without a repeated name is left alone', () => {
+  for (const raw of ['', 'BORA BORA', 'EXAMPLE ENERGY', 'TRANSFER TO SAMPLE SAVINGS T',
+    `${pad('ART')}Artisan Bakery, York`, `${pad('EXAMPLE BAKERY')}Leeds  `]) {
+    assert.equal(withoutRepeat(raw, 22), raw);
+  }
+});
+
+const BAKERY = `${pad('EXAMPLE BAKERY')}Example Bakery, Leeds`;
+const KEY = 'EXAMPLE BAKERY EXAMPLE BAKERY, LEEDS';
+const bakery = { displayName: KEY, keys: [KEY], exampleRawTexts: ['CARD PURCHASE OTHER', BAKERY] };
+
+test('a bucket name leaves out the repeat, using an example', () => {
+  assert.equal(shownName(bakery, tuning), 'Example Bakery, Leeds');
+  assert.equal(shownText(BAKERY, bakery, tuning), 'Example Bakery, Leeds');
+  assert.equal(isBucketName(BAKERY, bakery, tuning), true);
+});
+
+test('a bucket name with no matching example is shown whole', () => {
+  assert.equal(shownName({ ...bakery, exampleRawTexts: [] }, tuning), 'Example Bakery Example Bakery, Leeds');
+});
+
+test('a typed name is never shortened, and its text still leaves out the repeat', () => {
+  const typed = { ...bakery, displayName: 'Bakery treats         Bakery treats' };
+  assert.equal(shownName(typed, tuning), typed.displayName);
+  assert.equal(shownText(BAKERY, typed, tuning), 'EXAMPLE BAKERY, Leeds');
+  assert.equal(shownText(BAKERY, undefined, tuning), 'EXAMPLE BAKERY, Leeds');
+});
+
+test('a name that would be lost without the repeat is kept', () => {
+  const b = { displayName: 'INVENTEDPARKINGCO12', keys: ['INVENTEDPARKINGCO12'], exampleRawTexts: ['INVENTEDPARKINGCO123456\tInventedparkingco12'] };
+  assert.equal(shownName(b, tuning), 'INVENTEDPARKINGCO12');
 });

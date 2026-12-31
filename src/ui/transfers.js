@@ -275,7 +275,7 @@ function cardsSection(app) {
         h('th', { scope: 'row' }, a.name),
         h('td', null, a.repaymentBucketIds.map((id) => {
           const bucket = buckets.get(id);
-          return bucket ? shownName(bucket, app.tuning.keepCapitals) : 'A bucket that no longer exists';
+          return bucket ? shownName(bucket, app.tuning) : 'A bucket that no longer exists';
         }).join(', ')),
         h('td', null, a.currency))))));
   }
@@ -300,7 +300,7 @@ function addCardForm(app) {
     onChange: (/** @type {Event} */ e) => { form.bucketId = valueOf(e); },
   },
   h('option', { value: '', selected: form.bucketId === '' }, 'Choose a bucket'),
-  ...choices.map((b) => h('option', { value: b.id, selected: b.id === form.bucketId }, shownName(b, app.tuning.keepCapitals))));
+  ...choices.map((b) => h('option', { value: b.id, selected: b.id === form.bucketId }, shownName(b, app.tuning))));
   const nameInput = h('input', {
     type: 'text', value: form.cardName, autocomplete: 'off', 'data-focus-key': 'card-name',
     onInput: (/** @type {Event} */ e) => { form.cardName = valueOf(e); },

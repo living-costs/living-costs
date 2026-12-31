@@ -286,7 +286,7 @@ export async function openSection(page, name) {
  * How the app shows a bucket still named after its statement text.
  * @param {string} name the stored name
  */
-export const shown = (name) => shownName({ displayName: name, keys: [name] }, tuning.keepCapitals);
+export const shown = (name) => shownName({ displayName: name, keys: [name], exampleRawTexts: [] }, tuning);
 
 /**
  * On the Buckets screen, set one bucket's category and wait until it is saved in IndexedDB, so the
@@ -296,7 +296,7 @@ export async function setBucketCategory(page, bucketName, categoryName) {
   const categoryId = (await readStore(page, 'categories')).find((c) => c.name === categoryName)?.id;
   expect(categoryId, `a category named ${categoryName}`).toBeTruthy();
   const bucket = async () => (await readStore(page, 'buckets')).find((b) => b.displayName === bucketName);
-  const name = shownName(await bucket(), tuning.keepCapitals);
+  const name = shownName(await bucket(), tuning);
   // A bucket with a suggestion shows it in place of the dropdown.
   const other = page.getByRole('button', { name: `Choose another category for ${name}`, exact: true });
   if (await other.count()) await other.click();

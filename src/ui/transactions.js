@@ -118,7 +118,7 @@ export function renderTransactionList(root, app, filters) {
       }) : null,
       fixed ? null : field('Bucket', h('select', { 'data-focus-key': `${p}-bucket`, onChange: set('bucketId') },
         h('option', { value: '', selected: v.bucketId === '' }, 'All buckets'),
-        ...buckets.map((b) => h('option', { value: b.id, selected: b.id === v.bucketId }, shownName(b, app.tuning.keepCapitals)))), { quiet: true }),
+        ...buckets.map((b) => h('option', { value: b.id, selected: b.id === v.bucketId }, shownName(b, app.tuning)))), { quiet: true }),
       field('From', h('input', { type: 'date', value: v.from, 'data-focus-key': `${p}-from`, onInput: set('from') })),
       field('To', h('input', { type: 'date', value: v.to, 'data-focus-key': `${p}-to`, onInput: set('to') }))),
     filters.countIn ? '' : countEl,
@@ -174,7 +174,7 @@ function drawResults(app, results, countEl, v, fixed, prefix, only) {
    */
   const row = (t, i) => h('tr', null,
     h('td', null, formatDate(t.date)),
-    h('td', null, h('span', { class: 'raw' }, shownText(t.rawText, ctx.buckets.get(t.bucketId), app.tuning.keepCapitals)),
+    h('td', null, h('span', { class: 'raw' }, shownText(t.rawText, ctx.buckets.get(t.bucketId), app.tuning)),
       h('span', { class: 'detail' }, accounts.get(t.accountId) ?? '')),
     h('td', { class: 'num' }, formatMoney(t.amountMinor, t.currency)),
     h('td', null, countsAsCell(app, t, ctx, cats, prefix, (id) => leaving(t, i, id)),
