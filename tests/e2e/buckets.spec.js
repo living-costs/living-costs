@@ -1,5 +1,7 @@
 import { test, expect } from '@playwright/test';
-import { expectNoAxeViolations, trackCspViolations, readStore, expectBesideHeading } from './helpers.js';
+import {
+  expectNoAxeViolations, trackCspViolations, readStore, expectBesideHeading, failSaves, importFiles,
+} from './helpers.js';
 import { importedState } from '../unit/helpers/fixture-state.js';
 import { seedApp } from './seed.js';
 
@@ -402,4 +404,101 @@ test('a bucket with several currencies is never added across them', async ({ pag
   await page.getByLabel('Select Market Stall').check();
   await page.getByRole('button', { name: 'Merge…' }).click();
   await expect(mergeDialog(page).getByRole('radio', { name: 'Market Stall' })).toBeChecked();
+});
+
+/** Open a bucket and press Rename. */
+async function startRename(page, name) {
+  await nameButton(page, name).click();
+  await page.getByRole('button', { name: 'Rename', exact: true }).click();
+  const box = page.getByLabel(`New name for ${name}`);
+  await expect(box).toBeFocused();
+  await expect(box).toHaveValue(name);
+  return box;
+}
+const bucketHeading = (page, name) => page.getByRole('heading', { name, exact: true, level: 3 });
+const renameButton = (page) => page.getByRole('button', { name: 'Rename', exact: true });
+const withKey = async (page, key) => (await readStore(page, 'buckets')).filter((b) => b.keys.includes(key));
+
+test('rename a bucket', async ({ page }) => {
+  const [before] = await withKey(page, 'MARKET STALL');
+  const box = await startRename(page, 'Market Stall');
+  await expect(bucketHeading(page, 'Market Stall')).toBeVisible();
+  await box.fill('Saturday market');
+  await box.press('Enter');
+  await expect(bucketHeading(page, 'Saturday market')).toBeVisible();
+  await expect(box).toHaveCount(0);
+  await expect(renameButton(page)).toBeFocused();
+  await expectBesideHeading(bucketHeading(page, 'Saturday market'), page.getByRole('button', { name: 'Back to buckets' }));
+  await page.getByRole('button', { name: 'Back to buckets' }).click();
+  await expect(nameButton(page, 'Saturday market')).toBeFocused();
+  await search(page).fill('market stall');
+  await expect(nameButton(page, 'Saturday market')).toBeVisible();
+  expect(await withKey(page, 'MARKET STALL')).toEqual([{ ...before, displayName: 'Saturday market' }]);
+});
+
+test('rename errors and cancel', async ({ page }) => {
+  const before = await readStore(page, 'buckets');
+  const box = await startRename(page, 'Market Stall');
+  await box.fill('  ');
+  await box.press('Enter');
+  await expect(box).toHaveAccessibleDescription('Enter a bucket name.');
+  await expect(box).toHaveAttribute('aria-invalid', 'true');
+  await expect(box).toBeFocused();
+  await box.fill('MARKET STALL');
+  await page.getByRole('button', { name: 'Save', exact: true }).click();
+  await expect(box).toHaveAccessibleDescription("That is the bank's own text, so it would still show as Market Stall. Try a different name.");
+  await expect(box).toBeFocused();
+  await expectNoAxeViolations(page);
+  await box.press('Escape');
+  await expect(box).toHaveCount(0);
+  await expect(renameButton(page)).toBeFocused();
+  await renameButton(page).click();
+  await expect(box).toHaveValue('Market Stall');
+  await page.getByRole('button', { name: 'Cancel', exact: true }).click();
+  await expect(renameButton(page)).toBeFocused();
+  expect(await readStore(page, 'buckets')).toEqual(before);
+});
+
+test('saving an unchanged name stores nothing', async ({ page }) => {
+  const before = await readStore(page, 'buckets');
+  const box = await startRename(page, 'Market Stall');
+  // Any save would fail, and say so.
+  await failSaves(page);
+  await box.press('Enter');
+  await expect(box).toHaveCount(0);
+  await expect(renameButton(page)).toBeFocused();
+  await expect(page.getByRole('alert')).toHaveCount(0);
+  expect(await readStore(page, 'buckets')).toEqual(before);
+});
+
+test('a rename left open is gone in the next bucket', async ({ page }) => {
+  await startRename(page, 'Market Stall');
+  await page.getByRole('button', { name: 'Back to buckets' }).click();
+  await nameButton(page, 'Farm Shop').click();
+  await expect(bucketHeading(page, 'Farm Shop')).toBeVisible();
+  await expect(renameButton(page)).toBeVisible();
+  await expect(page.getByLabel(/^New name for/)).toHaveCount(0);
+});
+
+test('imports follow a renamed bucket', async ({ page }) => {
+  const [before] = await withKey(page, 'TESCO STORES');
+  const box = await startRename(page, 'Tesco Stores');
+  await box.fill('Big shop');
+  await box.press('Enter');
+  await expect(bucketHeading(page, 'Big shop')).toBeVisible();
+  await importFiles(page, {
+    files: ['bank-a-current-2026-10-reexport.csv'], account: { existing: 'Bank A current' }, review: 'both',
+  });
+  const after = await withKey(page, 'TESCO STORES');
+  expect(after.map((b) => [b.id, b.displayName])).toEqual([[before.id, 'Big shop']]);
+});
+
+test('a failed rename keeps what was typed', async ({ page }) => {
+  const box = await startRename(page, 'Market Stall');
+  await box.fill('Saturday market');
+  await failSaves(page);
+  await box.press('Enter');
+  await expect(page.getByText('Saving is turned off for this test.')).toHaveCount(1);
+  await expect(box).toHaveValue('Saturday market');
+  await expect(bucketHeading(page, 'Market Stall')).toBeVisible();
 });

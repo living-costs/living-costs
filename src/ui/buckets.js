@@ -14,13 +14,13 @@
 import { h } from '../dom.js';
 import { shownName } from '../bucket-name.js';
 import { countedTransactions } from '../progress.js';
-import { setBucketCategory } from '../buckets.js';
+import { renameBucket, setBucketCategory } from '../buckets.js';
 import { sortedCategories } from '../categories.js';
 import { formatMoney, currenciesOf, soleCurrency } from '../money.js';
 import { cmp, compareNames } from '../order.js';
 import { analysisWindow } from '../coverage.js';
 import { formatMonth } from '../dates.js';
-import { queueSave } from './saving.js';
+import { whileSaving, queueSave } from './saving.js';
 import { field, focusKey, keyed, plural, selectBox, valueOf } from './form.js';
 import { bucketSuggestions } from '../suggest.js';
 import { appendMergeDialog } from './merge-dialog.js';
@@ -68,6 +68,8 @@ const ui = {
   merge: null,
   /** @type {string|null} the bucket opened for drill-in */
   drillId: null,
+  /** @type {{value: string, error: string}|null} the open bucket's Rename form, when it is showing */
+  rename: null,
   /** @type {string|null} the bucket whose dropdown shows in place of its suggestion */
   choosing: null,
 };
@@ -77,8 +79,14 @@ const ui = {
  * store change do not call this, so they stay in the bucket.
  */
 export function reset() {
-  ui.drillId = null;
+  closeBucket();
   ui.choosing = null;
+}
+
+/** Forget the open bucket and anything half done in it. */
+function closeBucket() {
+  ui.drillId = null;
+  ui.rename = null;
 }
 
 /** @param {string} id */
@@ -103,7 +111,7 @@ export function render(root, app) {
   const state = app.store.state;
   const ids = new Set(state.buckets.map((b) => b.id));
   for (const id of ui.selected) if (!ids.has(id)) ui.selected.delete(id);
-  if (ui.drillId && !ids.has(ui.drillId)) ui.drillId = null;
+  if (ui.drillId && !ids.has(ui.drillId)) closeBucket();
   if (ui.merge && (ui.selected.size < 2 || !ui.selected.has(ui.merge.nameFrom))) ui.merge = null;
 
   const titlebar = h('div', { class: 'titlebar' }, h('h2', { tabindex: '-1' }, 'Buckets'));
@@ -477,20 +485,77 @@ function showMergeDialog(root, app, d, rows) {
 }
 
 /**
- * One bucket's transactions, with search, and Back to buckets beside its name. Browser back does
- * the same.
+ * One bucket's transactions, with search, and beside its name Rename and Back to buckets. Browser
+ * back does the same as Back to buckets.
  * @param {HTMLElement} root
  * @param {App} app
  * @param {Bucket} b
  */
 function drillIn(root, app, b) {
+  const name = shownName(b, app.tuning);
   root.append(h('div', { class: 'view-heading' },
-    h('h3', { tabindex: '-1', 'data-focus-key': 'bucket-heading' }, shownName(b, app.tuning)),
+    h('h3', { tabindex: '-1', 'data-focus-key': 'bucket-heading' }, name),
+    ui.rename ? null : h('button', {
+      type: 'button', class: 'link', 'data-focus-key': 'bucket-rename',
+      onClick: () => {
+        ui.rename = { value: name, error: '' };
+        app.rerender();
+        focusKey('bucket-rename-input');
+      },
+    }, 'Rename'),
     h('button', { type: 'button', class: 'secondary', 'data-focus-key': 'bucket-back', onClick: back }, 'Back to buckets')));
+  if (ui.rename) root.append(renameForm(app, b, ui.rename));
   renderTransactionList(root, app, { bucketId: b.id });
   showing(() => {
-    ui.drillId = null;
+    closeBucket();
     app.rerender();
     focusKey(nameKey(b.id));
   });
+}
+
+/**
+ * The bucket's new name, with Save and Cancel.
+ * @param {App} app
+ * @param {Bucket} b
+ * @param {{value: string, error: string}} d
+ * @returns {HTMLElement}
+ */
+function renameForm(app, b, d) {
+  const close = () => {
+    ui.rename = null;
+    app.rerender();
+    focusKey('bucket-rename');
+  };
+  const errorId = 'bucket-rename-error';
+  const input = h('input', {
+    type: 'text', class: 'name-input', value: d.value, autocomplete: 'off',
+    'aria-label': `New name for ${shownName(b, app.tuning)}`, 'data-focus-key': 'bucket-rename-input',
+    'aria-invalid': d.error ? 'true' : null, 'aria-describedby': d.error ? errorId : null,
+    onInput: (/** @type {Event} */ e) => { d.value = valueOf(e); },
+    onKeydown: (/** @type {KeyboardEvent} */ e) => { if (e.key === 'Escape') close(); },
+  });
+  const form = h('form', {
+    class: 'inline-form', novalidate: true,
+    onSubmit: (/** @type {Event} */ e) => {
+      e.preventDefault();
+      whileSaving(form, async () => {
+        const result = renameBucket(app.store.state, b.id, d.value, app.tuning);
+        if (result && 'error' in result) {
+          d.error = result.error;
+          app.rerender();
+          focusKey('bucket-rename-input');
+          return;
+        }
+        // Close the form only once the save is accepted, so a failed save keeps the typed name.
+        if (result) await app.store.apply(result);
+        close();
+      }, input);
+    },
+  },
+  input,
+  d.error ? h('p', { class: 'error', id: errorId }, d.error) : null,
+  h('div', { class: 'row-actions' },
+    h('button', { type: 'submit', 'data-saves': true }, 'Save'),
+    h('button', { type: 'button', class: 'secondary', onClick: close }, 'Cancel')));
+  return form;
 }
