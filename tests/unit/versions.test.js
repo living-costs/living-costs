@@ -42,8 +42,10 @@ test("every frozen backup keeps its accounts' reminder settings", () => {
     .sort(([a], [b]) => String(a).localeCompare(String(b)));
   for (const v of versions) {
     const raw = JSON.parse(readFileSync(backupFile(`v${v}.json`), 'utf8'));
+    // Read before restoring, which can change raw in place.
+    const want = settingsOf(raw.accounts);
     const state = restoreBackup(raw, `v${v}.json`);
-    assert.deepEqual(settingsOf(state.accounts), settingsOf(raw.accounts), `v${v}.json`);
+    assert.deepEqual(settingsOf(state.accounts), want, `v${v}.json`);
   }
   // So the comparison above can't pass on nothing.
   const { accounts } = JSON.parse(readFileSync(backupFile('v5.json'), 'utf8'));
