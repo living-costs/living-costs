@@ -11,10 +11,11 @@
 /** @import {App} from '../main.js' */
 /** @import {Bucket, Category, Transaction} from '../types.js' */
 /** @import {MergeDraft} from './merge-dialog.js' */
+/** @import {SplitDraft} from './split-bucket-dialog.js' */
 import { h } from '../dom.js';
 import { shownName } from '../bucket-name.js';
 import { countedTransactions } from '../progress.js';
-import { renameBucket, setBucketCategory } from '../buckets.js';
+import { bucketDescriptions, renameBucket, setBucketCategory } from '../buckets.js';
 import { sortedCategories } from '../categories.js';
 import { formatMoney, currenciesOf, soleCurrency } from '../money.js';
 import { cmp, compareNames } from '../order.js';
@@ -24,6 +25,7 @@ import { whileSaving, queueSave } from './saving.js';
 import { field, focusKey, keyed, plural, selectBox, valueOf } from './form.js';
 import { bucketSuggestions } from '../suggest.js';
 import { appendMergeDialog } from './merge-dialog.js';
+import { appendSplitBucketDialog } from './split-bucket-dialog.js';
 import { renderTransactionList } from './transactions.js';
 import { showing, back } from './subview.js';
 import { categoryMatcher, isValidFilter } from '../category-filter.js';
@@ -70,6 +72,8 @@ const ui = {
   drillId: null,
   /** @type {{value: string, error: string}|null} the open bucket's Rename form, when it is showing */
   rename: null,
+  /** @type {SplitDraft|null} the open bucket's Split bucket dialog, when it is showing */
+  split: null,
   /** @type {string|null} the bucket whose dropdown shows in place of its suggestion */
   choosing: null,
 };
@@ -87,6 +91,7 @@ export function reset() {
 function closeBucket() {
   ui.drillId = null;
   ui.rename = null;
+  ui.split = null;
 }
 
 /** @param {string} id */
@@ -485,8 +490,8 @@ function showMergeDialog(root, app, d, rows) {
 }
 
 /**
- * One bucket's transactions, with search, and beside its name Rename and Back to buckets. Browser
- * back does the same as Back to buckets.
+ * One bucket's transactions, with search, and beside its name Rename, Split bucket… (when it holds
+ * more than one description) and Back to buckets. Browser back does the same as Back to buckets.
  * @param {HTMLElement} root
  * @param {App} app
  * @param {Bucket} b
@@ -503,13 +508,53 @@ function drillIn(root, app, b) {
         focusKey('bucket-rename-input');
       },
     }, 'Rename'),
+    bucketDescriptions(app.store.state, b.id).length > 1 ? h('button', {
+      type: 'button', class: 'link', 'data-focus-key': 'bucket-split',
+      onClick: () => {
+        ui.split = { keys: new Set(), error: '' };
+        app.rerender();
+      },
+    }, 'Split bucket…') : null,
     h('button', { type: 'button', class: 'secondary', 'data-focus-key': 'bucket-back', onClick: back }, 'Back to buckets')));
   if (ui.rename) root.append(renameForm(app, b, ui.rename));
   renderTransactionList(root, app, { bucketId: b.id });
+  if (ui.split) showSplitDialog(root, app, b, ui.split);
   showing(() => {
     closeBucket();
     app.rerender();
     focusKey(nameKey(b.id));
+  });
+}
+
+/**
+ * The Split bucket dialog. After a split, the list shows with focus on the new bucket, ready to
+ * recategorise. A search or filter that would hide it is cleared.
+ * @param {HTMLElement} root
+ * @param {App} app
+ * @param {Bucket} b
+ * @param {SplitDraft} d
+ */
+function showSplitDialog(root, app, b, d) {
+  const { rename } = ui;
+  appendSplitBucketDialog(root, app, {
+    draft: d, bucket: b,
+    onCancel: () => {
+      ui.split = null;
+      app.rerender();
+      focusKey('bucket-split');
+    },
+    onSaving: closeBucket,
+    onSaved: (id) => {
+      if (!keyed(nameKey(id))) {
+        Object.assign(ui, { query: '', show: 'all', category: '' });
+        app.rerender();
+      }
+      focusKey(nameKey(id));
+    },
+    onFailed: () => {
+      Object.assign(ui, { drillId: b.id, rename, split: d });
+      app.rerender();
+    },
   });
 }
 

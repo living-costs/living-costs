@@ -4,6 +4,8 @@ import {
 } from './helpers.js';
 import { importedState } from '../unit/helpers/fixture-state.js';
 import { seedApp } from './seed.js';
+import { applyToState } from '../../src/changes.js';
+import { assignBuckets, mergeBuckets } from '../../src/buckets.js';
 
 /** @param {import('@playwright/test').Page} page */
 const screenHeading = (page) => page.locator('#screen h2');
@@ -501,4 +503,139 @@ test('a failed rename keeps what was typed', async ({ page }) => {
   await expect(page.getByText('Saving is turned off for this test.')).toHaveCount(1);
   await expect(box).toHaveValue('Saturday market');
   await expect(bucketHeading(page, 'Market Stall')).toBeVisible();
+});
+
+/**
+ * Start again with Farm Shop merged into Market Stall, in Groceries unless `category` is null, and
+ * open it.
+ */
+async function openMerged(page, { category: categoryName = 'Groceries', texts = [] } = {}) {
+  const state = await importedState(['bankA', 'card']);
+  const extra = texts.map((rawText, i) => ({
+    ...state.transactions[0], id: `extra${i}`, fingerprint: `extra${i}`, rawText, rawType: undefined, bucketId: undefined,
+  }));
+  applyToState(state, assignBuckets(state, extra));
+  const find = (key) => state.buckets.find((b) => b.keys.includes(key));
+  const keep = find('MARKET STALL');
+  const ids = [...new Set([find('FARM SHOP'), ...extra.map((t) => state.buckets.find((b) => b.exampleRawTexts.includes(t.rawText)))].map((b) => b.id))];
+  applyToState(state, mergeBuckets(state, keep.id, ids, {
+    displayName: keep.displayName, categoryId: state.categories.find((c) => c.name === categoryName)?.id,
+  }));
+  await seedApp(page, state);
+  await openBuckets(page);
+  const mergedTotal = minor(await total(page, 'Market Stall').textContent());
+  await nameButton(page, 'Market Stall').click();
+  await expect(bucketHeading(page, 'Market Stall')).toBeVisible();
+  return { state, mergedTotal, keepId: keep.id };
+}
+const splitOpener = (page) => page.getByRole('button', { name: 'Split bucket…' });
+const splitDialog = (page) => page.getByRole('dialog', { name: 'Split bucket' });
+const splitButton = (page) => splitDialog(page).getByRole('button', { name: 'Split', exact: true });
+
+test('split a merged bucket', async ({ page }) => {
+  const { state, mergedTotal, keepId } = await openMerged(page);
+  await splitOpener(page).click();
+  const dialog = splitDialog(page);
+  await expect(dialog).toHaveAccessibleDescription('Choose what to move to a new bucket.');
+  await expect(dialog).toContainText('Both buckets stay in Groceries. Change either on the Buckets screen.');
+  const count = (text) => state.transactions.filter((t) => t.bucketId === keepId && t.rawText.includes(text)).length;
+  const farm = dialog.getByRole('checkbox', { name: `Farm Shop ${count('FARM SHOP')} transactions`, exact: true });
+  await expect(farm).not.toBeChecked();
+  await expect(dialog.getByRole('checkbox', { name: `Market Stall ${count('MARKET STALL')} transactions`, exact: true })).not.toBeChecked();
+  await expectNoAxeViolations(page);
+  await farm.check();
+  await splitButton(page).click();
+
+  await expect(dialog).toHaveCount(0);
+  await expect(nameButton(page, 'Farm Shop')).toBeFocused();
+  for (const name of ['Farm Shop', 'Market Stall']) {
+    await expect(category(page, name).locator('option:checked')).toHaveText('Groceries');
+  }
+  expect(minor(await total(page, 'Farm Shop').textContent()) + minor(await total(page, 'Market Stall').textContent())).toBe(mergedTotal);
+  // The opened bucket's history entry goes with it.
+  await expect.poll(() => page.evaluate(() => history.state?.livingCostsSubview === true)).toBe(false);
+  await category(page, 'Farm Shop').selectOption({ label: 'Gifts' });
+  await expect(category(page, 'Farm Shop').locator('option:checked')).toHaveText('Gifts');
+  await expect(category(page, 'Market Stall').locator('option:checked')).toHaveText('Groceries');
+  // One description each, so neither can be split again.
+  await nameButton(page, 'Market Stall').click();
+  await expect(renameButton(page)).toBeVisible();
+  await expect(splitOpener(page)).toHaveCount(0);
+});
+
+test('a split needs one ticked and one left', async ({ page }) => {
+  await openMerged(page);
+  const before = await readStore(page, 'buckets');
+  await splitOpener(page).click();
+  const boxes = splitDialog(page).getByRole('checkbox');
+  const group = splitDialog(page).getByRole('group');
+  const error = 'Choose at least one, and leave at least one.';
+  await splitButton(page).click();
+  await expect(group).toHaveAccessibleDescription(error);
+  await expect(boxes.first()).toBeFocused();
+  await expectNoAxeViolations(page);
+  await boxes.nth(0).check();
+  await boxes.nth(1).check();
+  await splitButton(page).click();
+  await expect(group).toHaveAccessibleDescription(error);
+  await expect(boxes.first()).toBeFocused();
+  await expect(boxes.nth(1)).toBeChecked();
+  expect(await readStore(page, 'buckets')).toEqual(before);
+});
+
+test('cancelling a split changes nothing', async ({ page }) => {
+  await openMerged(page);
+  const before = await readStore(page, 'buckets');
+  for (const cancel of [() => page.keyboard.press('Escape'), () => splitDialog(page).getByRole('button', { name: 'Cancel' }).click()]) {
+    await splitOpener(page).click();
+    await expect(splitDialog(page).getByRole('checkbox').first()).not.toBeChecked();
+    await splitDialog(page).getByRole('checkbox').first().check();
+    await cancel();
+    await expect(splitDialog(page)).toHaveCount(0);
+    await expect(splitOpener(page)).toBeFocused();
+  }
+  expect(await readStore(page, 'buckets')).toEqual(before);
+});
+
+for (const { query, kept } of [{ query: 'market stall', kept: false }, { query: 'a', kept: true }]) {
+  test(`a split ${kept ? 'keeps a search that shows' : 'clears a search that would hide'} the new bucket`, async ({ page }) => {
+    await openMerged(page);
+    await page.getByRole('button', { name: 'Back to buckets' }).click();
+    await search(page).fill(query);
+    await nameButton(page, 'Market Stall').click();
+    await splitOpener(page).click();
+    await splitDialog(page).getByRole('checkbox', { name: /^Farm Shop/ }).check();
+    await splitButton(page).click();
+    await expect(nameButton(page, 'Farm Shop')).toBeFocused();
+    await expect(search(page)).toHaveValue(kept ? query : '');
+  });
+}
+
+test('descriptions shown the same are told apart', async ({ page }) => {
+  await openMerged(page, { texts: ['EXAMPLE BAKERY', 'EXAMPLE BAKERY'.padEnd(22) + 'EXAMPLE BAKERY'] });
+  await splitOpener(page).click();
+  await expect(splitDialog(page).getByRole('checkbox', { name: 'EXAMPLE BAKERY 1 transaction', exact: true })).toHaveCount(1);
+  await expect(splitDialog(page).getByRole('checkbox', { name: 'EXAMPLE BAKERY EXAMPLE BAKERY 1 transaction', exact: true })).toHaveCount(1);
+});
+
+test('an uncategorised bucket has no category line', async ({ page }) => {
+  await openMerged(page, { category: null });
+  await splitOpener(page).click();
+  await expect(splitDialog(page).getByRole('checkbox')).toHaveCount(2);
+  await expect(splitDialog(page)).not.toContainText('Both buckets stay');
+});
+
+test('a failed split keeps the ticks', async ({ page }) => {
+  await openMerged(page);
+  const before = await readStore(page, 'buckets');
+  await splitOpener(page).click();
+  const farm = splitDialog(page).getByRole('checkbox', { name: /^Farm Shop/ });
+  await farm.check();
+  await failSaves(page);
+  await splitButton(page).click();
+  await expect(page.getByText('Saving is turned off for this test.')).toHaveCount(1);
+  await expect(splitDialog(page)).toBeVisible();
+  await expect(farm).toBeChecked();
+  await expect(bucketHeading(page, 'Market Stall')).toBeVisible();
+  expect(await readStore(page, 'buckets')).toEqual(before);
 });
