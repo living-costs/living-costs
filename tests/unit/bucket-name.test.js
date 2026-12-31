@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import tuning from '../../src/tuning.js';
-import { isBucketName, shownName, shownText, withoutRepeat } from '../../src/bucket-name.js';
+import { exampleTransactions, isBucketName, isStatementName, shownName, shownText, withoutRepeat } from '../../src/bucket-name.js';
 
 const show = (/** @type {string} */ displayName, keys = [displayName]) => shownName({ displayName, keys, exampleRawTexts: [] }, tuning);
 
@@ -42,6 +42,28 @@ test('a name the user typed is left alone', () => {
   assert.equal(show('Tesco stores', ['TESCO STORES']), 'Tesco stores');
 });
 
+test('a name that an example normalises to is statement text, though no key holds it', () => {
+  const shop = { displayName: 'EXAMPLE SHOP', keys: [], exampleRawTexts: ['EXAMPLE SHOP'] };
+  assert.equal(shownName(shop, tuning), 'Example Shop');
+  assert.equal(shownText('EXAMPLE SHOP', shop, tuning), 'Example Shop');
+  assert.equal(shownName({ ...shop, ownName: true }, tuning), 'EXAMPLE SHOP');
+  assert.equal(shownName({ ...shop, exampleRawTexts: [] }, tuning), 'EXAMPLE SHOP');
+});
+
+test('a repeat is left out of a name that no key holds', () => {
+  const raw = 'EXAMPLE BAKERY'.padEnd(22) + 'EXAMPLE BAKERY';
+  assert.equal(shownName({ displayName: 'EXAMPLE BAKERY EXAMPLE BAKERY', keys: [], exampleRawTexts: [raw] }, tuning), 'Example Bakery');
+});
+
+test('isStatementName uses the normaliser it is given', () => {
+  const b = { displayName: 'OLD EXAMPLE SHOP', keys: [], exampleRawTexts: ['EXAMPLE SHOP'] };
+  const old = (/** @type {string} */ raw) => `OLD ${raw}`;
+  assert.equal(isStatementName(b), false);
+  assert.equal(isStatementName(b, old), true);
+  assert.equal(isStatementName({ ...b, displayName: 'EXAMPLE SHOP' }, old), false);
+  assert.equal(isStatementName({ ...b, ownName: true }, old), false);
+});
+
 test('a name with no letters is left alone', () => assert.equal(show('--'), '--'));
 
 const energy = { displayName: 'EXAMPLE ENERGY', keys: ['EXAMPLE ENERGY', 'EXAMPLE ENERGY DD'], exampleRawTexts: [] };
@@ -72,13 +94,13 @@ test('a repeated name is left out', () => {
     ['INVENTED TOLL 1234567890\tInvented Toll 12345', 'INVENTED TOLL 1234567890'],
     ['SAMPLE   7654321098765\tSample   765432', 'SAMPLE   7654321098765'],
   ];
-  for (const [raw, expected] of cases) assert.equal(withoutRepeat(raw, 22), expected);
+  for (const [raw, expected] of cases) assert.equal(withoutRepeat(raw, tuning), expected);
 });
 
 test('text without a repeated name is left alone', () => {
   for (const raw of ['', 'BORA BORA', 'EXAMPLE ENERGY', 'TRANSFER TO SAMPLE SAVINGS T',
     `${pad('ART')}Artisan Bakery, York`, `${pad('EXAMPLE BAKERY')}Leeds  `]) {
-    assert.equal(withoutRepeat(raw, 22), raw);
+    assert.equal(withoutRepeat(raw, tuning), raw);
   }
 });
 
@@ -111,7 +133,40 @@ test('a name that would be lost without the repeat is kept', () => {
 test('text is left alone when searching for the shorter form would not find it', () => {
   // The copies are spaced differently, so "EXAMPLEBAKERY, Leeds" is nowhere in the stored text.
   for (const raw of [`${pad('EXAMPLEBAKERY')}Example Bakery, Leeds`, `${pad('EXAMPLE BAKERY')}ExampleBakery, Leeds`]) {
-    assert.equal(withoutRepeat(raw, 22), raw);
+    assert.equal(withoutRepeat(raw, tuning), raw);
   }
-  assert.equal(withoutRepeat(`${pad('EXAMPLEBAKERY')}Example Bakery`, 22), 'EXAMPLEBAKERY');
+  assert.equal(withoutRepeat(`${pad('EXAMPLEBAKERY')}Example Bakery`, tuning), 'EXAMPLEBAKERY');
+});
+
+test('text over the length limit is shown in full', () => {
+  // Two copies of a name, padded so the whole text has the given length.
+  const twice = (/** @type {number} */ length) => 'EXAMPLE BAKERY'.padEnd(length - 14) + 'EXAMPLE BAKERY';
+  assert.equal(withoutRepeat(twice(500), tuning), 'EXAMPLE BAKERY');
+  assert.equal(withoutRepeat(twice(501), tuning), twice(501));
+  assert.equal(withoutRepeat(twice(501), { ...tuning, repeatedNameMaxLength: 501 }), 'EXAMPLE BAKERY');
+});
+
+/** Transactions with these texts, newest first. */
+const newestFirst = (/** @type {string[]} */ ...texts) => texts.map((rawText, i) => ({
+  id: `t${i}`, fingerprint: `f${i}`, accountId: 'a', batchId: 'b', date: `2026-09-${20 - i}`, amountMinor: -100, currency: 'GBP', rawText, bucketId: 'k',
+}));
+const examplesFor = (/** @type {ReturnType<typeof newestFirst>} */ txns, /** @type {{displayName: string, keys: string[]}} */ named) =>
+  exampleTransactions(txns, { id: 'k', exampleRawTexts: [], ...named }, tuning).map((t) => t.id);
+
+test('examples differ in the text shown, not only in the stored text', () => {
+  const txns = newestFirst('EXAMPLE BAKERY, Leeds', BAKERY, 'SAMPLE CAFE', 'MADE UP SHOP');
+  const named = { displayName: 'Treats', keys: [] };
+  assert.deepEqual(examplesFor(txns, named), ['t0', 't2', 't3']);
+  assert.deepEqual(examplesFor([...txns].reverse(), named), ['t0', 't2', 't3'], 'in any order');
+});
+
+test('texts that are only the bucket name count as one', () => {
+  const txns = newestFirst('EXAMPLE ENERGY', 'Example  energy', 'EXAMPLE ENERGY DD', 'EXAMPLE ENERGY REF');
+  assert.deepEqual(examplesFor(txns, { displayName: 'EXAMPLE ENERGY', keys: ['EXAMPLE ENERGY'] }), ['t0', 't2', 't3']);
+});
+
+test('examples are filled up with the newest others', () => {
+  const named = { displayName: 'Treats', keys: [] };
+  assert.deepEqual(examplesFor(newestFirst('SAMPLE CAFE', 'SAMPLE CAFE', 'MADE UP SHOP'), named).sort(), ['t0', 't1', 't2']);
+  assert.deepEqual(examplesFor(newestFirst('SAMPLE CAFE', 'SAMPLE CAFE', 'SAMPLE CAFE', 'MADE UP SHOP'), named), ['t0', 't1', 't3']);
 });

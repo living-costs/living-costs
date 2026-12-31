@@ -21,6 +21,7 @@ export default {
   // digit or no vowels (HMRC).
   keepCapitals: ['EE', 'IKEA', 'UK', 'BBC', 'AA', 'EDF', 'EON', 'ASDA', 'RAC', 'DIY', 'USA', 'DVLA', 'ATM', 'AXA'],
   repeatedNameColumn: 22,     // descriptions: a second copy of the name starting after character N is left out
+  repeatedNameMaxLength: 500, // descriptions: text longer than N characters isn't checked for a second copy of the name
   statementCheckDay: 7,       // statement reminder: checked on this day of each month (1 to 28)
   statementEndDays: 5,        // statement reminder: a file ending within N days of the usual day is that statement
   statementRecentEnds: 6,     // statement reminder: the usual day comes from an account's latest N imports

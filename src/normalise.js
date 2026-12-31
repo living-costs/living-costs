@@ -15,10 +15,12 @@ const DATE_PATTERNS = [
   /\b\d{1,2}\/\d{1,2}(\/\d{2,4})?\b/g,
 ];
 const SORT_CODE = /\b\d{2}-\d{2}-\d{2}\b/g;
-const CARD_FRAGMENT = /\*+\d+/g;
+// The lookbehinds let a match start only where a run does. Without them, a long run in an imported
+// file is tried again from each of its characters, which takes seconds.
+const CARD_FRAGMENT = /(?<!\*)\*+\d+/g;
 const LONG_DIGITS = /\d{4,}/;
 const PUNCTUATION_ONLY = /^[^\p{L}\p{N}]+$/u;
-const TRAILING_JUNK = /[.…&\s-]+$/;
+const TRAILING_JUNK = /(?<![.…&\s-])[.…&\s-]+$/;
 
 /**
  * @param {string} s

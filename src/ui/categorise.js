@@ -9,7 +9,7 @@
 /** @import {MergeDraft} from './merge-dialog.js' */
 /** @typedef {ReturnType<typeof bucketMonths>} BucketMonths */
 import { h } from '../dom.js';
-import { isBucketName, shownName, shownText, withoutRepeat } from '../bucket-name.js';
+import { exampleTransactions, isBucketName, shownName, shownText, withoutRepeat } from '../bucket-name.js';
 import { bucketCounts, cardQueue, progress, percentDone, monthlyFigure, bucketMonths } from '../progress.js';
 import { relatedBuckets, unusualTransactions, repeatingAmounts } from '../insights.js';
 import { createAmountRule, resolveFlag } from '../rules.js';
@@ -281,23 +281,19 @@ function eachMonth(app, bucket, count, months) {
 }
 
 /**
- * Up to three of the bucket's rows, newest first, preferring different raw texts. Text that only
- * repeats the card's heading is left out.
+ * Up to three of the bucket's rows, newest first, preferring different shown texts. Text that
+ * only repeats the card's heading is left out.
  * @param {App} app
  * @param {Bucket} bucket
  * @param {Transaction[]} all
  * @returns {HTMLElement}
  */
 function examples(app, bucket, all) {
-  const newest = [...all].sort((a, b) => cmp(b.date, a.date));
-  const seen = new Set();
-  const distinct = newest.filter((t) => !seen.has(t.rawText) && seen.add(t.rawText));
-  const picked = [...distinct, ...newest.filter((t) => !distinct.includes(t))].slice(0, 3);
   return h('ul', { class: 'plain-list examples', 'aria-label': 'Example transactions' },
-    ...picked.map((t) => h('li', null,
+    ...exampleTransactions(all, bucket, app.tuning).map((t) => h('li', null,
       h('span', { class: 'muted' }, formatDate(t.date)), ' ',
       isBucketName(t.rawText, bucket, app.tuning) ? null
-        : h('span', { class: 'raw', title: t.rawText }, withoutRepeat(t.rawText, app.tuning.repeatedNameColumn)), ' ',
+        : h('span', { class: 'raw', title: t.rawText }, withoutRepeat(t.rawText, app.tuning)), ' ',
       h('span', { class: 'num' }, absMoney(t)))));
 }
 
