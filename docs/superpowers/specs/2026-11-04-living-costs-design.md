@@ -169,6 +169,7 @@ export default {
   relatedMaxShown: 3,
   repeatingMinCount: 3,       // "Repeating amounts": same amount at least N times
   firstTenKeys: true,         // number-key shortcuts on the categorise card
+  repeatedNameColumn: 22,     // descriptions: a second copy of the name starting after character N is left out
 };
 ```
 
@@ -192,7 +193,7 @@ The result is the bucket key. The normaliser is versioned, and buckets keep up t
 
 ## Categorising
 
-**Bucket names** are shown in ordinary case, "Tesco Stores" for `TESCO STORES`, unless the user typed the name. This is display only: the stored name, search, sorting and backups keep the statement's text. Words with no vowels or with a digit stay in capitals, and `keepCapitals` in `src/tuning.js` lists others. (The redesign, 2026-12-30.) A transaction whose text is the same as its bucket's name is shown the same way in lists. Any other statement text stays exactly as the bank wrote it.
+**Bucket names** are shown in ordinary case, "Tesco Stores" for `TESCO STORES`, unless the user typed the name. This is display only: the stored name, search, sorting and backups keep the statement's text. Words with no vowels or with a digit stay in capitals, and `keepCapitals` in `src/tuning.js` lists others. (The redesign, 2026-12-30.) A transaction whose text is the same as its bucket's name is shown the same way in lists. A name the bank repeats within one description is shown once, in lists and in bucket names (see `2026-12-31-repeated-descriptions-design.md`). Any other statement text stays exactly as the bank wrote it, and the import preview and duplicate check always show the bank's exact text.
 
 ### The categorise card (the main way of working)
 
