@@ -392,7 +392,7 @@ There's a simple top navigation (owner's design). The three main screens, Help, 
 
 - **Help:** the first panel (owner's request). It's a short, plain page:
   - **See where your money goes in a typical month:** what the app does, then five numbered steps: import your statements, confirm transfers, categorise the biggest buckets, read your Typical month, back up. It says what a bucket is, and which statements to fetch.
-  - **Your data stays here:** nothing leaves the browser, the data doesn't follow you to another browser or computer, and backups aren't encrypted.
+  - **Your data stays local:** nothing leaves the browser, the data doesn't follow you to another browser or computer, and backups aren't encrypted.
 
   Help shows on first launch, with a "Got it" button that dismisses it. After that it's always available from the navigation. It shows again automatically whenever there's no data, for example after undoing every import or deleting all data (Claude's call). The dismissed state is stored in Settings and isn't backed up. The text is static and lives in `index.html` or a module, not in data.
 - **Typical month:** the home screen once data exists and Help has been dismissed.

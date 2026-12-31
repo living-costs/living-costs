@@ -38,7 +38,8 @@ test('Help has the steps and privacy', async ({ page }) => {
     'Import your statements', 'Confirm transfers', 'Categorise the biggest buckets', 'Read your Typical month', 'Back up',
   ]);
   await expect(page.locator('#screen').getByText('A bucket is a group of matching payments (for example a shop or subscription).')).toBeVisible();
-  const privacy = page.getByRole('heading', { name: 'Your data stays here', level: 3 });
+  const privacy = page.getByRole('heading', { name: 'Your data stays local', level: 3 });
+  await expect(page.locator('#screen').getByText('Everything is kept in this browser, on your device.')).toBeVisible();
   await expect(privacy).toBeVisible();
   await expect(page.locator('#screen').getByText('Nothing is uploaded or sent anywhere.')).toBeVisible();
   await expect(page.locator('#screen').getByText("Backups aren't encrypted")).toBeVisible();
