@@ -54,7 +54,7 @@ Both buckets stay in Groceries. Change either on the Buckets screen.
 ```
 
 - Everything ticked moves to one new bucket. With none or all ticked, Split shows an error: "Choose at least one, and leave at least one."
-- **Category:** both keep the current one, so no total changes. With no category, that line is left out.
+- **Category:** both keep the current one, so no transaction changes category. A Fixed category's typical month is worked out per bucket, so its figure can still change, as it does on merging. With no category, that line is left out.
 - **Name (Claude's call):** the new bucket is named after its ticked description with the most transactions. If the original was named after a description that moved, it takes the name of its largest remaining one. A name the user typed stays on the original.
 - **Afterwards (Claude's call):** the Buckets list shows, with focus on the new bucket, ready to recategorise. Search and filters are cleared only if they would hide it.
 
@@ -76,7 +76,7 @@ Limits, both rare:
 
 - An opened bucket has a Rename button beside its name. It becomes a text box holding the shown name, with Save and Cancel, as on Categories. Enter saves and Escape cancels.
 - A blank name shows "Enter a bucket name." Spaces at the ends are removed. Saving the name unchanged stores nothing.
-- A typed name is shown exactly as typed, everywhere. Imports match on description, so they still land in the bucket, and search still finds the bank's text.
+- A typed name is shown exactly as typed, everywhere. The one exception is the bank's own text in capitals: the app can't tell "LIDL" typed by the user from "LIDL" on a statement, so it would still show "Lidl". Rename says so instead of saving. (Found while planning. Fixing it needs a new stored field, so a data version change.) Imports match on description, so they still land in the bucket, and search still finds the bank's text.
 - Claude's call: two buckets may share a name, as they can today.
 - Claude's call: Rename is on the opened bucket only, not on the Categorise card.
 
@@ -84,7 +84,7 @@ Limits, both rare:
 
 Tests come first.
 
-- **Unit:** `splitBucket` for keys, transactions, rules, names, examples, category and Stopped; a description whose key belongs elsewhere; one with no transactions; importing after a split; merge then split leaves every total unchanged. `renameBucket` for trimming, blank and unchanged names. A backup made after both restores.
+- **Unit:** `splitBucket` for keys, transactions, rules, names, examples, category and Stopped; a description whose key belongs elsewhere; one with no transactions; importing after a split; splitting leaves a Variable category's totals unchanged. `renameBucket` for trimming, blank and unchanged names. A backup made after both restores.
 - **Browser:** merging from the card and from Buckets, including Cancel, Escape and Enter; splitting and recategorising; renaming, then importing more. All by keyboard, with focus checked.
 - **Accessibility:** axe on both dialogs and the rename form, including their errors, and no sideways scrolling at 320px.
 
