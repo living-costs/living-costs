@@ -508,7 +508,8 @@ function drillIn(root, app, b) {
         focusKey('bucket-rename-input');
       },
     }, 'Rename'),
-    bucketDescriptions(app.store.state, b.id).length > 1 ? h('button', {
+    // Not while renaming: a split leaves the bucket, which would lose the typed name.
+    !ui.rename && bucketDescriptions(app.store.state, b.id).length > 1 ? h('button', {
       type: 'button', class: 'link', 'data-focus-key': 'bucket-split',
       onClick: () => {
         ui.split = { keys: new Set(), error: '' };
@@ -535,7 +536,6 @@ function drillIn(root, app, b) {
  * @param {SplitDraft} d
  */
 function showSplitDialog(root, app, b, d) {
-  const { rename } = ui;
   appendSplitBucketDialog(root, app, {
     draft: d, bucket: b,
     onCancel: () => {
@@ -552,7 +552,7 @@ function showSplitDialog(root, app, b, d) {
       focusKey(nameKey(id));
     },
     onFailed: () => {
-      Object.assign(ui, { drillId: b.id, rename, split: d });
+      Object.assign(ui, { drillId: b.id, split: d });
       app.rerender();
     },
   });

@@ -639,3 +639,16 @@ test('a failed split keeps the ticks', async ({ page }) => {
   await expect(bucketHeading(page, 'Market Stall')).toBeVisible();
   expect(await readStore(page, 'buckets')).toEqual(before);
 });
+
+test('Split bucket is not offered while renaming, so a typed name is not lost', async ({ page }) => {
+  await openMerged(page);
+  await renameButton(page).click();
+  await expect(page.getByLabel('New name for Market Stall')).toBeFocused();
+  await expect(splitOpener(page)).toHaveCount(0);
+  // The form is clear of the search below it.
+  const form = await page.locator('form.inline-form').boundingBox();
+  const below = await page.getByLabel('Search transactions').boundingBox();
+  expect(below.y - (form.y + form.height)).toBeGreaterThanOrEqual(12);
+  await page.keyboard.press('Escape');
+  await expect(splitOpener(page)).toBeVisible();
+});

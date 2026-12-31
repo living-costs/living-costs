@@ -7,6 +7,7 @@ import {
 } from '../../src/buckets.js';
 import { typicalMonth } from '../../src/typical.js';
 import fullTuning from '../../src/tuning.js';
+import { shownName } from '../../src/bucket-name.js';
 import { fixtureState } from './helpers/fixture-state.js';
 
 let n = 0;
@@ -314,4 +315,32 @@ test('a rename changes only the name, and imports still land in the bucket', () 
   applyToState(s, renameBucket(s, before.id, 'My bakeries', showTuning));
   assert.deepEqual(s.buckets, [{ ...before, displayName: 'My bakeries' }]);
   assert.equal(assignBuckets(s, [txn('2026-10-01', -1, 'BAKERY LEEDS')]).put.transactions[0].bucketId, before.id);
+});
+
+/** A bank text holding the name twice, and five others of one description that fill the examples. */
+const TWICE = 'EXAMPLE BAKERY'.padEnd(22) + 'EXAMPLE BAKERY';
+const fiveTexts = [1234, 5678, 9012, 3456, 7890].map((d) => `TESCO STORES ${d}`);
+
+test('a merge keeps the example that lets a repeated name show once', () => {
+  const s = emptyState();
+  applyToState(s, assignBuckets(s, [...fiveTexts.map((x) => txn('2026-09-01', -1, x)), txn('2026-09-02', -1, TWICE)]));
+  const [tesco, bakery] = s.buckets;
+  assert.equal(shownName(bakery, showTuning), 'Example Bakery');
+  applyToState(s, mergeBuckets(s, tesco.id, [bakery.id], { displayName: bakery.displayName }));
+  assert.equal(shownName(s.buckets[0], showTuning), 'Example Bakery');
+  assert.equal(s.buckets[0].exampleRawTexts.length, 5);
+});
+
+test('both sides of a split keep the example that lets a repeated name show once', () => {
+  const s = emptyState();
+  const rows = [
+    ...fiveTexts.map((x) => txn('2026-09-01', -1, x)), ...[2, 3, 4, 5, 6, 7].map((d) => txn(`2026-09-0${d}`, -1, TWICE)),
+    txn('2026-09-08', -1, 'GREENGROCER'),
+  ];
+  applyToState(s, assignBuckets(s, rows));
+  const [tesco, bakery, grocer] = s.buckets;
+  applyToState(s, mergeBuckets(s, tesco.id, [bakery.id, grocer.id], { displayName: bakery.displayName }));
+  const before = structuredClone(s);
+  assert.equal(shownName(split(s, ['GREENGROCER']).kept, showTuning), 'Example Bakery');
+  assert.equal(shownName(split(before, ['TESCO STORES', bakery.keys[0]]).made, showTuning), 'Example Bakery');
 });

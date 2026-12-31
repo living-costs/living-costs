@@ -84,6 +84,18 @@ export function assignBuckets(state, incoming) {
 }
 
 /**
+ * Texts with one the name comes from first, so it isn't lost when examples are capped. Without it,
+ * a name the bank repeats would show twice (see plainName in bucket-name.js).
+ * @param {string[]} texts
+ * @param {string} displayName
+ * @returns {string[]}
+ */
+function nameFirst(texts, displayName) {
+  const source = texts.find((raw) => normalise(raw) === displayName);
+  return source === undefined ? texts : [source, ...texts.filter((raw) => raw !== source)];
+}
+
+/**
  * @param {State} state
  * @param {string} survivorId
  * @param {string[]} mergedIds
@@ -103,7 +115,7 @@ export function mergeBuckets(state, survivorId, mergedIds, { displayName, catego
     for (const e of b.exampleRawTexts) if (!examples.includes(e)) examples.push(e);
   }
   /** @type {Bucket} */
-  const next = { id: survivor.id, keys, displayName, exampleRawTexts: examples.slice(0, 5) };
+  const next = { id: survivor.id, keys, displayName, exampleRawTexts: nameFirst(examples, displayName).slice(0, 5) };
   if (categoryId !== undefined) next.categoryId = categoryId;
   const group = [survivor, ...mergedIds.filter((id) => id !== survivorId).map((id) => state.buckets.find((x) => x.id === id))];
   if (group.every((b) => b?.stoppedAfter)) {
@@ -130,16 +142,14 @@ export function mergeBuckets(state, survivorId, mergedIds, { displayName, catego
 const keyOf = (t) => normalise(t.rawText, t.rawType);
 
 /**
- * Raw examples for a bucket holding these transactions, oldest first.
+ * Up to 5 raw examples for a bucket holding these transactions: one its name comes from, then the
+ * oldest.
  * @param {Transaction[]} txns
+ * @param {string} displayName
  * @returns {string[]}
  */
-function examplesOf(txns) {
-  /** @type {Bucket} */
-  const b = { id: '', keys: [], displayName: '', exampleRawTexts: [] };
-  for (const t of byDate(txns)) addExample(b, t.rawText);
-  return b.exampleRawTexts;
-}
+const examplesOf = (txns, displayName) =>
+  nameFirst([...new Set(byDate(txns).map((t) => t.rawText))], displayName).slice(0, 5);
 
 /**
  * The descriptions in a bucket, most transactions first. They come from its keys, the amount rules
@@ -161,7 +171,7 @@ export function bucketDescriptions(state, bucketId) {
     const list = byKey.get(key);
     if (list) list.push(t); else byKey.set(key, [t]);
   }
-  return [...byKey].map(([key, txns]) => ({ key, count: txns.length, exampleRawTexts: examplesOf(txns) }))
+  return [...byKey].map(([key, txns]) => ({ key, count: txns.length, exampleRawTexts: examplesOf(txns, key) }))
     .sort((a, b) => b.count - a.count || cmp(a.key, b.key));
 }
 
@@ -187,12 +197,13 @@ export function splitBucket(state, bucketId, keys) {
   const txns = state.transactions.filter((t) => t.bucketId === bucketId);
   const transactions = txns.filter((t) => moving.has(keyOf(t))).map((t) => ({ ...t, bucketId: newBucketId }));
   const rules = state.rules.filter((r) => r.bucketId === bucketId && moving.has(r.pattern)).map((r) => ({ ...r, bucketId: newBucketId }));
+  const keptName = moving.has(bucket.displayName) ? stays[0].key : bucket.displayName;
   /** @type {Bucket} */
   const kept = {
     ...bucket,
     keys: bucket.keys.filter((k) => !moving.has(k)),
-    displayName: moving.has(bucket.displayName) ? stays[0].key : bucket.displayName,
-    exampleRawTexts: examplesOf(txns.filter((t) => !moving.has(keyOf(t)))),
+    displayName: keptName,
+    exampleRawTexts: examplesOf(txns.filter((t) => !moving.has(keyOf(t))), keptName),
   };
   /** @type {Bucket} */
   const made = {
@@ -200,7 +211,7 @@ export function splitBucket(state, bucketId, keys) {
     id: newBucketId,
     keys: bucket.keys.filter((k) => moving.has(k)),
     displayName: goes[0].key,
-    exampleRawTexts: examplesOf(transactions),
+    exampleRawTexts: examplesOf(transactions, goes[0].key),
   };
   return {
     newBucketId,
