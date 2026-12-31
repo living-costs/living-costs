@@ -41,15 +41,34 @@ function categoryByName(state, name) {
   return c;
 }
 
-/** @returns {Promise<any>} State */
-export async function fixtureState() {
+const ACCOUNTS = {
+  bankA: { account: accountA, files: [BANK_A] },
+  savings: { account: accountS, files: [SAVINGS] },
+  card: { account: accountC, files: [CARD] },
+  bankB: { account: accountB, files: BANK_B },
+};
+
+/**
+ * The default categories and the given accounts' files, imported in that order, with nothing
+ * categorised. Each file covers its own dates unless `period` says otherwise.
+ * @param {(keyof typeof ACCOUNTS)[]} accounts
+ * @param {{period?: typeof wholeMonths}} [options]
+ * @returns {Promise<any>} State
+ */
+export async function importedState(accounts, { period } = {}) {
   const state = emptyState();
   applyToState(state, seedDefaults(DEFAULTS, state));
-
-  for (const [account, names] of [[accountA(), [BANK_A]], [accountS(), [SAVINGS]], [accountC(), [CARD]], [accountB(), BANK_B]]) {
-    const { changes } = await run(state, account, names.map((n) => pick(n)), () => 'both', wholeMonths);
+  for (const key of accounts) {
+    const { account, files } = ACCOUNTS[key];
+    const { changes } = await run(state, account(), files.map((n) => pick(n)), () => 'both', period);
     applyToState(state, changes);
   }
+  return state;
+}
+
+/** @returns {Promise<any>} State */
+export async function fixtureState() {
+  const state = await importedState(['bankA', 'savings', 'card', 'bankB'], { period: wholeMonths });
 
   applyToState(state, markPlaceholder(state, {
     bucketId: bucketByKey(state, OTHER_CARD).id, cardName: 'Other Card', currency: 'GBP',
