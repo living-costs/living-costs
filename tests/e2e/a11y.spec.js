@@ -2,7 +2,7 @@
 // state.
 /** @import {Page} from '@playwright/test' */
 import { test, expect } from '@playwright/test';
-import { expectNoAxeViolations, trackCspViolations, setupFixtureApp, openScreen, skipToCard } from './helpers.js';
+import { expectNoAxeViolations, trackCspViolations, setupFixtureApp, openScreen, skipToCard, focusRingOfFirstButton } from './helpers.js';
 import { importedState } from '../unit/helpers/fixture-state.js';
 import { seedApp } from './seed.js';
 import { applyToState } from '../../src/changes.js';
@@ -126,6 +126,7 @@ test.describe('with the full fixture state', () => {
     await expect(page.getByRole('heading', { level: 3, name: 'One-offs', exact: true }).and(page.locator('.category-explorer h3'))).toBeFocused();
     await inBothThemes(page, () => expectNoAxeViolations(page));
     expect(await shortTargets(page)).toEqual([]);
+    expect(await focusRingOfFirstButton(page)).toEqual({ inScreen: true, width: '3px', style: 'solid', focusVisible: true });
     await page.setViewportSize({ width: 320, height: 640 });
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
     await page.setViewportSize({ width: 1280, height: 720 });

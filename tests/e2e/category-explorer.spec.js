@@ -3,7 +3,7 @@
 /** @import {Page, BrowserContext} from '@playwright/test' */
 import { test, expect } from '@playwright/test';
 import {
-  expectNoAxeViolations, trackCspViolations, setupFixtureApp, openScreen, expectBesideHeading,
+  expectNoAxeViolations, trackCspViolations, setupFixtureApp, openScreen, expectBesideHeading, shortTargets, focusRingOfFirstButton,
 } from './helpers.js';
 
 test.describe.configure({ mode: 'serial' });
@@ -184,5 +184,13 @@ test('Groceries over two accounts: labelled rows, not covered months, and 320px 
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
   await expectNoAxeViolations(page);
   await page.setViewportSize({ width: 1280, height: 720 });
+  await back().click();
+});
+
+test('Groceries has large targets and focus rings', async () => {
+  await openScreen(page, 'Categories');
+  await open('Groceries');
+  expect(await shortTargets(page)).toEqual([]);
+  expect(await focusRingOfFirstButton(page)).toEqual({ inScreen: true, width: '3px', style: 'solid', focusVisible: true });
   await back().click();
 });

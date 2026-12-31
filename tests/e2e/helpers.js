@@ -20,6 +20,32 @@ export async function expectNoAxeViolations(page) {
 }
 
 /**
+ * Visible controls in the screen shorter than 32px, described for the failure message
+ * (a11y.spec.js has its own, over the whole page).
+ */
+export const shortTargets = (page) => page.evaluate(() => {
+  const controls = document.querySelectorAll('#screen button, #screen select, #screen input:not([type=checkbox]):not([type=radio])');
+  return [...controls].filter((el) => el.checkVisibility())
+    .map((el) => ({ el, height: el.getBoundingClientRect().height }))
+    .filter(({ height }) => height < 32)
+    .map(({ el, height }) => `${el.tagName.toLowerCase()} "${el.textContent?.trim() || el.getAttribute('aria-label') || el.id}" is ${height}px`);
+});
+
+/** Tab from the heading to the first button, and report its focus ring. */
+export async function focusRingOfFirstButton(page) {
+  for (let i = 0; i < 50; i++) {
+    await page.keyboard.press('Tab');
+    if (await page.evaluate(() => document.activeElement?.tagName === 'BUTTON')) break;
+  }
+  return page.evaluate(() => {
+    const el = /** @type {HTMLElement} */ (document.activeElement);
+    const style = getComputedStyle(el);
+    return { inScreen: !!document.getElementById('screen')?.contains(el), width: style.outlineWidth,
+      style: style.outlineStyle, focusVisible: el.matches(':focus-visible') };
+  });
+}
+
+/**
  * A button beside a heading (an opened view's Back to, or the Categorise card's Skip for now and
  * Stop here) is the only one with its name, on the same line as the heading, after it with at
  * least a 24px gap. Run at a window wide enough for both to fit on one line.

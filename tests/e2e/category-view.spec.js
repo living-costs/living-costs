@@ -2,7 +2,7 @@
 /** @import {Page} from '@playwright/test' */
 import { test, expect } from '@playwright/test';
 import {
-  expectNoAxeViolations, trackCspViolations, setupFixtureApp, openScreen, readStore, expectBesideHeading,
+  expectNoAxeViolations, trackCspViolations, setupFixtureApp, openScreen, readStore, expectBesideHeading, shortTargets, focusRingOfFirstButton,
 } from './helpers.js';
 
 /** The current test's own page, on Typical month, so the helpers below needn't be passed it. @type {Page} */
@@ -412,32 +412,6 @@ test('leaving a category through the nav removes its history entry', async () =>
   await openScreen(page, 'Typical month');
 });
 
-/**
- * Visible controls shorter than 32px, described for the failure message (as in a11y.spec.js).
- * @param {Page} p
- */
-const shortTargets = (p) => p.evaluate(() => {
-  const controls = document.querySelectorAll('#screen button, #screen select, #screen input:not([type=checkbox]):not([type=radio])');
-  return [...controls].filter((el) => el.checkVisibility())
-    .map((el) => ({ el, height: el.getBoundingClientRect().height }))
-    .filter(({ height }) => height < 32)
-    .map(({ el, height }) => `${el.tagName.toLowerCase()} "${el.textContent?.trim() || el.getAttribute('aria-label') || el.id}" is ${height}px`);
-});
-
-/** Tab from the heading to the first button, and report its focus ring. */
-async function focusRingOfFirstButton() {
-  for (let i = 0; i < 50; i++) {
-    await page.keyboard.press('Tab');
-    if (await page.evaluate(() => document.activeElement?.tagName === 'BUTTON')) break;
-  }
-  return page.evaluate(() => {
-    const el = /** @type {HTMLElement} */ (document.activeElement);
-    const style = getComputedStyle(el);
-    return { inScreen: !!document.getElementById('screen')?.contains(el), width: style.outlineWidth,
-      style: style.outlineStyle, focusVisible: el.matches(':focus-visible') };
-  });
-}
-
 // One test per category, as a11y.spec.js does per screen: each runs two axe scans over up to
 // 200 transaction rows, and three in one test came within 0.2s of the 30s timeout on CI.
 for (const [tableName, name] of [['Regular spending', 'Groceries'], ['Regular spending', 'Subscriptions'], ['Income', 'Salary']]) {
@@ -446,7 +420,7 @@ for (const [tableName, name] of [['Regular spending', 'Groceries'], ['Regular sp
     await open(tableName, name);
     await expectNoAxeViolations(page);
     expect(await shortTargets(page)).toEqual([]);
-    expect(await focusRingOfFirstButton()).toEqual({ inScreen: true, width: '3px', style: 'solid', focusVisible: true });
+    expect(await focusRingOfFirstButton(page)).toEqual({ inScreen: true, width: '3px', style: 'solid', focusVisible: true });
     await page.setViewportSize({ width: 320, height: 640 });
     await expect(viewHeading(name)).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);

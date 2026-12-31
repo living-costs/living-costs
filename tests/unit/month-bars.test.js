@@ -12,7 +12,7 @@ test('a refund month has no bar', () => assert.deepEqual(barShares([s(100, -30)]
 test('all zero', () => assert.deepEqual(barShares([s(0, 0)]), [[0, 0]]));
 test('one large refund does not turn many ordinary months into stubs', () =>
   assert.deepEqual(barShares([s(100, 100, 100, -150)]), [[1, 1, 1, null]]));
-test('a refund larger than all the other months together still has the only missing bar', () =>
+test('a refund larger than all the other months together is still the only month without a bar', () =>
   assert.deepEqual(barShares([s(100, 100, 100, -900)]), [[1, 1, 1, null]]));
 test('mainDirection: the sign most non-zero totals have', () => {
   assert.equal(mainDirection([100, 100, 100, -900]), 1);
