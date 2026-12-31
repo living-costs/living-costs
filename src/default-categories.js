@@ -18,6 +18,7 @@ export default [
   { id: 'holidays', name: 'Holidays', kind: 'spend', budgetType: 'annual' },
   { id: 'subscriptions', name: 'Subscriptions', kind: 'spend', budgetType: 'fixed' },
   { id: 'children', name: 'Children', kind: 'spend', budgetType: 'variable' },
+  { id: 'pet-care', name: 'Pet care', kind: 'spend', budgetType: 'variable' },
   { id: 'transport', name: 'Transport', kind: 'spend', budgetType: 'variable' },
   { id: 'clothing', name: 'Clothing', kind: 'spend', budgetType: 'annual' },
   { id: 'health', name: 'Health', kind: 'spend', budgetType: 'variable' },
