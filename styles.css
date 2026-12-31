@@ -604,12 +604,12 @@ table.typical tbody th { font-weight: 600; }
 .bar-key { margin: 0 0 0.25rem; }
 .bar-key .key { display: inline-flex; align-items: center; gap: 0.35rem; margin-right: 1rem; color: var(--muted); }
 .bar-key .bar { display: inline-block; width: 1.5rem; height: 0.75rem; }
-/* Forced colours replace backgrounds, so bars need a border or a system colour, and two of the
-   key's swatches, both solid outlines there, need different border styles. */
+/* Forced colours replace backgrounds, so bars need a border or a system colour. No statement,
+   otherwise a solid outline like Whole month, is dotted in the key and in its cells. */
 @media (forced-colors: active) {
-  .bars .bar, .bar-key .bar { border: 1px solid CanvasText; }
+  td.bar-cell > .bar, .bars .bar, .bar-key .bar { border: 1px solid CanvasText; }
   .bar.month { background: CanvasText; }
-  .swatch.cell-missing { border-style: dotted; }
+  .cell-missing > span, .swatch.cell-missing { border-style: dotted; }
 }
 .summary-scroll { margin: 0; }
 table.summary-compare { margin: 0; border-collapse: collapse; }
