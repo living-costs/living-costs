@@ -247,16 +247,20 @@ table.statements :is(td, th):is(.num, :last-child) { overflow-wrap: normal; whit
 }
 /* Break between dates, not inside one. */
 table.statements td:nth-child(2) { overflow-wrap: normal; }
-/* Each month's cell is a tile, with a missing month outlined. The words carry the meaning. */
-table.by-month { width: 100%; border-collapse: separate; border-spacing: 3px; }
-table.by-month :is(td, th) { border: 0; padding: 0; white-space: nowrap; overflow-wrap: normal; }
-table.by-month tbody th { padding-right: 0.75rem; }
+/* Equal columns that fill the card. A window too narrow for them scrolls inside the card. */
+table.by-month { table-layout: fixed; width: 100%; min-width: 46rem; margin-bottom: 1rem; border-collapse: separate; border-spacing: 3px; }
+table.by-month :is(td, th) { border: 0; padding: 0; }
+table.by-month th:first-child { width: 10rem; padding-right: 0.75rem; white-space: normal; overflow-wrap: anywhere; }
+table.by-month thead th:first-child { color: var(--ink); font-size: 1rem; font-weight: 600; }
 table.by-month :is(td, thead th:not(:first-child)) { text-align: center; }
-table.by-month thead .year { display: block; font-size: 0.75rem; }
-table.by-month thead th { vertical-align: top; }
-table.by-month td > span { display: block; padding: 0.35rem 0.4rem; border: 1px solid transparent; border-radius: 5px; background: var(--soft); font-variant-numeric: tabular-nums; }
-table.by-month .cell-partial > span { border: 1px dashed var(--control); }
-table.by-month .cell-missing > span { border-color: var(--danger); background: none; color: var(--danger); font-weight: 600; }
+table.by-month td > span { position: relative; display: block; padding: 0.25rem 0; border-radius: 5px; font-variant-numeric: tabular-nums; }
+/* The key's swatches share the cells' looks. */
+.cell-covered > span, .swatch.cell-covered { border: 1px solid transparent; background: var(--soft); }
+.cell-partial > span, .swatch.cell-partial { border: 1px dashed var(--control); }
+.cell-missing > span, .swatch.cell-missing { border: 1px solid var(--line); color: var(--muted); }
+.by-month-key { margin: 0; font-size: 0.875rem; }
+.by-month-key .key { display: inline-flex; align-items: center; gap: 0.35rem; margin-right: 1rem; color: var(--muted); }
+.swatch { display: inline-block; width: 1.5rem; height: 1rem; border-radius: 4px; }
 table.by-month tbody td.cell-not-itemised { text-align: left; color: var(--muted); }
 table.by-month tbody tr:hover > * { background: none; }
 

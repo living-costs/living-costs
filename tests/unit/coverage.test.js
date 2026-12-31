@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import tuning from '../../src/tuning.js';
 import { emptyState, applyToState } from '../../src/changes.js';
 import {
-  coverageIntervals, monthStatus, accountsByMonth, completeMonths, analysisWindow, staleAccounts, coveringAccounts,
+  coverageIntervals, monthStatus, accountsByMonth, monthsByYear, completeMonths, analysisWindow, staleAccounts, coveringAccounts,
 } from '../../src/coverage.js';
 import { monthRange } from '../../src/dates.js';
 
@@ -174,6 +174,19 @@ test('account with no batches: no coverage, empty set, not stale', () => {
   assert.deepEqual(staleAccounts(s, w), []);
   const row = accountsByMonth(s, tuning).rows[1];
   assert.ok(row.cells.every((c) => c.status === 'missing'));
+});
+
+test('monthsByYear: newest year first, with blanks outside the covered months', () => {
+  const years = monthsByYear(['2025-11', '2025-12', '2026-01']);
+  assert.deepEqual(years.map((y) => y.year), ['2026', '2025']);
+  assert.deepEqual(years[0].months, ['2026-01', ...Array(11).fill(null)]);
+  assert.deepEqual(years[1].months, [...Array(10).fill(null), '2025-11', '2025-12']);
+});
+
+test('monthsByYear: one month is one table, and none is none', () => {
+  assert.deepEqual(monthsByYear(['2026-08'])[0].months.filter(Boolean), ['2026-08']);
+  assert.equal(monthsByYear(['2026-08']).length, 1);
+  assert.deepEqual(monthsByYear([]), []);
 });
 
 test('no batches at all: empty table, fallback window uses months with transactions', () => {

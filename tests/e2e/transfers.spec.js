@@ -242,8 +242,10 @@ test('placeholder', async ({ page }) => {
 
   await openScreen(page, 'Accounts');
   await openSection(page, 'Months covered');
-  const byMonth = page.getByRole('table', { name: 'Months covered' });
+  const byMonth = page.getByRole('table', { name: /^Months covered, / });
   const cells = byMonth.getByRole('row').filter({ has: page.getByRole('rowheader', { name: 'Other Card', exact: true }) }).getByRole('cell');
   await expect(cells.first()).toHaveText('Not itemised');
+  // One cell across the row, in each year's table.
+  await expect(cells).toHaveCount(await byMonth.count());
   expect(new Set(await cells.allTextContents())).toEqual(new Set(['Not itemised']));
 });
