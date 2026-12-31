@@ -54,7 +54,7 @@ test('lists the defaults, each under its kind', async ({ page }) => {
   await expect(page.getByLabel('Kind for Insurance')).toHaveValue('spend');
   await expect(page.getByLabel('Budget type for Insurance')).toHaveValue('annual');
   await expect(page.getByLabel('Budget type for Ignore')).toHaveCount(0);
-  await expect(page.locator('#notices')).not.toContainText('New suggested categories');
+  await expect(page.locator('#notices')).toBeEmpty();
   await expectNoAxeViolations(page);
 });
 
@@ -302,69 +302,49 @@ test('reflows at 320px', async ({ page }) => {
   await expectNoAxeViolations(page);
 });
 
-test('new suggested categories can be added', async ({ page }) => {
-  await withExtraDefaults(page, [
-    { id: 'pets', name: 'Pets', kind: 'spend', budgetType: 'variable' },
-    { id: 'garden', name: 'Garden', kind: 'spend', budgetType: 'fixed' },
-  ]);
-  await page.reload();
-  const notice = page.locator('#notices');
-  await expect(notice).toContainText('New suggested categories: Pets, Garden');
-  await expectNoAxeViolations(page);
-  await notice.getByRole('button', { name: 'Add' }).click();
-  await expect(notice).not.toContainText('New suggested categories');
-  await expect(screenHeading(page)).toBeFocused();
+const PETS = { id: 'pets', name: 'Pets', kind: 'spend', budgetType: 'variable' };
 
+test('new default categories are added once, silently', async ({ page }) => {
+  await withExtraDefaults(page, [PETS, { id: 'garden', name: 'Garden', kind: 'spend', budgetType: 'fixed' }]);
+  await page.reload();
   await openCategories(page);
   expect(await names(page)).toEqual(expect.arrayContaining(['Pets', 'Garden']));
   await expect(page.getByLabel('Budget type for Garden')).toHaveValue('fixed');
+  await expect(page.locator('#notices')).toBeEmpty();
+  await expectNoAxeViolations(page);
 
+  // One the user deletes stays deleted.
+  await page.getByRole('button', { name: 'Delete Pets' }).click();
+  await page.locator('[data-focus-key="delete-confirm"]').click();
+  await expect(table(page).getByRole('rowheader', { name: 'Pets', exact: true })).toHaveCount(0);
   await page.reload();
-  await expect(screenHeading(page)).toBeVisible();
-  await expect(notice).not.toContainText('New suggested categories');
-});
-
-test('new suggested categories can be dismissed, keeping other notices', async ({ page }) => {
-  await withExtraDefaults(page, [{ id: 'pets', name: 'Pets', kind: 'spend', budgetType: 'variable' }]);
-  await page.reload();
-  const notice = page.locator('#notices');
-  await expect(notice).toContainText('New suggested categories: Pets');
-  // Another notice already there must survive.
-  await page.evaluate(() => {
-    const p = document.createElement('p');
-    p.id = 'other-notice';
-    p.textContent = 'Other notice';
-    document.getElementById('notices')?.append(p);
-  });
-  await notice.getByRole('button', { name: 'Dismiss' }).click();
-  await expect(notice).not.toContainText('New suggested categories');
-  await expect(page.locator('#other-notice')).toHaveText('Other notice');
-
-  await openCategories(page);
-  expect(await names(page)).not.toContain('Pets');
-  await page.reload();
-  await expect(screenHeading(page)).toBeVisible();
-  await expect(notice).not.toContainText('New suggested categories');
-});
-
-test('double-clicking Add on the suggestions adds each category once', async ({ page }) => {
-  await withExtraDefaults(page, [
-    { id: 'pets', name: 'Pets', kind: 'spend', budgetType: 'variable' },
-    { id: 'garden', name: 'Garden', kind: 'spend', budgetType: 'fixed' },
-  ]);
-  await page.reload();
-  const notice = page.locator('#notices');
-  await expect(notice).toContainText('New suggested categories: Pets, Garden');
-  await notice.getByRole('button', { name: 'Add' }).dblclick();
-  await expect(notice).not.toContainText('New suggested categories');
-
   await openCategories(page);
   const list = await names(page);
-  expect(list.filter((n) => n === 'Pets')).toHaveLength(1);
-  expect(list.filter((n) => n === 'Garden')).toHaveLength(1);
-  const stored = (await readStore(page, 'categories')).map((c) => c.name);
-  expect(stored.filter((n) => n === 'Pets')).toHaveLength(1);
-  expect(stored.filter((n) => n === 'Garden')).toHaveLength(1);
+  expect(list).not.toContain('Pets');
+  expect(list.filter((name) => name === 'Garden')).toHaveLength(1);
+});
+
+test('a new default that cannot be saved does not stop the app, and is added next time', async ({ page }) => {
+  await withExtraDefaults(page, [PETS]);
+  // Fails on the next load only: sessionStorage remembers that it has.
+  await page.addInitScript(() => {
+    if (sessionStorage.getItem('failed')) return;
+    sessionStorage.setItem('failed', 'yes');
+    const put = IDBObjectStore.prototype.put;
+    IDBObjectStore.prototype.put = function (...args) {
+      if (this.name === 'categories') throw new Error('Made-up storage failure');
+      return put.apply(this, args);
+    };
+  });
+  await page.reload();
+  await expect(page.locator('#notices')).toContainText('Something went wrong saving your changes.');
+  await openCategories(page);
+  expect(await names(page)).toHaveLength(defaults.length);
+
+  await page.reload();
+  await openCategories(page);
+  expect(await names(page)).toContain('Pets');
+  await expect(page.locator('#notices')).toBeEmpty();
 });
 
 test('double-clicking Add category adds it once', async ({ page }) => {

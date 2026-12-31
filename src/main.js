@@ -1,4 +1,4 @@
-// App entry: take the one-tab lock, open the store, seed defaults on first run, build the nav and route.
+// App entry: take the one-tab lock, open the store, add new default categories, build the nav and route.
 
 /** @import {Store, Opened} from './store.js' */
 import { openStore } from './store.js';
@@ -6,7 +6,6 @@ import { h, clear } from './dom.js';
 import tuning from './tuning.js';
 import defaults from './default-categories.js';
 import { renderNav, updateNav } from './ui/nav.js';
-import { whileSaving } from './ui/saving.js';
 import { keyed } from './ui/form.js';
 import * as subview from './ui/subview.js';
 import * as help from './ui/help.js';
@@ -19,7 +18,7 @@ import * as transfers from './ui/transfers.js';
 import * as typical from './ui/typical.js';
 import * as backup from './ui/backup.js';
 import { renderUpgradeFailed } from './ui/upgrade-failed.js';
-import { seedDefaults, pendingDefaults, acceptDefaults, dismissDefaults } from './categories.js';
+import { seedDefaults } from './categories.js';
 
 /** @typedef {'help'|'typical'|'categorise'|'buckets'|'transactions'|'transfers'|'accounts'|'categories'|'backup'} ScreenName */
 /** @typedef {{store: Store, tuning: typeof tuning, defaults: typeof defaults,
@@ -72,43 +71,23 @@ function showError(err) {
 }
 
 /**
- * First run (no categories and nothing offered yet): add every default category. Not the user's
- * change, so it doesn't count as something to back up.
+ * Add every default category this browser hasn't had yet: all of them on the first run, and new ones
+ * after an update. Not the user's change, so it doesn't count as something to back up.
+ * If a later default can't be saved, say so and carry on without it: the next load tries again. The
+ * first run has to work, because everything after it relies on the settings row.
  * @param {Store} store
  * @returns {Promise<void>}
  */
 async function seed(store) {
+  const firstRun = store.state.categories.length === 0 && store.state.settings.offeredDefaultIds.length === 0;
   const changes = seedDefaults(defaults, store.state);
-  if (changes.put) await store.apply(changes, { userChange: false });
-}
-
-/** Pending default ids the notice currently shows, so it is only rebuilt when they change. */
-let noticeShows = '';
-
-/**
- * Show "New suggested categories" in #notices while any default has not been offered yet,
- * and remove it once there are none. Other notices are left alone.
- * @param {App} app
- */
-function showDefaultsNotice(app) {
-  const pending = pendingDefaults(app.defaults, app.store.state.settings);
-  const ids = pending.map((d) => d.id);
-  if (ids.join('\n') === noticeShows) return;
-  noticeShows = ids.join('\n');
-  noticesEl.querySelector('#defaults-notice')?.remove();
-  if (ids.length === 0) return;
-  const notice = h('div', { class: 'banner', id: 'defaults-notice' },
-    h('p', { id: 'defaults-notice-text' }, `New suggested categories: ${pending.map((d) => d.name).join(', ')}`),
-    h('div', { class: 'actions' },
-      h('button', {
-        type: 'button', 'aria-describedby': 'defaults-notice-text', 'data-saves': true,
-        onClick: () => whileSaving(notice, () => app.store.apply(acceptDefaults(app.store.state, ids, app.defaults))),
-      }, 'Add'),
-      h('button', {
-        type: 'button', class: 'secondary', 'aria-describedby': 'defaults-notice-text', 'data-saves': true,
-        onClick: () => whileSaving(notice, () => app.store.apply(dismissDefaults(app.store.state, ids))),
-      }, 'Dismiss')));
-  noticesEl.append(notice);
+  if (!changes.put) return;
+  try {
+    await store.apply(changes, { userChange: false });
+  } catch (err) {
+    if (firstRun) throw err;
+    showError(err);
+  }
 }
 
 /** Focus the current screen's h2. */
@@ -175,12 +154,7 @@ async function start() {
   subview.install();
   renderNav(navEl, app);
   drawScreen(app);
-  showDefaultsNotice(app);
-  // The notice first, so a removed notice button no longer holds focus when the screen redraws.
-  store.subscribe(() => {
-    showDefaultsNotice(app);
-    app.rerender();
-  });
+  store.subscribe(() => app.rerender());
 }
 
 /**

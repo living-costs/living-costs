@@ -64,16 +64,13 @@ test('browsing and dismissing never count as changes', async ({ page }) => {
   expect(await flag(page)).toBeUndefined();
 });
 
-for (const { button, want } of [{ button: 'Dismiss', want: undefined }, { button: 'Add', want: true }]) {
-  test(`the suggested categories notice: ${button} ${want ? 'counts' : "doesn't count"}`, async ({ page }) => {
-    await firstVisit(page);
-    await withExtraDefaults(page, [{ id: 'pets', name: 'Pets', kind: 'spend', budgetType: 'variable' }]);
-    await page.reload();
-    await page.locator('#defaults-notice').getByRole('button', { name: button }).click();
-    await expect.poll(async () => (await settingsRow(page)).offeredDefaultIds.includes('pets')).toBe(true);
-    expect(await flag(page)).toBe(want);
-  });
-}
+test("a new default category doesn't count", async ({ page }) => {
+  await firstVisit(page);
+  await withExtraDefaults(page, [{ id: 'pets', name: 'Pets', kind: 'spend', budgetType: 'variable' }]);
+  await page.reload();
+  await expect.poll(async () => (await readStore(page, 'categories')).some((c) => c.name === 'Pets')).toBe(true);
+  expect(await flag(page)).toBeUndefined();
+});
 
 test('importing, backing up and undoing an import', async ({ page }) => {
   await page.addInitScript(noPicker);

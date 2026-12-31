@@ -70,7 +70,7 @@ Known limits: this does not stop data leaving through navigation, and meta-tag C
 - Transfer and card repayment handling, including cards whose statements aren't imported
 - Per-transaction overrides: move to another category, or split across several categories (for example an Amazon order)
 - Amount rules: text plus an exact amount, with an expected frequency. Extra matches are flagged, not assigned
-- Default categories from the owner-editable `src/default-categories.js`. New entries are offered once to existing users, and their choices are never overwritten
+- Default categories from the owner-editable `src/default-categories.js`. New entries are added once, silently, for existing users, and their choices are never overwritten
 - Monthly budget view
 - Typical month: choose the window's first and last month, and compare one month against it
 - Savings: a Saving category kind and a Savings account kind, shown as saved under Remaining on Typical month

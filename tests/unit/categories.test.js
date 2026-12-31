@@ -4,7 +4,7 @@ import { emptyState, applyToState } from '../../src/changes.js';
 import defaults from '../../src/default-categories.js';
 import { DATA_VERSION } from '../../src/version.js';
 import {
-  seedDefaults, firstRunChanges, pendingDefaults, acceptDefaults, dismissDefaults,
+  seedDefaults, firstRunChanges, pendingDefaults,
   createCategory, updateCategory, deleteCategory, orderedCategories, sortedCategories, categoryUseCount, categoryGroups, isNotItemised,
 } from '../../src/categories.js';
 
@@ -31,15 +31,12 @@ test('seeding gives every default once, with ids, defaultIds, positions and offe
   assert.equal('budgetType' in byName(s, 'Ignore'), false);
 });
 
-test('seeding does nothing when categories exist or anything was offered', () => {
+test('seeding does nothing once every default is recorded, even with no categories left', () => {
   const s = seeded();
   assert.deepEqual(seedDefaults(defaults, s), {});
   const offeredOnly = emptyState();
-  offeredOnly.settings.offeredDefaultIds = ['salary'];
+  offeredOnly.settings.offeredDefaultIds = defaults.map((d) => d.id);
   assert.deepEqual(seedDefaults(defaults, offeredOnly), {});
-  const ownOnly = emptyState();
-  ownOnly.categories = [{ id: 'x', name: 'Mine', kind: 'spend', budgetType: 'fixed', position: 0 }];
-  assert.deepEqual(seedDefaults(defaults, ownOnly), {});
 });
 
 test('a first run with no defaults still writes the settings row at DATA_VERSION', () => {
@@ -66,47 +63,36 @@ test('first-run changes are the seeding a first visit gets, from an empty state'
   assert.equal(s.settings.helpDismissed, false);
 });
 
-test('one more default is pending; dismissing records it and adds nothing', () => {
+test('later defaults are added after the last position, in file order, and recorded', () => {
   const s = seeded();
-  assert.deepEqual(pendingDefaults(defaults, s.settings), []);
-  const more = [...defaults, extra];
-  assert.deepEqual(pendingDefaults(more, s.settings), [extra]);
-  const changes = dismissDefaults(s, ['pets']);
-  assert.equal(changes.put?.categories, undefined);
-  applyToState(s, changes);
-  assert.equal(s.categories.length, n);
-  assert.equal(s.settings.offeredDefaultIds.length, n + 1);
-  assert.deepEqual(pendingDefaults(more, s.settings), []);
+  const garden = { id: 'garden', name: 'Garden', kind: 'spend', budgetType: 'fixed' };
+  const more = [garden, ...defaults, extra];
+  const before = structuredClone(s.categories);
+  applyToState(s, seedDefaults(more, s));
+  assert.deepEqual(s.categories.slice(0, n), before);
+  const { id, ...pets } = byName(s, 'Pets');
+  assert.notEqual(id, 'pets');
+  assert.deepEqual(pets, { name: 'Pets', kind: 'spend', budgetType: 'variable', defaultId: 'pets', position: n + 1 });
+  assert.equal(byName(s, 'Garden').position, n);
+  assert.deepEqual(s.settings.offeredDefaultIds, [...defaults.map((d) => d.id), 'garden', 'pets']);
+  assert.deepEqual(seedDefaults(more, s), {});
 });
 
-test('pending defaults keep file order', () => {
+test('a default that was deleted, or dismissed when they were offered, is not added again', () => {
   const s = seeded();
-  const a = { id: 'a', name: 'A', kind: 'spend', budgetType: 'fixed' };
-  const b = { id: 'b', name: 'B', kind: 'ignore' };
-  assert.deepEqual(pendingDefaults([b, ...defaults, a], s.settings), [b, a]);
+  s.settings.offeredDefaultIds.push('pets');
+  assert.deepEqual(seedDefaults([...defaults, extra], s), {});
 });
 
-test('accepting a default adds it after the last position and records it', () => {
+test('a later default whose name exists, ignoring case, is recorded but not added', () => {
   const s = seeded();
-  applyToState(s, acceptDefaults(s, ['pets'], [...defaults, extra]));
-  const pets = byName(s, 'Pets');
-  assert.equal(pets.defaultId, 'pets');
-  assert.equal(pets.kind, 'spend');
-  assert.equal(pets.budgetType, 'variable');
-  assert.equal(pets.position, n);
-  assert.notEqual(pets.id, 'pets');
-  assert.ok(s.settings.offeredDefaultIds.includes('pets'));
-  assert.equal(s.settings.offeredDefaultIds.length, n + 1);
-});
-
-test('accepting skips a default whose name exists, ignoring case, but still records it', () => {
-  const s = seeded();
-  const clash = { id: 'gifts-2', name: 'GIFTS', kind: 'spend', budgetType: 'annual' };
-  applyToState(s, acceptDefaults(s, ['gifts-2', 'pets'], [...defaults, clash, extra]));
+  const clash = { id: 'gifts-2', name: 'GIFTS', kind: 'spend', budgetType: 'variable' };
+  const gifts = structuredClone(byName(s, 'Gifts'));
+  applyToState(s, seedDefaults([...defaults, clash, extra], s));
   assert.equal(s.categories.length, n + 1);
-  assert.equal(s.categories.filter((c) => c.name.toLowerCase() === 'gifts').length, 1);
+  assert.deepEqual(byName(s, 'Gifts'), gifts);
+  assert.equal(byName(s, 'GIFTS'), undefined);
   assert.ok(s.settings.offeredDefaultIds.includes('gifts-2'));
-  assert.ok(s.settings.offeredDefaultIds.includes('pets'));
   assert.equal(byName(s, 'Pets').position, n);
 });
 
