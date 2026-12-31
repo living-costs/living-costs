@@ -86,7 +86,7 @@ jobs:
       - run: npm ci --ignore-scripts
       - run: npm run types
 
-  # The browser tests, split over four machines. The e2e job below reports them as one check.
+  # The browser tests, split over six machines. The e2e job below reports them as one check.
   browser:
     needs: lookup
     if: ${{ !cancelled() && needs.lookup.outputs.passed != 'true' }}
@@ -96,7 +96,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3, 4]
+        shard: [1, 2, 3, 4, 5, 6]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -111,7 +111,7 @@ jobs:
       # only added fonts via apt, which once took 10 minutes on a slow Ubuntu mirror.
       # If Chrome fails to launch with a missing library, add --with-deps back.
       - run: npx playwright install chromium
-      - run: npm run e2e -- --shard=${{ matrix.shard }}/4
+      - run: npm run e2e -- --shard=${{ matrix.shard }}/6
 
   # The required check. always(), because GitHub counts a skipped required check as passed: this
   # must run, and fail, when a browser machine fails or is cancelled.
