@@ -267,6 +267,15 @@ test('a description whose key belongs to another bucket moves without the key', 
   assert.deepEqual(s.buckets.find((b) => b.id === owner.id), owner);
 });
 
+test('a bucket split out without its key is still shown in ordinary case', () => {
+  const s = mergedState();
+  applyToState(s, assignBuckets(s, [txn('2026-09-06', -600, 'GREENGROCER'), txn('2026-09-07', -700, 'GREENGROCER')]));
+  s.transactions.find((t) => t.amountMinor === -700).bucketId = s.buckets[0].id;
+  const { made } = split(s, ['GREENGROCER']);
+  assert.deepEqual(made.keys, []);
+  assert.equal(shownName(made, fullTuning), 'Greengrocer');
+});
+
 test('a split refuses none, all or an unknown description', () => {
   const s = mergedState();
   const { id } = s.buckets[0];
@@ -295,7 +304,7 @@ test("splitting a merged bucket leaves a Variable category's typical month uncha
   assert.deepEqual(typicalMonth(s, fullTuning), before);
 });
 
-const showTuning = { keepCapitals: [], repeatedNameColumn: 22 };
+const showTuning = { keepCapitals: [], repeatedNameColumn: 22, repeatedNameMaxLength: 500 };
 
 test('rename trims, refuses a blank name, and stores nothing when unchanged', () => {
   const s = mergedState();
