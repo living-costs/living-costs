@@ -450,6 +450,10 @@ export default [
   { name: 'TREATWELL', defaultId: 'personal-care' },
   { name: 'FRESHA', defaultId: 'personal-care' },
 
+  // Pet care
+  { name: 'PETS AT HOME', defaultId: 'pet-care' },
+  { name: 'ZOOPLUS', defaultId: 'pet-care' },
+
   // Clothing
   { name: 'H&M', defaultId: 'clothing' },
   { name: 'PRIMARK', defaultId: 'clothing' },
@@ -543,8 +547,6 @@ export default [
   { name: 'H SAMUEL', defaultId: 'shopping' },
   { name: 'ALIEXPRESS', defaultId: 'shopping' },
   { name: 'TEMU', defaultId: 'shopping' },
-  { name: 'PETS AT HOME', defaultId: 'shopping' },
-  { name: 'ZOOPLUS', defaultId: 'shopping' },
 
   // Household maintenance, DIY and garden
   { name: 'B&Q', defaultId: 'household-maintenance' },
