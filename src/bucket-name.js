@@ -12,7 +12,8 @@ import { normalise } from './normalise.js';
  * Statement text without a second copy of the name, such as "EXAMPLE BAKERY, Leeds" for
  * "EXAMPLE BAKERY        Example Bakery, Leeds". Capitals and spacing may differ, and the copy may
  * be cut short. What follows the copy stays, up to a tab: after that comes a cut-off foreign
- * amount. Text with no such copy is returned unchanged.
+ * amount. Text with no such copy is returned unchanged, and so is
+ * text whose copies are spaced so differently that a search for the result would miss it.
  * @param {string} rawText
  * @param {number} column the copy must start after this many characters, so a name that repeats
  *   itself ("BORA BORA") is safe
@@ -35,7 +36,9 @@ export function withoutRepeat(rawText, column) {
     if (same === 0) continue;
     if (i >= first.length) {
       if (/[\p{L}\p{N}]/u.test(rawText[j] ?? '')) continue; // the start of a longer word
-      return (first + rawText.slice(j).split('\t')[0]).replace(/[,\s]+$/, '');
+      const once = (first + rawText.slice(j).split('\t')[0]).replace(/[,\s]+$/, '');
+      // Search looks in the stored text, so what is shown must be found there.
+      return rawText.toUpperCase().includes(once.toUpperCase()) ? once : rawText;
     }
     // A cut-off copy. A much shorter match is only a word that happens to start the same.
     if (same * 2 >= first.replace(/\s/g, '').length) return first;

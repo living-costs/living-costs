@@ -25,7 +25,7 @@ These are the descriptions before ordinary case. A description that says no more
 - If the second part is only the start of the first part (a cut-off copy) and at least half its length, show the first part alone. The length check stops a stray last letter, as in `TRANSFER TO SAMPLE SAVINGS T`, being taken for a copy.
 - Otherwise, show the text unchanged.
 
-A comma or space left at the end is removed. The first part keeps the bank's capitals.
+A comma or space left at the end is removed. The first part keeps the bank's capitals. If the result isn't in the stored text, because the two copies are spaced differently, the text is shown unchanged, so that searching for what is shown always finds it.
 
 **Bucket names** follow the same rule. A stored name has lost its original spacing, so the shown name comes from one of the bucket's example texts that normalises to that name: apply the rule to the example, normalise the result, then use ordinary case. With no such example, the name is shown as now. A name the user typed is never changed.
 

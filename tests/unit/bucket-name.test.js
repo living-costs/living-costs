@@ -98,3 +98,11 @@ test('a name that would be lost without the repeat is kept', () => {
   const b = { displayName: 'INVENTEDPARKINGCO12', keys: ['INVENTEDPARKINGCO12'], exampleRawTexts: ['INVENTEDPARKINGCO123456\tInventedparkingco12'] };
   assert.equal(shownName(b, tuning), 'INVENTEDPARKINGCO12');
 });
+
+test('text is left alone when searching for the shorter form would not find it', () => {
+  // The copies are spaced differently, so "EXAMPLEBAKERY, Leeds" is nowhere in the stored text.
+  for (const raw of [`${pad('EXAMPLEBAKERY')}Example Bakery, Leeds`, `${pad('EXAMPLE BAKERY')}ExampleBakery, Leeds`]) {
+    assert.equal(withoutRepeat(raw, 22), raw);
+  }
+  assert.equal(withoutRepeat(`${pad('EXAMPLEBAKERY')}Example Bakery`, 22), 'EXAMPLEBAKERY');
+});
