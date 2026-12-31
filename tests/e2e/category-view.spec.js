@@ -1,16 +1,11 @@
-// Opening a category from Typical month, against the full fixture state reached through the real
-// UI. One page is set up once and shared, in order, by every test here.
-/** @import {Page, BrowserContext} from '@playwright/test' */
+// Opening a category from Typical month, against the full fixture state.
+/** @import {Page} from '@playwright/test' */
 import { test, expect } from '@playwright/test';
 import {
   expectNoAxeViolations, trackCspViolations, setupFixtureApp, openScreen, readStore, expectBesideHeading,
 } from './helpers.js';
 
-test.describe.configure({ mode: 'serial' });
-
-/** @type {BrowserContext} */
-let context;
-/** @type {Page} */
+/** The current test's own page, on Typical month, so the helpers below needn't be passed it. @type {Page} */
 let page;
 
 /** A row of a typical-month table by its category name. */
@@ -55,17 +50,14 @@ const listRows = () => page.getByRole('region', { name: 'Matching transactions' 
 
 const explanationLine = () => page.locator('#category-explanation');
 
-test.beforeAll(async ({ browser, baseURL }) => {
-  // A context of its own: axe needs a page from browser.newContext(), not browser.newPage().
-  context = await browser.newContext({ baseURL });
-  page = await context.newPage();
+test.beforeEach(async ({ page: own }) => {
+  page = own;
   await trackCspViolations(page);
   await setupFixtureApp(page);
 });
 
-test.afterAll(async () => {
+test.afterEach(async () => {
   expect(await page.evaluate(() => window.__csp)).toEqual([]);
-  await context.close();
 });
 
 test('Salary opens from Typical month with the Fixed explanation', async () => {
@@ -85,10 +77,12 @@ test('Salary opens from Typical month with the Fixed explanation', async () => {
 });
 
 test('Back to Typical month sits beside the category name, and only there', async () => {
+  await open('Income', 'Salary');
   await expectBesideHeading(viewHeading('Salary'), back());
 });
 
 test('the bucket lines add up to the figure', async () => {
+  await open('Income', 'Salary');
   const adds = await bucketColumn('Adds per month');
   expect(adds.length).toBeGreaterThan(0);
   expect(adds.reduce((s, t) => s + minor(t), 0)).toBe(250000);
@@ -133,6 +127,7 @@ test('Groceries shows one row of month cells per account, with not covered month
 });
 
 test('Variable: a line at each account\'s usual month, on the same scale as its bars', async () => {
+  await open('Regular spending', 'Groceries');
   await expect(page.locator('.usual-line')).toHaveCount(2);
   await expect(page.locator('.usual-label')).toHaveText(['Usual £309', 'Usual £429']);
   for (const [name, usual] of /** @type {const} */ ([[/^Bank A current: /, 30934], [/^Bank B joint: /, 42850]])) {
@@ -149,26 +144,23 @@ test('Variable: a line at each account\'s usual month, on the same scale as its 
 });
 
 test("text the same as its bucket's name is shown as the name is, and other text as the bank wrote it", async () => {
+  await open('Regular spending', 'Groceries');
   const texts = async () => new Set(await listRows().locator('.raw').allTextContents());
   expect(await texts()).toContain('CARD PURCHASE TESCO STORES 2041');
   await back().click();
   await open('Regular spending', 'Utilities');
   expect(await texts()).toContain('Example Energy');
   expect(await texts()).not.toContain('EXAMPLE ENERGY');
-  await back().click();
-  await open('Regular spending', 'Groceries');
 });
 
 test('Annual: no line at a usual month', async () => {
-  await back().click();
   await open('Regular spending', 'Council tax');
   await expect(page.locator('.month-bar').first()).toBeVisible();
   await expect(page.locator('.usual-line')).toHaveCount(0);
-  await back().click();
-  await open('Regular spending', 'Groceries');
 });
 
 test('a pressed High month passes axe in dark, and nothing scrolls the page at 320px', async () => {
+  await open('Regular spending', 'Groceries');
   const june = page.getByRole('group', { name: /^Bank A current: / }).getByRole('button', { name: /^Jun 2026/ });
   await june.click();
   for (const colorScheme of /** @type {const} */ (['dark', 'light'])) {
@@ -182,6 +174,7 @@ test('a pressed High month passes axe in dark, and nothing scrolls the page at 3
 });
 
 test('month filter combines with search', async () => {
+  await open('Regular spending', 'Groceries');
   const search = page.getByLabel('Search transactions');
   await search.fill('TESCO');
   const march = page.getByRole('group', { name: /^Bank A current: / }).getByRole('button', { name: /^Mar 2026/ });
@@ -204,6 +197,7 @@ test('month filter combines with search', async () => {
 });
 
 test('splitting a transaction out updates the month cell, and the split row says which part counts', async () => {
+  await open('Regular spending', 'Groceries');
   const june = page.getByRole('group', { name: /^Bank A current: / }).getByRole('button', { name: /^Jun 2026/ });
   const juneTotal = async () => minor((await june.locator('.visually-hidden').textContent() ?? '').replace('Jun 2026 ', '').replace(', unusually high', ''));
   const before = await juneTotal();
@@ -236,6 +230,7 @@ test('splitting a transaction out updates the month cell, and the split row says
 });
 
 test('moving a row to another category removes it and puts focus on Transactions', async () => {
+  await open('Regular spending', 'Groceries');
   const june = page.getByRole('group', { name: /^Bank A current: / }).getByRole('button', { name: /^Jun 2026/ });
   const juneTotal = async () => minor((await june.locator('.visually-hidden').textContent() ?? '').replace('Jun 2026 ', '').replace(', unusually high', ''));
   const before = await juneTotal();
@@ -302,6 +297,7 @@ test('a bucket name filters the list and toggles off', async () => {
 });
 
 test('Stopped lowers the figure here and on Typical month, and unticking restores it', async () => {
+  await open('Regular spending', 'Subscriptions');
   await expect(explanationLine())
     .toHaveText("Spending · Fixed · £89.97 a month: each charge's latest amount, as often as it was charged in its account's months.");
   const adds = minor(await bucketRow('Spotify').locator('td').nth(4).textContent() ?? '');
