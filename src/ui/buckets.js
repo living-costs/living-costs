@@ -10,18 +10,20 @@
 
 /** @import {App} from '../main.js' */
 /** @import {Bucket, Category, Transaction} from '../types.js' */
+/** @import {MergeDraft} from './merge-dialog.js' */
 import { h } from '../dom.js';
 import { shownName } from '../bucket-name.js';
 import { countedTransactions } from '../progress.js';
-import { mergeBuckets, setBucketCategory } from '../buckets.js';
+import { setBucketCategory } from '../buckets.js';
 import { sortedCategories } from '../categories.js';
 import { formatMoney, currenciesOf, soleCurrency } from '../money.js';
 import { cmp, compareNames } from '../order.js';
 import { analysisWindow } from '../coverage.js';
 import { formatMonth } from '../dates.js';
-import { whileSaving, queueSave } from './saving.js';
-import { field, focusKey, keyed, plural, selectBox, valueOf, showModalWhenConnected } from './form.js';
+import { queueSave } from './saving.js';
+import { field, focusKey, keyed, plural, selectBox, valueOf } from './form.js';
 import { bucketSuggestions } from '../suggest.js';
+import { appendMergeDialog } from './merge-dialog.js';
 import { renderTransactionList } from './transactions.js';
 import { showing, back } from './subview.js';
 import { categoryMatcher, isValidFilter } from '../category-filter.js';
@@ -30,7 +32,6 @@ import { categoryFilterField } from './category-filter.js';
 /** @typedef {'total'|'name'|'count'} SortKey */
 /** @typedef {'ascending'|'descending'} SortDir */
 /** @typedef {'all'|'uncategorised'|'suggested'} Show */
-/** @typedef {{survivorId: string, categoryId: string}} MergeDraft */
 /**
  * One row: the bucket, how many counted transactions it has, and the one currency they use
  * (null when there are none or several). `sum` is their signed minor sum, and is 0 when they
@@ -103,7 +104,7 @@ export function render(root, app) {
   const ids = new Set(state.buckets.map((b) => b.id));
   for (const id of ui.selected) if (!ids.has(id)) ui.selected.delete(id);
   if (ui.drillId && !ids.has(ui.drillId)) ui.drillId = null;
-  if (ui.merge && (ui.selected.size < 2 || !ui.selected.has(ui.merge.survivorId))) ui.merge = null;
+  if (ui.merge && (ui.selected.size < 2 || !ui.selected.has(ui.merge.nameFrom))) ui.merge = null;
 
   const titlebar = h('div', { class: 'titlebar' }, h('h2', { tabindex: '-1' }, 'Buckets'));
   root.append(titlebar);
@@ -148,7 +149,7 @@ export function render(root, app) {
     results,
     bar.el));
   update();
-  if (ui.merge) appendMergeDialog(root, app, ui.merge, rows, cats);
+  if (ui.merge) showMergeDialog(root, app, ui.merge, rows);
 }
 
 /**
@@ -441,100 +442,38 @@ function startMerge(app) {
   const largest = single.length === 0 ? rows[0]
     : single.reduce((best, r) => (Math.abs(r.sum) > Math.abs(best.sum) ? r : best));
   const withCategory = [largest, ...rows].find((r) => isCategorised(app, r.bucket));
-  ui.merge = { survivorId: largest.bucket.id, categoryId: withCategory?.bucket.categoryId ?? '' };
+  ui.merge = { nameFrom: largest.bucket.id, categoryId: withCategory?.bucket.categoryId ?? '' };
   app.rerender();
-  focusKey(`merge-name-${largest.bucket.id}`);
 }
 
 /**
- * Append the merge dialog to `root` and show it.
+ * The merge dialog for the ticked buckets, in the order of `rows`.
  * @param {HTMLElement} root
  * @param {App} app
  * @param {MergeDraft} d
  * @param {Row[]} rows
- * @param {Category[]} cats
  */
-function appendMergeDialog(root, app, d, rows, cats) {
-  const dialog = mergeDialog(app, d, rows.filter((r) => ui.selected.has(r.bucket.id)), cats);
-  root.append(dialog);
-  showModalWhenConnected(dialog);
-}
-
-/**
- * Name to keep (a radio per selected bucket) and Category (the selected buckets' categories,
- * in category order, plus None), then Merge or Cancel.
- * @param {App} app
- * @param {MergeDraft} d
- * @param {Row[]} chosen the selected buckets' rows
- * @param {Category[]} cats
- * @returns {HTMLElement}
- */
-function mergeDialog(app, d, chosen, cats) {
-  let merged = false;
-  const used = new Set(chosen.map((r) => r.bucket.categoryId));
-  const offered = cats.filter((c) => used.has(c.id));
-  if (d.categoryId && !offered.some((c) => c.id === d.categoryId)) d.categoryId = '';
-
-  const dialog = h('dialog', {
-    'aria-labelledby': 'merge-heading', 'aria-describedby': 'merge-about',
-    // Escape and Cancel both end here. A merge sets `merged` first, so this does nothing then.
-    onClose: () => {
-      if (merged || ui.merge !== d) return;
+function showMergeDialog(root, app, d, rows) {
+  const selected = new Set(ui.selected);
+  appendMergeDialog(root, app, {
+    draft: d,
+    buckets: rows.map((r) => r.bucket).filter((b) => selected.has(b.id)),
+    onCancel: () => {
       ui.merge = null;
       app.rerender();
       focusKey('buckets-merge');
     },
-  });
-  const mergeButton = h('button', { type: 'submit', 'data-saves': true, 'data-focus-key': 'merge-confirm' }, 'Merge');
-  const save = () => whileSaving(dialog, async () => {
-    const survivorId = d.survivorId;
-    const others = chosen.map((r) => r.bucket.id).filter((id) => id !== survivorId);
-    const survivor = chosen.find((r) => r.bucket.id === survivorId)?.bucket;
-    if (!survivor) return;
-    const changes = mergeBuckets(app.store.state, survivorId, others,
-      { displayName: survivor.displayName, categoryId: d.categoryId === '' ? undefined : d.categoryId });
-    const selected = new Set(ui.selected);
-    merged = true;
-    ui.merge = null;
-    ui.selected.clear();
-    /** @type {HTMLDialogElement} */ (dialog).close();
-    focusKey(nameKey(survivorId));
-    try {
-      await app.store.apply(changes);
-    } catch (err) {
-      // Nothing was saved: show the dialog again with the same choices.
+    onSaving: (survivorId) => {
+      ui.merge = null;
+      ui.selected.clear();
+      focusKey(nameKey(survivorId));
+    },
+    onFailed: () => {
       for (const id of selected) ui.selected.add(id);
       ui.merge = d;
       app.rerender();
-      throw err;
-    }
-  }, mergeButton);
-
-  dialog.append(
-    h('h3', { id: 'merge-heading' }, 'Merge buckets'),
-    h('p', { id: 'merge-about' }, `${plural(chosen.length, 'bucket', 'buckets')} become one. Their texts and transactions move to it.`),
-    h('form', {
-      novalidate: true,
-      onSubmit: (/** @type {Event} */ e) => { e.preventDefault(); save(); },
     },
-    h('fieldset', null, h('legend', null, 'Name to keep'),
-      ...chosen.map((r) => h('label', { class: 'choice' },
-        h('input', {
-          type: 'radio', name: 'merge-name', value: r.bucket.id, checked: r.bucket.id === d.survivorId,
-          'data-focus-key': `merge-name-${r.bucket.id}`,
-          onChange: () => { d.survivorId = r.bucket.id; },
-        }),
-        h('span', { class: 'raw' }, shownName(r.bucket, app.tuning))))),
-    field('Category', h('select', {
-      'data-focus-key': 'merge-category',
-      onChange: (/** @type {Event} */ e) => { d.categoryId = valueOf(e); },
-    },
-    ...offered.map((c) => h('option', { value: c.id, selected: c.id === d.categoryId }, c.name)),
-    h('option', { value: '', selected: d.categoryId === '' }, 'None'))),
-    h('div', { class: 'actions' },
-      mergeButton,
-      h('button', { type: 'button', class: 'secondary', onClick: () => /** @type {HTMLDialogElement} */ (dialog).close() }, 'Cancel'))));
-  return dialog;
+  });
 }
 
 /**

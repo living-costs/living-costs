@@ -6,13 +6,14 @@
 /** @import {Bucket, Category, Transaction, Changes} from '../types.js' */
 /** @import {BucketCount} from '../progress.js' */
 /** @import {PressedMonth} from './month-grid.js' */
+/** @import {MergeDraft} from './merge-dialog.js' */
 /** @typedef {ReturnType<typeof bucketMonths>} BucketMonths */
 import { h } from '../dom.js';
 import { isBucketName, shownName, shownText, withoutRepeat } from '../bucket-name.js';
 import { bucketCounts, cardQueue, progress, percentDone, monthlyFigure, bucketMonths } from '../progress.js';
 import { relatedBuckets, unusualTransactions, repeatingAmounts } from '../insights.js';
 import { createAmountRule, resolveFlag } from '../rules.js';
-import { mergeBuckets, setBucketCategory } from '../buckets.js';
+import { setBucketCategory } from '../buckets.js';
 import { categoryGroups, orderedCategories, sortedCategories } from '../categories.js';
 import { setCategoryOverride, dismissUnusual } from '../overrides.js';
 import { combine } from '../changes.js';
@@ -23,7 +24,8 @@ import { whileSaving } from './saving.js';
 import { monthGrid } from './month-grid.js';
 import { renderTransactionList } from './transactions.js';
 import { suggestCategory } from '../suggest.js';
-import { focusKey, plural, valueOf, field, emptyDraft, categoryForm, categoryHint } from './form.js';
+import { appendMergeDialog } from './merge-dialog.js';
+import { focusKey, onePress, plural, valueOf, field, emptyDraft, categoryForm, categoryHint } from './form.js';
 
 /**
  * Apply the Changes that `build` returns (built when the save starts), one save at a time. `after`
@@ -55,6 +57,8 @@ const ui = {
   repeatError: null,
   /** @type {PressedMonth|null} the Each month cell pressed, if any */
   month: null,
+  /** @type {{otherId: string, draft: MergeDraft}|null} the merge dialog, when it is showing */
+  merge: null,
 };
 
 /** @param {string} bucketId */
@@ -62,6 +66,7 @@ function resetUi(bucketId) {
   Object.assign(ui, {
     bucketId, month: null, newOpen: false, draft: emptyDraft(), newError: '',
     moveId: null, moveTarget: '', moveError: '', repeatAmount: null, repeatName: '', repeatCount: '1', repeatError: null,
+    merge: null,
   });
 }
 
@@ -98,6 +103,7 @@ export function render(root, app) {
   const bucket = queue.find((b) => b.id === ui.bucketId) ?? queue[0];
   if (ui.bucketId !== bucket.id) resetUi(bucket.id);
   root.append(card(app, bucket, counts));
+  if (ui.merge) showMergeDialog(root, app, bucket, ui.merge);
 }
 
 /**
@@ -208,7 +214,7 @@ function card(app, bucket, counts) {
         examples(app, bucket, all)),
       each && each.list),
     question(app, bucket, cats, assign, suggested, el),
-    related(app, bucket, counts, save),
+    related(app, bucket, counts),
     unusual(app, bucket, all, sortedCategories(state), save),
     repeating(app, bucket, all, save),
     flagged(app, bucket, all, save),
@@ -387,14 +393,13 @@ function part(id, title, items) {
 }
 
 /**
- * Looks related: other buckets sharing a whole word, each with Merge into this.
+ * Looks related: other buckets sharing a whole word, each with Merge into this….
  * @param {App} app
  * @param {Bucket} bucket
  * @param {Map<string, BucketCount>} counts
- * @param {Save} save
  * @returns {HTMLElement|null}
  */
-function related(app, bucket, counts, save) {
+function related(app, bucket, counts) {
   const state = app.store.state;
   const absTotals = new Map([...counts].map(([id, c]) => [id, c.absTotal]));
   const list = relatedBuckets(bucket, state.buckets, absTotals, app.tuning);
@@ -408,15 +413,48 @@ function related(app, bucket, counts, save) {
     return h('li', null,
       h('span', { id }, text),
       h('div', { class: 'row-actions' }, h('button', {
-        type: 'button', class: 'secondary', 'aria-describedby': id, 'data-saves': true, 'data-focus-key': `merge-${other.id}`,
-        onClick: () => save(() => {
-          const now = app.store.state;
-          const me = now.buckets.find((b) => b.id === bucket.id) ?? bucket;
-          const them = now.buckets.find((b) => b.id === other.id) ?? other;
-          return mergeBuckets(now, me.id, [them.id], { displayName: me.displayName, categoryId: me.categoryId ?? them.categoryId });
+        type: 'button', class: 'secondary', 'aria-describedby': id, 'data-focus-key': mergeKey(other.id),
+        ...onePress(() => {
+          ui.merge = { otherId: other.id, draft: { nameFrom: bucket.id, categoryId: bucket.categoryId ?? other.categoryId ?? '' } };
+          app.rerender();
         }),
-      }, 'Merge into this')));
+      }, 'Merge into this…')));
   }));
+}
+
+/** @param {string} id the other bucket's */
+const mergeKey = (id) => `merge-${id}`;
+
+/**
+ * The merge dialog for this card's bucket and a related one. It goes in the screen, not the card,
+ * whose number keys would pick a category behind it. The card's bucket survives, so the card stays.
+ * @param {HTMLElement} root
+ * @param {App} app
+ * @param {Bucket} bucket
+ * @param {{otherId: string, draft: MergeDraft}} merge
+ */
+function showMergeDialog(root, app, bucket, merge) {
+  const other = app.store.state.buckets.find((b) => b.id === merge.otherId);
+  if (!other) {
+    ui.merge = null;
+    return;
+  }
+  appendMergeDialog(root, app, {
+    draft: merge.draft, buckets: [bucket, other], survivorId: bucket.id,
+    onCancel: () => {
+      ui.merge = null;
+      app.rerender();
+      focusKey(mergeKey(other.id));
+    },
+    onSaving: () => {
+      ui.merge = null;
+      focusKey('card');
+    },
+    onFailed: () => {
+      ui.merge = merge;
+      app.rerender();
+    },
+  });
 }
 
 /**

@@ -21,6 +21,8 @@ const category = (page, name) => page.getByLabel(`Category for ${name}`, { exact
 /** @param {import('@playwright/test').Page} page */
 const mergeDialog = (page) => page.getByRole('dialog', { name: 'Merge buckets' });
 
+const MERGE_WARNING = "These 2 buckets will become one. You can't undo this. You can split the bucket later, but you may need to recategorise.";
+
 /**
  * "-£12.00" to -1200.
  * @param {string} text
@@ -226,12 +228,22 @@ test('merge', async ({ page }) => {
 
   const dialog = mergeDialog(page);
   await expect(dialog).toBeVisible();
+  await expect(dialog).toHaveAccessibleDescription(MERGE_WARNING);
   const names = dialog.getByRole('group', { name: 'Name to keep' });
   await expect(names.getByRole('radio')).toHaveCount(2);
   const cat = dialog.getByLabel('Category', { exact: true });
   await expect(cat.locator('option')).toHaveText(['Groceries', 'None']);
   await expect(cat.locator('option:checked')).toHaveText('Groceries');
   await expectNoAxeViolations(page);
+
+  // Focus starts on Cancel, so Enter merges nothing.
+  await expect(dialog.getByRole('button', { name: 'Cancel' })).toBeFocused();
+  const stored = await readStore(page, 'buckets');
+  await page.keyboard.press('Enter');
+  await expect(dialog).toHaveCount(0);
+  await expect(merge).toBeFocused();
+  expect(await readStore(page, 'buckets')).toEqual(stored);
+  await merge.click();
 
   // Escape cancels and returns focus.
   await page.keyboard.press('Escape');

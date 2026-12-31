@@ -1,6 +1,6 @@
 import { test, expect } from '@playwright/test';
 import {
-  expectNoAxeViolations, trackCspViolations, importFiles, skipToCard, cardHeading, readStore, navButton, expectBesideHeading, shown, writeStore,
+  expectNoAxeViolations, trackCspViolations, importFiles, skipToCard, cardHeading, readStore, navButton, expectBesideHeading, shown, writeStore, failSaves,
 } from './helpers.js';
 import { importedState } from '../unit/helpers/fixture-state.js';
 import { seedApp } from './seed.js';
@@ -397,23 +397,87 @@ test('each month: press a month, move a row out, see the figures change and the 
   await expect(card(page).locator('.month-cells button[aria-pressed="true"]')).toHaveCount(0);
 });
 
-test('merge from related', async ({ page }) => {
+/** Open the TESCO STORES card, whose one related bucket is TESCO STORE, and press Merge into this…. */
+async function startRelatedMerge(page) {
   await importFiles(page, {
     files: ['bank-a-current-2026-10-reexport.csv'], account: { existing: 'Bank A current' }, review: 'both',
   });
   await openCategorise(page);
   await skipToCard(page, 'TESCO STORES');
-  const count = txnCount(await summary(page).textContent());
   const related = section(page, 'Looks related');
   await expect(related.getByRole('listitem')).toHaveCount(1);
   await expect(related.getByRole('listitem')).toContainText('Tesco Store');
-  await related.getByRole('button', { name: 'Merge into this' }).click();
+  const opener = related.getByRole('button', { name: 'Merge into this…' });
+  const before = await readStore(page, 'buckets');
+  await opener.click();
+  const dialog = page.getByRole('dialog', { name: 'Merge buckets' });
+  await expect(dialog).toBeVisible();
+  expect(await readStore(page, 'buckets')).toEqual(before);
+  return { related, opener, before, dialog, merge: dialog.getByRole('button', { name: 'Merge', exact: true }) };
+}
+
+const tescos = async (page) => (await readStore(page, 'buckets')).filter((b) => b.keys.some((k) => k.startsWith('TESCO')));
+
+test('merge from related', async ({ page }) => {
+  const { related, dialog, merge } = await startRelatedMerge(page);
+  await expect(dialog).toHaveAccessibleDescription("These 2 buckets will become one. You can't undo this. You can split the bucket later, but you may need to recategorise.");
+  await expect(dialog.getByRole('radio', { name: 'Tesco Stores' })).toBeChecked();
+  const count = txnCount(await summary(page).textContent());
+  await merge.click();
   await expect(related).toHaveCount(0);
   await expect(cardHeading(page)).toHaveText('Tesco Stores');
+  await expect(card(page)).toBeFocused();
   expect(txnCount(await summary(page).textContent())).toBe(count + 1);
-  const tesco = (await readStore(page, 'buckets')).filter((b) => b.keys.some((k) => k.startsWith('TESCO')));
+  const tesco = await tescos(page);
   expect(tesco).toHaveLength(1);
   expect(tesco[0].keys.sort()).toEqual(['TESCO STORE', 'TESCO STORES']);
+});
+
+test('cancelling a merge from the card changes nothing', async ({ page }) => {
+  const { opener, before, dialog } = await startRelatedMerge(page);
+  await expectNoAxeViolations(page);
+  await expect(dialog.getByRole('button', { name: 'Cancel' })).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(dialog).toHaveCount(0);
+  await expect(opener).toBeFocused();
+  await opener.press('Enter');
+  await expect(dialog).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(dialog).toHaveCount(0);
+  await expect(opener).toBeFocused();
+  expect(await readStore(page, 'buckets')).toEqual(before);
+});
+
+test('number keys do nothing behind the merge dialog', async ({ page }) => {
+  const { before, dialog } = await startRelatedMerge(page);
+  await expect(dialog.getByRole('button', { name: 'Cancel' })).toBeFocused();
+  await page.keyboard.press('1');
+  // A save would have redrawn the card by the time the dialog has closed again.
+  await page.keyboard.press('Escape');
+  await expect(dialog).toHaveCount(0);
+  await expect(cardHeading(page)).toHaveText('Tesco Stores');
+  expect(await readStore(page, 'buckets')).toEqual(before);
+});
+
+test('the card stays when the other name is kept', async ({ page }) => {
+  const { before, dialog, merge } = await startRelatedMerge(page);
+  await dialog.getByRole('radio', { name: 'Tesco Store', exact: true }).check();
+  await merge.click();
+  await expect(cardHeading(page)).toHaveText('Tesco Store');
+  const tesco = await tescos(page);
+  expect(tesco.map((b) => b.id)).toEqual([before.find((b) => b.displayName === 'TESCO STORES').id]);
+});
+
+test('a failed merge shows the dialog again with the same choices', async ({ page }) => {
+  const { before, dialog, merge } = await startRelatedMerge(page);
+  await dialog.getByRole('radio', { name: 'Tesco Store', exact: true }).check();
+  await failSaves(page);
+  await merge.click();
+  await expect(page.getByText('Saving is turned off for this test.')).toHaveCount(1);
+  await expect(dialog).toBeVisible();
+  await expect(dialog.getByRole('radio', { name: 'Tesco Store', exact: true })).toBeChecked();
+  await expect(cardHeading(page)).toHaveText('Tesco Stores');
+  expect(await readStore(page, 'buckets')).toEqual(before);
 });
 
 test('axe passes on the card', async ({ page }) => {
