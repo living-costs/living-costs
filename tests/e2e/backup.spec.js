@@ -5,7 +5,7 @@ import fs from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import {
   expectNoAxeViolations, trackCspViolations, setupFixtureApp, openScreen, importFiles, FIXTURE_ACCOUNTS, readStore,
-  pickFiles, chooseFiles, openSection, sectionTab,
+  pickFiles, chooseFiles, openSection, sectionTab, withExtraDefaults,
 } from './helpers.js';
 import defaults from '../../src/default-categories.js';
 import { DATA_VERSION } from '../../src/version.js';
@@ -257,6 +257,29 @@ test('the frozen v2 fixture restores through the Backup screen', async ({ page }
   expect(await page.evaluate(() => /** @type {any} */ (window).__csp)).toEqual([]);
 });
 
+test('restoring a backup adds the default categories it has never had, silently', async ({ page }) => {
+  await openBackup(page);
+  await withExtraDefaults(page, [{ id: 'pets', name: 'Pets', kind: 'spend', budgetType: 'variable' }]);
+  await page.reload();
+  await openScreen(page, 'Backup');
+  page.on('dialog', (dialog) => dialog.accept());
+  // A backup with every default but the last, in which the user has deleted all but Gifts.
+  const backup = {
+    ...JSON.parse(emptyBackup()),
+    categories: [{ id: 'g', name: 'Gifts', kind: 'spend', budgetType: 'annual', defaultId: 'gifts', position: 0 }],
+    offeredDefaultIds: defaults.map((d) => d.id),
+  };
+  await openSection(page, 'Restore');
+  await restoreInput(page).setInputFiles(jsonFile('older.json', JSON.stringify(backup)));
+  await expect(page.getByRole('status').filter({ hasText: 'Backup restored.' })).toBeVisible();
+  const names = (await readStore(page, 'categories')).toSorted((a, b) => a.position - b.position).map((c) => c.name);
+  expect(names).toEqual(['Gifts', 'Pets']);
+  const [settings] = await readStore(page, 'settings');
+  expect(settings.offeredDefaultIds).toEqual([...backup.offeredDefaultIds, 'pets']);
+  expect(settings.unbackedChanges).toBeUndefined();
+  await expect(page.locator('#notices p')).toHaveText(['Backup restored.']);
+});
+
 test('bad backup', async ({ page }) => {
   await openBackup(page);
   const snapshot = async () => ({
@@ -455,7 +478,7 @@ test('delete loaded data: accepting leaves exactly a first visit', async ({ page
     }]);
   };
   await expectFirstVisit();
-  await expect(page.locator('#defaults-notice')).toHaveCount(0);
+  await expect(page.locator('#notices p')).toHaveText(['All data deleted.']);
   await expectNoAxeViolations(page);
 
   // In memory too: the screens show no data and no backup.

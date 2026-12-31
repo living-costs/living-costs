@@ -271,7 +271,7 @@ Categories can be created, renamed, deleted (with reassignment) and retyped on a
 
 - **Validation:** a unit test checks that IDs and names are unique and that kinds and budget types are valid.
 - **First run:** all defaults are copied into the user's categories, and their IDs are recorded in `offeredDefaultIds`.
-- **Later runs:** IDs missing from `offeredDefaultIds` are offered once in a notice, "New suggested categories: …", with Add and Dismiss. Either choice records them as offered.
+- **Later runs:** IDs missing from `offeredDefaultIds` are added once, silently, after the last category, and recorded. This happens on load and after restoring a backup. One whose name matches an existing category is recorded but not added, and a deleted one stays deleted. See `2026-12-31-silent-default-categories-design.md`.
 - **Edits to the file:** renames or type changes in the file never touch an existing user's category. Removing an entry from the file does nothing to existing categories.
 
 **Starting list, which the owner can edit.** The first 25 were Claude's call. On 2026-11-07 the owner added Coffee shops, Fuel and Hobbies, and approved Shopping, Charity, Bank fees, Cash withdrawals, Income tax and Education, after a comparison with a public synthetic UK transaction dataset. The first ten categories get the number keys on the Categorise card, so rarely used entries go after Big one-offs.
@@ -459,7 +459,7 @@ These were agreed with the owner during design:
 2. A per-transaction override changes the **category only**, or splits the transaction.
 3. **New:** splitting a transaction across categories, for example an Amazon order. Splits are backed up.
 4. Rules can match **text plus an exact amount**, with an **expected frequency**. Extra matches are flagged, not assigned.
-5. Default categories come from an editable module, `src/default-categories.js`. New entries are offered once to existing users, and existing users' choices are never overwritten.
+5. Default categories come from an editable module, `src/default-categories.js`. New entries are added once, silently, for existing users, and existing users' choices are never overwritten.
 6. Dev-only tooling is allowed: Playwright with axe, `node:test`, and `tsc --checkJs`. The deploy job never runs `npm`.
 7. Repayments to a card whose statements aren't imported count as spending in a "not itemised" category, until that card's statements are imported and the repayments are paired as transfers.
 8. Real statements in `fixtures/` (gitignored) may be read locally with the owner's consent. Committed test fixtures are synthetic.

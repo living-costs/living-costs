@@ -76,7 +76,7 @@ Success means the owner can see "we put about £X a month into savings" next to 
 ### Defaults
 
 - `src/default-categories.js` gains `{ id: 'savings', name: 'Savings', kind: 'saving', budgetType: 'variable' }`, placed after "Contributions from others". Existing users are offered it once, through the existing mechanism. *Claude's call:* Variable, so withdrawals reduce the typical figure (see Budget types and withdrawals). The owner can edit it.
-- **Owner's decision:** the owner already has a category named "Savings", a Transfer. The v3 upgrade step converts it (see Data and versions). Because the names match, the offer then skips the new default, as `acceptDefaults` already does for any matching name.
+- **Owner's decision:** the owner already has a category named "Savings", a Transfer. The v3 upgrade step converts it (see Data and versions). Because the names match, the new default is then skipped, as `seedDefaults` does for any matching name.
 
 ### Typical month
 

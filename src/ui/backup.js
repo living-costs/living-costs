@@ -6,7 +6,7 @@
 import { h } from '../dom.js';
 import { formatLocalDate } from '../dates.js';
 import { buildBackup, validateBackup, restoreChanges, backupFileName } from '../backup.js';
-import { firstRunChanges } from '../categories.js';
+import { firstRunChanges, seedDefaults } from '../categories.js';
 import { clearDecisions } from '../clear.js';
 import { filePicker, help } from './form.js';
 import { sectionTabs } from './section-tabs.js';
@@ -246,6 +246,8 @@ function restore(app, root, input, focusTo) {
       return;
     }
     await app.store.replaceAll(restoreChanges(result.data, app.store.state.settings));
+    // An older backup lacks the newer default categories. Added as on load, so not the user's change.
+    await app.store.apply(seedDefaults(app.defaults, app.store.state), { userChange: false });
     reset();
     resetImport();
     app.navigate('help');

@@ -1,8 +1,7 @@
-// Categories: seeding and offering defaults, and creating, editing and deleting categories.
+// Categories: adding the defaults, and creating, editing and deleting categories.
 // Every function returns Changes (or {error}) and never mutates the state it is given.
 
 /** @import {State, Changes, Settings, Category, CategoryKind, BudgetType, Override} from './types.js' */
-import DEFAULTS from './default-categories.js';
 import { emptyState } from './changes.js';
 import { cmp, compareNames } from './order.js';
 
@@ -50,19 +49,25 @@ function fromDefault(d, position) {
 }
 
 /**
- * First run only (no categories and nothing offered yet): add every default and record them all
- * as offered. Otherwise no changes. The first run always writes the settings row, even with no
- * defaults, because storedVersion reads data without one as version 1.
+ * Add every default this browser hasn't had yet after the last category, in file order, and record
+ * them all as offered. One whose name already exists (ignoring case) is recorded but not added, and
+ * one the user deleted is recorded already, so it stays deleted. No changes when there are none to
+ * add, except on the first run (no categories and nothing offered yet), which always writes the
+ * settings row, even with no defaults, because storedVersion reads data without one as version 1.
  * @param {Default[]} defaults
  * @param {State} state
  * @returns {Changes}
  */
 export function seedDefaults(defaults, state) {
-  if (state.categories.length > 0 || state.settings.offeredDefaultIds.length > 0) return {};
+  const firstRun = state.categories.length === 0 && state.settings.offeredDefaultIds.length === 0;
+  const pending = pendingDefaults(defaults, state.settings);
+  if (pending.length === 0 && !firstRun) return {};
+  const names = new Set(state.categories.map((c) => fold(c.name)));
+  const start = nextPosition(state);
   return {
     put: {
-      categories: defaults.map((d, i) => fromDefault(d, i)),
-      settings: [offered(state.settings, defaults.map((d) => d.id))],
+      categories: pending.filter((d) => !names.has(fold(d.name))).map((d, i) => fromDefault(d, start + i)),
+      settings: [offered(state.settings, pending.map((d) => d.id))],
     },
   };
 }
@@ -78,7 +83,7 @@ export function firstRunChanges(defaults) {
 }
 
 /**
- * Defaults never offered to this user, in file order.
+ * Defaults this browser has never been given, in file order.
  * @param {Default[]} defaults
  * @param {Settings} settings
  * @returns {Default[]}
@@ -86,43 +91,6 @@ export function firstRunChanges(defaults) {
 export function pendingDefaults(defaults, settings) {
   const seen = new Set(settings.offeredDefaultIds);
   return defaults.filter((d) => !seen.has(d.id));
-}
-
-/**
- * Add the given defaults after the last category, skipping any whose name already exists
- * (ignoring case). Every given id is recorded as offered.
- * @param {State} state
- * @param {string[]} ids
- * @param {Default[]} [defaults]
- * @returns {Changes}
- */
-export function acceptDefaults(state, ids, defaults = DEFAULTS) {
-  const wanted = new Set(ids);
-  const names = new Set(state.categories.map((c) => fold(c.name)));
-  let position = nextPosition(state);
-  /** @type {Category[]} */
-  const added = [];
-  for (const d of defaults) {
-    if (!wanted.has(d.id) || names.has(fold(d.name))) continue;
-    names.add(fold(d.name));
-    added.push(fromDefault(d, position++));
-  }
-  return {
-    put: {
-      ...(added.length ? { categories: added } : {}),
-      settings: [offered(state.settings, ids)],
-    },
-  };
-}
-
-/**
- * Record the given defaults as offered without adding them.
- * @param {State} state
- * @param {string[]} ids
- * @returns {Changes}
- */
-export function dismissDefaults(state, ids) {
-  return { put: { settings: [offered(state.settings, ids)] } };
 }
 
 /**

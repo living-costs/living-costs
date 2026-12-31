@@ -15,8 +15,8 @@ Set up   [ Accounts | Backup˙]     changes not backed up
 Set up   [ Accounts | Backup ]     everything backed up
 ```
 
-- **On:** after any saved change to the user's data: importing or undoing an import, categories, buckets, rules, splits, transfer decisions, account changes, adding suggested categories, and Clear categorisation. One change is enough, and undoing it by hand doesn't turn the dot off.
-- **Not a change:** browsing, dismissing Help or the suggested categories notice, adding the default categories on a first visit, and automatic upgrades.
+- **On:** after any saved change to the user's data: importing or undoing an import, categories, buckets, rules, splits, transfer decisions, account changes, and Clear categorisation. One change is enough, and undoing it by hand doesn't turn the dot off.
+- **Not a change:** browsing, dismissing Help, adding the default categories (on a first visit, after an update or after a restore), and automatic upgrades.
 - **Off:** after saving a backup, restoring one, or deleting all data. Cancelling the save dialog, or a failed save, leaves it on.
 - **Nothing moves (the owner's requirement):** the dot sits over the button's existing padding and takes up no space, so no nav button changes size or position when it appears or goes. It doesn't touch the label, including at 320px, where the padding is smaller.
 - **Look:** the existing blue accent, which has light and dark versions, and the contrasting colour while Backup is the current screen. At least 3:1 against the button in both themes. Yellow stays reserved for suggestions, where there is something to do.
