@@ -250,7 +250,8 @@ function restore(app, root, input, focusTo) {
     }
     await app.store.replaceAll(restoreChanges(result.data, app.store.state.settings));
     // An older backup lacks the newer default categories. Added as on load, so not the user's change.
-    await app.store.apply(seedDefaults(app.defaults, app.store.state), { userChange: false });
+    // Built when the write's turn comes, so a change saved in between keeps its backup marker.
+    await app.store.apply((state) => seedDefaults(app.defaults, state), { userChange: false });
     reset();
     resetImport();
     app.navigate('help');

@@ -194,6 +194,42 @@ test("a failed save doesn't stop the next one", async ({ page }) => {
   expect(stored).not.toContain('No id');
 });
 
+test('a change made while a restore is being stored keeps the flag', async ({ page }) => {
+  // A default the backup lacks, so the restore is followed by a save of its own.
+  await withExtraDefaults(page, [{ id: 'pets', name: 'Pets', kind: 'spend', budgetType: 'variable' }]);
+  await firstVisit(page);
+  const restore = async () => {
+    await openScreen(page, 'Backup');
+    await openSection(page, 'Restore');
+    await page.getByLabel('Restore from backup', { exact: true })
+      .setInputFiles(fileURLToPath(new URL('../fixtures/backups/v4.json', import.meta.url)));
+    await expect(heading(page)).toHaveText('Help');
+    await expect(page.getByRole('status').filter({ hasText: 'Backup restored.' })).toBeVisible();
+  };
+  // Restored once first, so the category changed below has the same id as the backup's.
+  await page.evaluate(() => { window.confirm = () => true; });
+  await restore();
+  expect(await flag(page)).toBeUndefined();
+  await page.evaluate(() => {
+    window.confirm = () => {
+      // Runs once the restore has asked for its write, and before that write has finished.
+      queueMicrotask(() => {
+        const nav = [...document.querySelectorAll('nav button')].find((b) => b.textContent === 'Categories');
+        /** @type {HTMLButtonElement} */ (nav).click();
+        const select = /** @type {HTMLSelectElement} */ (document.querySelector('[aria-label="Budget type for Insurance"]'));
+        select.value = 'variable';
+        select.dispatchEvent(new Event('change', { bubbles: true }));
+      });
+      return true;
+    };
+  });
+  await restore();
+  const categories = await readStore(page, 'categories');
+  expect(categories.find((c) => c.name === 'Insurance')?.budgetType).toBe('variable');
+  expect(categories.some((c) => c.name === 'Pets')).toBe(true);
+  expect(await flag(page)).toBe(true);
+});
+
 /** Today as the Backup screen shows it. @param {Page} page */
 const todayShown = (page) => page.evaluate(() => {
   const d = new Date();
