@@ -25,6 +25,7 @@ Check the account
 - **The preview** shows the first rows as they will be read, so a wrong sign can be seen before importing.
 - **Then the import carries on as usual.** The new columns replace the old ones when the import is saved. Cancelling leaves the old ones in place.
 - **Nothing new in the file:** if every row is already imported, the Summary offers **Save columns** in place of Done, so the new columns aren't lost. (Added while planning.)
+- **Also on Covered period:** a secondary Update columns button goes back to the columns, filled in as they are now, even when the file matches the saved ones. Without it, wrong columns couldn't be corrected once saved, because later files would match them. For a new account it returns to the setup form with everything kept. (Owner's decision, 2026-12-31, after review.)
 - **Import anyway** stays when every saved column is still in the file, for example when the bank only added a column. It's no longer offered when a saved column is missing or appears twice, because the import could only be refused.
 
 ## Behaviour to know about

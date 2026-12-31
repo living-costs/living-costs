@@ -26,7 +26,8 @@ import { parseDate, formatDate, formatLocalDate, formatMonth, monthStart, monthE
  */
 /** @typedef {{from:string, to:string, fromError?:string, toError?:string}} PeriodInput */
 /**
- * @typedef {{step:Step, messages:string[], prepared:PreparedFile[], choice:string, account:Account|null,
+ * `pickNotes` are the messages from picking the files, kept so that mapping them again starts clean.
+ * @typedef {{step:Step, messages:string[], pickNotes:string[], prepared:PreparedFile[], choice:string, account:Account|null,
  *   updating:boolean, form:MappingForm, formErrors:string[], files:MappedFile[], skip:Map<string,Set<number>>,
  *   periods:Map<string,PeriodInput>, planned:PlannedFile[], plan:ImportPlan|null,
  *   decisions:Map<string,'same'|'both'>, plannedAt:number}} Flow
@@ -46,7 +47,7 @@ function blankForm() {
 /** @returns {Flow} */
 function fresh() {
   return {
-    step: 'pick', messages: [], prepared: [], choice: '', account: null, updating: false, form: blankForm(), formErrors: [],
+    step: 'pick', messages: [], pickNotes: [], prepared: [], choice: '', account: null, updating: false, form: blankForm(), formErrors: [],
     files: [], skip: new Map(), periods: new Map(), planned: [], plan: null, decisions: new Map(), plannedAt: -1,
   };
 }
@@ -215,6 +216,7 @@ async function onPick(app, picked) {
   }
   flow = fresh();
   flow.messages = notes;
+  flow.pickNotes = notes;
   flow.prepared = result.files;
   go(app, 'account');
 }
@@ -320,6 +322,19 @@ function startUpdate(app, account, mapping) {
   };
   flow.formErrors = [];
   go(app, 'mapping');
+}
+
+/**
+ * Back from Covered period to the columns, in case they are wrong. An account saved with columns
+ * gets the update form. Otherwise the setup form is still filled in.
+ * @param {App} app
+ */
+function onChangeColumns(app) {
+  const account = /** @type {Account} */ (flow.account);
+  flow.messages = flow.pickNotes;
+  const stored = app.store.state.accounts.find((a) => a.id === account.id);
+  if (stored?.mapping && account.mapping) startUpdate(app, account, account.mapping);
+  else go(app, 'mapping');
 }
 
 /**
@@ -611,6 +626,7 @@ function renderPeriod(root, app) {
     }),
     h('div', { class: 'actions' },
       button('Continue', onPeriodContinue, app, { 'data-focus-key': 'import-continue' }),
+      button('Update columns', onChangeColumns, app, { class: 'secondary' }),
       cancelButton(app)),
   );
 }

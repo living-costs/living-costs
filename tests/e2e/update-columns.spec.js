@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import { test, expect } from '@playwright/test';
 import {
   expectNoAxeViolations, trackCspViolations, importFiles, pickFiles, chooseAccount, confirmPeriods,
-  stepHeading, readStore, importButton, chooseFiles, openScreen,
+  stepHeading, readStore, importButton, chooseFiles, openScreen, openSection, fillMapping,
 } from './helpers.js';
 
 const OLD_HEADER = 'Transaction Date,Transaction Type,Transaction Description,Amount,Balance';
@@ -208,4 +208,58 @@ test('Update columns works by keyboard and is accessible', async ({ page }, test
   await chooseSplit(page);
   await expect(page.getByRole('table', { name: 'Preview' })).toBeVisible();
   await accessible();
+});
+
+test('swapped columns can be corrected after undoing the import', async ({ page }, testInfo) => {
+  const file = csv(testInfo, 'new.csv', `${NEW_HEADER}\n02/10/2026,DEB,SAMPLE GARAGE,80.00,,1076.98\n`);
+  await toUpdate(page, file);
+  await page.getByRole('radio', { name: 'Separate debit and credit columns' }).check();
+  await page.getByLabel('Debit column', { exact: true }).selectOption('Credit Amount');
+  await page.getByLabel('Credit column', { exact: true }).selectOption('Debit Amount');
+  await page.getByRole('button', { name: 'Continue' }).click();
+  await confirmPeriods(page);
+  await importButton(page).click();
+  await expect(page.getByText('Imported 1 row from 1 file into Savings.')).toBeVisible();
+  const garage = async () => (await readStore(page, 'transactions')).filter((t) => t.rawText === 'SAMPLE GARAGE').map((t) => t.amountMinor);
+  expect(await garage()).toEqual([8000]);
+
+  page.on('dialog', (dialog) => dialog.accept());
+  await openSection(page, 'Your accounts');
+  await page.getByRole('button', { name: 'Undo new.csv' }).click();
+  await expect.poll(garage).toEqual([]);
+
+  // The file matches the saved columns now, so there is no warning to update them from.
+  await pickFiles(page, [file]);
+  await chooseAccount(page, { existing: 'Savings' });
+  await expect(stepHeading(page, 'Covered period')).toBeVisible();
+  await expectNoAxeViolations(page);
+  await updateButton(page).click();
+  await expect(stepHeading(page, 'Update columns')).toBeFocused();
+  await expect(page.getByLabel('Account name', { exact: true })).toHaveCount(0);
+  await expect(page.getByLabel('Debit column', { exact: true })).toHaveValue('Credit Amount');
+  await toSummary(page);
+  await importButton(page).click();
+  await expect(page.getByText('Imported 1 row from 1 file into Savings.')).toBeVisible();
+  expect(await garage()).toEqual([-8000]);
+  expect((await storedAccount(page)).mapping.amount).toEqual(NEW_AMOUNT);
+});
+
+test('a new account can go back to its columns before importing, with what was entered kept', async ({ page }, testInfo) => {
+  const again = csv(testInfo, 'other.csv', `${OLD_HEADER}\n30/09/2026,null,INTEREST,+2.00,102.00\n`);
+  const empty = csv(testInfo, 'empty.csv', `${OLD_HEADER}\n`);
+  await pickFiles(page, [again, empty]);
+  await chooseAccount(page, { new: {} });
+  await fillMapping(page, { name: 'Holiday savings', kind: 'bank' }, 'savings');
+  await expect(stepHeading(page, 'Covered period')).toBeVisible();
+  await updateButton(page).click();
+  await expect(stepHeading(page, 'Set up columns')).toBeFocused();
+  await expect(page.getByLabel('Account name', { exact: true })).toHaveValue('Holiday savings');
+  await expect(page.getByLabel('Amount column', { exact: true })).toHaveValue('Amount');
+  await expect(page.getByText('"empty.csv" has no rows to import.')).toHaveCount(0);
+  await page.getByRole('button', { name: 'Continue' }).click();
+  await expect(page.getByText('"empty.csv" has no rows to import.')).toHaveCount(1);
+  await confirmPeriods(page);
+  await importButton(page).click();
+  await expect(page.getByText('Imported 1 row from 1 file into Holiday savings.')).toBeVisible();
+  expect((await readStore(page, 'accounts')).map((a) => a.name).sort()).toEqual(['Holiday savings', 'Savings']);
 });
