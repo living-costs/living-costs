@@ -2,7 +2,7 @@
 // UI. One page is set up once and shared, in order, by every test here.
 /** @import {Page, BrowserContext} from '@playwright/test' */
 import { test, expect } from '@playwright/test';
-import { expectNoAxeViolations, trackCspViolations, setupFixtureApp, openScreen, setBucketCategory } from './helpers.js';
+import { expectNoAxeViolations, trackCspViolations, setupFixtureApp, openScreen, setBucketCategory, failSaves } from './helpers.js';
 
 test.describe.configure({ mode: 'serial' });
 
@@ -129,4 +129,121 @@ test('a Counts as change that removes the row leaves focus on a neighbour row', 
   await expect(selects()).toHaveCount(before - 1);
   await expect(page.getByLabel(second ?? '', { exact: true })).toBeFocused();
   await categorySelect().selectOption({ label: 'All categories' });
+});
+
+/** Split the transaction whose dialog is open: 1p to Gifts and the rest to Groceries. */
+async function splitGiftsAndGroceries() {
+  const dialog = page.getByRole('dialog', { name: 'Split transaction' });
+  const part = (n) => dialog.getByRole('group', { name: `Part ${n}` });
+  await part(1).getByLabel('Amount').fill('0.01');
+  await part(1).getByLabel('Category').selectOption({ label: 'Gifts' });
+  const rest = (await dialog.getByText(/^Remaining: /).textContent() ?? '').replace('Remaining: ', '');
+  await part(2).getByLabel('Amount').fill(rest);
+  await part(2).getByLabel('Category').selectOption({ label: 'Groceries' });
+  await dialog.getByRole('button', { name: 'Save split' }).click();
+  await expect(dialog).toHaveCount(0);
+}
+
+test('a split that removes the row leaves focus on a neighbour row', async () => {
+  await categorySelect().selectOption({ label: 'Uncategorised' });
+  const selects = () => rows().getByRole('combobox', { name: /^Counts as for / });
+  const before = await selects().count();
+  expect(before).toBeGreaterThan(1);
+  const second = await selects().nth(1).getAttribute('data-focus-key');
+  await selects().first().selectOption({ label: 'Split…' });
+  await splitGiftsAndGroceries();
+  await expect(selects()).toHaveCount(before - 1);
+  await expect(selects().first()).toHaveAttribute('data-focus-key', second ?? '');
+  await expect(selects().first()).toBeFocused();
+
+  // Put it back.
+  await categorySelect().selectOption({ label: 'Gifts' });
+  const split = rows().filter({ hasText: 'Split by you' });
+  await expect(split).toHaveCount(1);
+  await split.getByRole('combobox').selectOption('@bucket');
+  await expect(split).toHaveCount(0);
+  await categorySelect().selectOption({ label: 'All categories' });
+});
+
+/** The Counts as selects of the listed rows. */
+const countsAs = () => rows().getByRole('combobox', { name: /^Counts as for / });
+
+test('a split that keeps the row keeps its focus', async () => {
+  await openScreen(page, 'Transactions');
+  await categorySelect().selectOption({ label: 'Uncategorised' });
+  await expect(rows().first()).toBeVisible();
+  const key = await countsAs().first().getAttribute('data-focus-key');
+  const select = page.locator(`[data-focus-key="${key}"]`);
+  await select.selectOption({ label: 'Gifts' });
+  await expect(select).toHaveCount(0);
+  await categorySelect().selectOption({ label: 'Gifts' });
+
+  await select.selectOption({ label: 'Split…' });
+  await splitGiftsAndGroceries();
+  await expect(select.locator('option:checked')).toHaveText('Split into 2');
+  await expect(select).toBeFocused();
+
+  // Put it back.
+  await select.selectOption('@bucket');
+  await expect(select).toHaveCount(0);
+  await categorySelect().selectOption({ label: 'All categories' });
+});
+
+test('focus goes to the Category filter when the last row leaves', async () => {
+  await openScreen(page, 'Transactions');
+  await categorySelect().selectOption({ label: 'Uncategorised' });
+  const search = page.getByLabel('Search transactions');
+  await search.fill('25.00');
+  await expect(rows()).toHaveCount(1);
+  const key = await countsAs().getAttribute('data-focus-key');
+  const select = page.locator(`[data-focus-key="${key}"]`);
+  // selectOption does not move focus, so focus the select as a keyboard user would have.
+  await select.focus();
+  await select.selectOption({ label: 'Gifts' });
+  await expect(rows()).toHaveCount(0);
+  await expect(categorySelect()).toBeFocused();
+
+  // Put it back.
+  await categorySelect().selectOption({ label: 'Gifts' });
+  await select.selectOption('@bucket');
+  await expect(select).toHaveCount(0);
+  await search.fill('');
+  await categorySelect().selectOption({ label: 'All categories' });
+});
+
+test('a split that fails to save brings the dialog back, and Cancel returns to its row', async () => {
+  await openScreen(page, 'Transactions');
+  await categorySelect().selectOption({ label: 'Uncategorised' });
+  const before = await countsAs().count();
+  expect(before).toBeGreaterThan(1);
+  const key = await countsAs().first().getAttribute('data-focus-key');
+  const select = page.locator(`[data-focus-key="${key}"]`);
+  await countsAs().first().selectOption({ label: 'Split…' });
+  const dialog = page.getByRole('dialog', { name: 'Split transaction' });
+  const part = (n) => dialog.getByRole('group', { name: `Part ${n}` });
+  await part(1).getByLabel('Amount').fill('0.01');
+  await part(1).getByLabel('Category').selectOption({ label: 'Gifts' });
+  const rest = (await dialog.getByText(/^Remaining: /).textContent() ?? '').replace('Remaining: ', '');
+  await part(2).getByLabel('Amount').fill(rest);
+  await part(2).getByLabel('Category').selectOption({ label: 'Groceries' });
+  // Record where focus goes: the neighbour row has it before the save fails.
+  await page.evaluate(() => {
+    const seen = /** @type {string[]} */ (window.__focused = []);
+    document.addEventListener('focusin', (e) => seen.push(/** @type {HTMLElement} */ (e.target).dataset.focusKey ?? ''));
+  });
+  const neighbour = await countsAs().nth(1).getAttribute('data-focus-key');
+  await failSaves(page);
+  await dialog.getByRole('button', { name: 'Save split' }).click();
+
+  await expect(part(1).getByLabel('Amount')).toHaveValue('0.01');
+  await expect(part(2).getByLabel('Amount')).toHaveValue(rest);
+  expect(await page.evaluate(() => window.__focused)).toContain(neighbour);
+  await dialog.getByRole('button', { name: 'Cancel' }).click();
+  await expect(dialog).toHaveCount(0);
+  await expect(countsAs()).toHaveCount(before);
+  await expect(select).toBeFocused();
+
+  // Reload so saving works again. It resets window.__csp, so check what it has seen first.
+  expect(await page.evaluate(() => window.__csp)).toEqual([]);
+  await page.reload();
 });

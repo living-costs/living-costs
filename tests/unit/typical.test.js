@@ -1061,6 +1061,21 @@ test('partContents: an override into an Ignore category counts and is moved', ()
   assert.equal(p.contents.buckets[0].moved, 1);
 });
 
+test('one-offs counts transactions moved in by an override or a split', () => {
+  const overridden = txn('A', '2026-05-05', -2500, 'shop');
+  const split = txn('A', '2026-05-06', -10000, 'shop');
+  const state = build({
+    categories: [cat('groc', 'spend', 'variable'), cat('big', 'spend', 'oneoff')], buckets: [bucket('shop', 'groc')],
+    transactions: [overridden, split],
+    overrides: [
+      { fingerprint: overridden.fingerprint, categoryId: 'big' },
+      { fingerprint: split.fingerprint, splits: [{ amountMinor: -6000, categoryId: 'groc' }, { amountMinor: -4000, categoryId: 'big' }] },
+    ],
+  });
+  const p = /** @type {any} */ (partContents(state, tuning, 'oneOffs'));
+  assert.deepEqual(p.contents.buckets.map((/** @type {any} */ b) => [b.bucketId, b.categoryId, b.moved]), [['shop', 'big', 2]]);
+});
+
 test("partContents: a transaction outside its account's counted months is left out, and that month's cell is null", () => {
   const inside = txn('B', '2026-09-05', -1000, 'junk');
   const outside = txn('B', '2026-06-05', -2000, 'junk');

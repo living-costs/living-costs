@@ -219,6 +219,36 @@ test('bucketMonths: a month whose money goes the other way says which way, and i
   assert.deepEqual(accounts[1].cells.map((c) => c.against), [undefined, undefined, undefined]);
 });
 
+test('bucketMonths: one very large refund is the month marked against', () => {
+  const s = shopState();
+  s.batches[0].coversFrom = '2026-07-01';
+  s.transactions = [
+    txn('shop', -100, '2026-07-05'),
+    txn('shop', -100, '2026-08-05'),
+    txn('shop', -100, '2026-09-05'),
+    txn('shop', 900, '2026-10-05'),
+  ];
+  const { accounts } = bucketMonths(s, tuning, shopCount(s));
+  assert.deepEqual(accounts[0].cells.map((c) => c.total), [100, 100, 100, 900]);
+  assert.deepEqual(accounts[0].cells.map((c) => c.against), [undefined, undefined, undefined, 'in']);
+});
+
+test("bucketMonths: months the account doesn't cover have no vote in its main direction", () => {
+  const s = shopState();
+  s.batches[0].coversFrom = '2026-06-01';
+  s.batches[1].coversFrom = '2026-09-01';
+  const card = (date, amountMinor) => ({ ...txn('shop', amountMinor, date), accountId: 'c1' });
+  s.transactions = [
+    txn('shop', -100, '2026-06-05'),
+    card('2026-06-07', 500), card('2026-07-07', 500), card('2026-08-07', 500),
+    card('2026-09-07', -100), card('2026-10-07', -100),
+  ];
+  // bucketCounts drops uncovered months itself, so hand bucketMonths every transaction.
+  const { accounts } = bucketMonths(s, tuning, { absTotal: 1800, txns: s.transactions });
+  assert.deepEqual(accounts[1].cells.map((c) => c.total), [null, null, null, 100, 100]);
+  assert.deepEqual(accounts[1].cells.map((c) => c.against), [undefined, undefined, undefined, undefined, undefined]);
+});
+
 test('bucketMonths: a marked month whose money went the other way is low, however large', () => {
   const s = shopState();
   s.transactions.find((t) => t.date === '2026-08-05').amountMinor = -6000;

@@ -3,7 +3,7 @@
 /** @import {Page, BrowserContext} from '@playwright/test' */
 import { test, expect } from '@playwright/test';
 import {
-  expectNoAxeViolations, trackCspViolations, setupFixtureApp, openScreen, expectBesideHeading,
+  expectNoAxeViolations, trackCspViolations, setupFixtureApp, openScreen, expectBesideHeading, shortTargets, focusRingOfFirstButton,
 } from './helpers.js';
 
 test.describe.configure({ mode: 'serial' });
@@ -124,6 +124,24 @@ test('leaving through the nav closes the view', async () => {
   await expect(table()).toBeVisible();
 });
 
+test('the Bucket menu and By bucket agree', async () => {
+  await open('Subscriptions');
+  const menu = page.getByLabel('Bucket', { exact: true });
+  const pressed = bucketTable().locator('button[aria-pressed="true"]');
+  const all = await listRows().count();
+  // selectOption does not move focus, so focus the menu as a keyboard user would have.
+  await menu.focus();
+  await menu.selectOption({ label: 'Spotify' });
+  await expect(pressed).toHaveText(['Spotify']);
+  await expect(menu).toBeFocused();
+  await expect(listRows()).toHaveCount(12);
+  await menu.selectOption({ label: 'All buckets' });
+  await expect(pressed).toHaveCount(0);
+  await expect(menu).toBeFocused();
+  await expect(listRows()).toHaveCount(all);
+  await back().click();
+});
+
 test('moving the last transaction out empties the view, and it shows in Ignore as moved here', async () => {
   await open('Big one-offs');
   const select = page.getByLabel(/^Counts as for .*BIG BOILER CO.* on 20\/01\/2026$/);
@@ -166,5 +184,13 @@ test('Groceries over two accounts: labelled rows, not covered months, and 320px 
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
   await expectNoAxeViolations(page);
   await page.setViewportSize({ width: 1280, height: 720 });
+  await back().click();
+});
+
+test('Groceries has large targets and focus rings', async () => {
+  await openScreen(page, 'Categories');
+  await open('Groceries');
+  expect(await shortTargets(page)).toEqual([]);
+  expect(await focusRingOfFirstButton(page)).toEqual({ inScreen: true, width: '3px', style: 'solid', focusVisible: true });
   await back().click();
 });

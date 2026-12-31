@@ -15,7 +15,7 @@ import { formatMoney } from '../money.js';
 import { formatDate, monthOf } from '../dates.js';
 import { help, plural, focusKey, KIND_WORDS } from './form.js';
 import { whileSaving, isSaving } from './saving.js';
-import { renderTransactionList, listView } from './transactions.js';
+import { renderTransactionList, listView, forgetListView } from './transactions.js';
 import { monthGrid } from './month-grid.js';
 
 /**
@@ -26,8 +26,12 @@ import { monthGrid } from './month-grid.js';
  */
 const view = { categoryId: '', month: null, shown: false };
 
-/** Forget the view state, so the next opening starts with no month pressed. */
+/** The transaction list's view key for a category. @param {string} categoryId */
+const listKeyOf = (categoryId) => `category:${categoryId}`;
+
+/** Forget the pressed month and the list's filters, so the next opening starts with neither. */
 export function reset() {
+  if (view.categoryId) forgetListView(listKeyOf(view.categoryId));
   view.categoryId = '';
   view.month = null;
   view.shown = false;
@@ -129,7 +133,7 @@ export function renderCategoryView(screen, app, categoryId, onBack, range = null
   const accountNames = new Map(state.accounts.map((a) => [a.id, a.name]));
   const bucketNames = new Map(state.buckets.map((b) => [b.id, shownName(b, app.tuning)]));
   const several = detail.accounts.length > 1;
-  const listKey = `category:${categoryId}`;
+  const listKey = listKeyOf(categoryId);
 
   const pressed = view.month;
   if (pressed && !detail.accounts.some((a) => a.accountId === pressed.accountId

@@ -16,10 +16,11 @@ const BAR_REM = 3;
 /** @import {Unusual} from '../typical.js' */
 /** @typedef {{month: string, accountId: string}} PressedMonth */
 /**
- * total null: not covered. partial: the account covers the month only in part (the explorer only).
+ * total null: not covered. partial: the account covers the month only in part. outside: it has
+ * something in a month no statement covers (both the explorer only).
  * against: the total is absolute (the categorise card's), and this month's money went this way,
  * unlike most of the account's.
- * @typedef {{month: string, total: number|null, unusual?: Unusual|null, partial?: boolean, against?: 'in'|'out'}} GridCell
+ * @typedef {{month: string, total: number|null, unusual?: Unusual|null, partial?: boolean, outside?: true, against?: 'in'|'out'}} GridCell
  */
 
 /**
@@ -55,9 +56,10 @@ export function monthGrid(o) {
         if (share !== null) bar.style.height = `${share * BAR_REM}rem`;
         const exact = o.money(c.total);
         const way = c.against ? `, money ${c.against}` : '';
-        const note = c.unusual ? `, unusually ${c.unusual}` : c.partial ? ', part covered' : '';
+        const note = c.unusual ? `, unusually ${c.unusual}` : c.partial ? ', part covered' : c.outside ? ', outside statements' : '';
+        const word = c.partial ? 'part' : c.outside ? 'outside' : null;
         return h('button', {
-          type: 'button', class: `month${c.unusual ? ' unusual' : c.partial ? ' partial' : ''}`, 'aria-pressed': String(on),
+          type: 'button', class: `month${c.unusual ? ' unusual' : word ? ' partial' : ''}`, 'aria-pressed': String(on),
           'data-focus-key': `${o.prefix}-month-${a.accountId}-${c.month}`,
           // Too many bars for the window scroll sideways, and Tab alone leaves the exact amount cut off.
           onFocus: (/** @type {Event} */ e) => {
@@ -67,7 +69,7 @@ export function monthGrid(o) {
           onClick: () => o.onToggle(on ? null : { month: c.month, accountId: a.accountId }),
         },
         h('span', { class: 'visually-hidden' }, `${name} ${year} ${exact}${way}${note}`),
-        c.partial ? h('span', { class: 'part', 'aria-hidden': 'true' }, 'part') : null,
+        word ? h('span', { class: 'part', 'aria-hidden': 'true' }, word) : null,
         c.unusual ? h('span', { class: 'mark', 'aria-hidden': 'true' }, MARKS[c.unusual]) : null,
         h('span', { class: 'amount', 'aria-hidden': 'true' },
           h('span', { class: 'whole' }, formatWhole(c.total, o.currency)), h('span', { class: 'exact' }, exact)),

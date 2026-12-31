@@ -2,7 +2,7 @@
 /** @import {Page} from '@playwright/test' */
 import { test, expect } from '@playwright/test';
 import {
-  expectNoAxeViolations, trackCspViolations, setupFixtureApp, openScreen, readStore, expectBesideHeading,
+  expectNoAxeViolations, trackCspViolations, setupFixtureApp, openScreen, readStore, expectBesideHeading, shortTargets, focusRingOfFirstButton,
 } from './helpers.js';
 
 /** The current test's own page, on Typical month, so the helpers below needn't be passed it. @type {Page} */
@@ -44,6 +44,9 @@ const bucketColumn = (header) => bucketTable().evaluate((table, name) => {
 /** The By bucket row for one bucket. */
 const bucketRow = (name) => bucketTable().getByRole('row')
   .filter({ has: page.getByRole('rowheader', { name, exact: true }) });
+
+/** The transaction list's Bucket filter. */
+const bucketMenu = () => page.getByLabel('Bucket', { exact: true });
 
 /** The transaction list's body rows. */
 const listRows = () => page.getByRole('region', { name: 'Matching transactions' }).locator('tbody tr');
@@ -296,6 +299,41 @@ test('a bucket name filters the list and toggles off', async () => {
   await expect(listRows()).toHaveCount(all);
 });
 
+test('a chosen bucket is not kept after leaving', async () => {
+  await open('Regular spending', 'Subscriptions');
+  const spotify = bucketRow('Spotify').getByRole('button', { name: 'Spotify', exact: true });
+  const ways = [
+    () => back().click(),
+    () => page.goBack(),
+    async () => { await openScreen(page, 'Buckets'); await openScreen(page, 'Typical month'); },
+  ];
+  for (const leave of ways) {
+    await spotify.click();
+    await expect(spotify).toHaveAttribute('aria-pressed', 'true');
+    await leave();
+    await expect(viewHeading('Subscriptions')).toHaveCount(0);
+    await open('Regular spending', 'Subscriptions');
+    await expect(bucketTable().locator('button[aria-pressed="true"]')).toHaveCount(0);
+    await expect(bucketMenu().locator('option:checked')).toHaveText('All buckets');
+  }
+});
+
+test('the Bucket menu and By bucket agree', async () => {
+  await open('Regular spending', 'Subscriptions');
+  const pressed = bucketTable().locator('button[aria-pressed="true"]');
+  const all = await listRows().count();
+  // selectOption does not move focus, so focus the menu as a keyboard user would have.
+  await bucketMenu().focus();
+  await bucketMenu().selectOption({ label: 'Spotify' });
+  await expect(pressed).toHaveText(['Spotify']);
+  await expect(bucketMenu()).toBeFocused();
+  await expect(listRows()).toHaveCount(12);
+  await bucketMenu().selectOption({ label: 'All buckets' });
+  await expect(pressed).toHaveCount(0);
+  await expect(bucketMenu()).toBeFocused();
+  await expect(listRows()).toHaveCount(all);
+});
+
 test('Stopped lowers the figure here and on Typical month, and unticking restores it', async () => {
   await open('Regular spending', 'Subscriptions');
   await expect(explanationLine())
@@ -374,32 +412,6 @@ test('leaving a category through the nav removes its history entry', async () =>
   await openScreen(page, 'Typical month');
 });
 
-/**
- * Visible controls shorter than 32px, described for the failure message (as in a11y.spec.js).
- * @param {Page} p
- */
-const shortTargets = (p) => p.evaluate(() => {
-  const controls = document.querySelectorAll('#screen button, #screen select, #screen input:not([type=checkbox]):not([type=radio])');
-  return [...controls].filter((el) => el.checkVisibility())
-    .map((el) => ({ el, height: el.getBoundingClientRect().height }))
-    .filter(({ height }) => height < 32)
-    .map(({ el, height }) => `${el.tagName.toLowerCase()} "${el.textContent?.trim() || el.getAttribute('aria-label') || el.id}" is ${height}px`);
-});
-
-/** Tab from the heading to the first button, and report its focus ring. */
-async function focusRingOfFirstButton() {
-  for (let i = 0; i < 50; i++) {
-    await page.keyboard.press('Tab');
-    if (await page.evaluate(() => document.activeElement?.tagName === 'BUTTON')) break;
-  }
-  return page.evaluate(() => {
-    const el = /** @type {HTMLElement} */ (document.activeElement);
-    const style = getComputedStyle(el);
-    return { inScreen: !!document.getElementById('screen')?.contains(el), width: style.outlineWidth,
-      style: style.outlineStyle, focusVisible: el.matches(':focus-visible') };
-  });
-}
-
 // One test per category, as a11y.spec.js does per screen: each runs two axe scans over up to
 // 200 transaction rows, and three in one test came within 0.2s of the 30s timeout on CI.
 for (const [tableName, name] of [['Regular spending', 'Groceries'], ['Regular spending', 'Subscriptions'], ['Income', 'Salary']]) {
@@ -408,7 +420,7 @@ for (const [tableName, name] of [['Regular spending', 'Groceries'], ['Regular sp
     await open(tableName, name);
     await expectNoAxeViolations(page);
     expect(await shortTargets(page)).toEqual([]);
-    expect(await focusRingOfFirstButton()).toEqual({ inScreen: true, width: '3px', style: 'solid', focusVisible: true });
+    expect(await focusRingOfFirstButton(page)).toEqual({ inScreen: true, width: '3px', style: 'solid', focusVisible: true });
     await page.setViewportSize({ width: 320, height: 640 });
     await expect(viewHeading(name)).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);

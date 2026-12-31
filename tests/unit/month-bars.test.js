@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { barScale, barShares } from '../../src/month-bars.js';
+import { barScale, barShares, mainDirection } from '../../src/month-bars.js';
 
 const s = (/** @type {(number|null)[]} */ ...totals) => ({ cells: totals.map((total) => ({ total })) });
 
@@ -12,6 +12,18 @@ test('a refund month has no bar', () => assert.deepEqual(barShares([s(100, -30)]
 test('all zero', () => assert.deepEqual(barShares([s(0, 0)]), [[0, 0]]));
 test('one large refund does not turn many ordinary months into stubs', () =>
   assert.deepEqual(barShares([s(100, 100, 100, -150)]), [[1, 1, 1, null]]));
+test('a refund larger than all the other months together is still the only month without a bar', () =>
+  assert.deepEqual(barShares([s(100, 100, 100, -900)]), [[1, 1, 1, null]]));
+test('mainDirection: the sign most non-zero totals have', () => {
+  assert.equal(mainDirection([100, 100, 100, -900]), 1);
+  assert.equal(mainDirection([0, 0, -5]), -1); // zero months don't count
+});
+test('mainDirection: the total decides a tie', () => {
+  assert.equal(mainDirection([100, -30]), 1);
+  assert.equal(mainDirection([30, -100]), -1);
+  assert.equal(mainDirection([5, -5]), 0);
+  assert.equal(mainDirection([]), 0);
+});
 test('each account has its own main direction, on the one scale', () =>
   assert.deepEqual(barShares([s(-100, -100, 50), s(50, 100, -20)]), [[1, 1, null], [0.5, 1, null]]));
 test('a cell marked as going the other way has no bar', () =>
