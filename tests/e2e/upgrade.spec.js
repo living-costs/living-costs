@@ -208,3 +208,77 @@ test('delete all data starts afresh', async ({ page }) => {
   expect(await readStore(page, 'transactions')).toHaveLength(0);
   expect((await readStore(page, 'categories')).length).toBeGreaterThan(0);
 });
+
+/** The database's version, and the index names of each store that has any. @param {Page} page */
+const databaseShape = (page) => page.evaluate(() => new Promise((resolve, reject) => {
+  const req = indexedDB.open('living-costs');
+  req.onerror = () => reject(req.error);
+  req.onsuccess = () => {
+    const db = req.result;
+    const names = [...db.objectStoreNames];
+    const tx = db.transaction(names, 'readonly');
+    const indexes = Object.fromEntries(names
+      .map((n) => [n, [...tx.objectStore(n).indexNames]])
+      .filter(([, list]) => list.length));
+    db.close();
+    resolve({ version: db.version, indexes });
+  };
+}));
+
+/**
+ * Delete the database and make it again as version 1 did, holding `rows`, with these of its indexes.
+ * @param {Page} page
+ * @param {Record<string, object[]>} rows
+ * @param {[string, string][]} indexes [store, index] pairs
+ */
+const recreateAtVersion1 = (page, rows, indexes) => page.evaluate(
+  ({ stores, list }) => new Promise((resolve, reject) => {
+    // The app's own connection closes itself on versionchange, so the delete is not blocked.
+    const del = indexedDB.deleteDatabase('living-costs');
+    del.onerror = () => reject(del.error);
+    del.onblocked = () => reject(new Error('blocked'));
+    del.onsuccess = () => {
+      const req = indexedDB.open('living-costs', 1);
+      req.onerror = () => reject(req.error);
+      req.onupgradeneeded = () => {
+        const keyPaths = { overrides: 'fingerprint', transferPairs: 'key' };
+        for (const [name, items] of Object.entries(stores)) {
+          const store = req.result.createObjectStore(name, { keyPath: keyPaths[name] ?? 'id' });
+          for (const [, index] of list.filter(([s]) => s === name)) store.createIndex(index, index);
+          for (const row of items) store.put(row);
+        }
+      };
+      req.onsuccess = () => { req.result.close(); resolve(undefined); };
+    };
+  }),
+  { stores: rows, list: indexes },
+);
+
+/** @type {[string, [string, string][]][]} */
+const VERSION_1_INDEXES = [
+  ['a version 1 database loses its unused indexes and keeps its data',
+    [['transactions', 'accountId'], ['transactions', 'batchId'], ['batches', 'fileHash']]],
+  ['a version 1 database with only some of the indexes is upgraded too', [['transactions', 'batchId']]],
+  ['a version 1 database with none of the indexes is upgraded too', []],
+];
+
+for (const [title, indexes] of VERSION_1_INDEXES) {
+  test(title, async ({ page }) => {
+    await setupFixtureApp(page);
+    const before = await readAll(page);
+    expect(before.transactions.length).toBeGreaterThan(0);
+    await recreateAtVersion1(page, before, indexes);
+    expect((await databaseShape(page)).version).toBe(1);
+
+    await page.reload();
+    await expect(heading(page)).toHaveText('Typical month');
+    expect(await readAll(page)).toEqual(before);
+    expect(await databaseShape(page)).toEqual({ version: 2, indexes: {} });
+  });
+}
+
+test('a new database has no indexes', async ({ page }) => {
+  await page.goto('./');
+  await expect(heading(page)).toHaveText('Help');
+  expect(await databaseShape(page)).toEqual({ version: 2, indexes: {} });
+});

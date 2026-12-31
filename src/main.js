@@ -58,16 +58,25 @@ const navEl = /** @type {HTMLElement} */ (document.querySelector('header nav'));
 const noticesEl = /** @type {HTMLElement} */ (document.getElementById('notices'));
 
 /**
- * Add a plain error message to the notices area, leaving other notices in place.
- * The technical detail is secondary text.
+ * Show a plain error message. With a dialog open it goes at the top of the dialog, in place of an
+ * earlier one there, because the page behind can't be seen or reached. Otherwise it is added to the
+ * notices area, leaving other notices in place. The technical detail is secondary text.
  * @param {unknown} err
  */
 function showError(err) {
   const detail = err instanceof Error ? err.message : String(err);
-  noticesEl.append(h('div', { class: 'banner', role: 'alert' },
+  const banner = h('div', { class: 'banner save-error', role: 'alert' },
     h('p', null, 'Something went wrong saving your changes. Nothing was saved.'),
     h('p', { class: 'muted' }, `Details: ${detail}`),
-  ));
+  );
+  const dialog = document.querySelector('dialog:modal');
+  if (!dialog) {
+    noticesEl.append(banner);
+    return;
+  }
+  dialog.querySelector('.save-error')?.remove();
+  dialog.prepend(banner);
+  banner.scrollIntoView({ block: 'nearest' });
 }
 
 /**

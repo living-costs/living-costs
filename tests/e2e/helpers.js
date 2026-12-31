@@ -137,6 +137,20 @@ export const failSaves = (page) => page.evaluate(() => {
 });
 
 /**
+ * A failed save is reported once, inside the open dialog and in view, not behind it.
+ * @param {Page} page
+ * @param {import('@playwright/test').Locator} dialog
+ */
+export async function expectErrorInDialog(page, dialog) {
+  const alert = dialog.getByRole('alert');
+  await expect(alert).toHaveCount(1);
+  await expect(alert).toContainText('Something went wrong saving your changes. Nothing was saved.');
+  await expect(alert).toBeInViewport({ ratio: 1 });
+  await expect(page.locator('#notices')).toBeEmpty();
+  await expectNoAxeViolations(page);
+}
+
+/**
  * Merge `patch` into the stored settings row. Reload the page for the app to see it.
  * @param {Page} page
  * @param {Record<string, unknown>} patch

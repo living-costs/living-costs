@@ -1,5 +1,6 @@
 // The in-memory State, kept in step with IndexedDB. IndexedDB is written first;
-// memory changes and subscribers hear about it only once that write has succeeded.
+// memory changes and subscribers hear about it only once that write has succeeded. Writes run one
+// at a time, in the order they were asked for.
 
 /** @import {State, Changes, Settings, StoreName} from './types.js' */
 import { openDb, loadRows, rowsToState, write, STORE_NAMES } from './db.js';
@@ -12,10 +13,11 @@ import { markUnbacked, touchesData } from './unbacked.js';
 /** @typedef {(changes: Changes) => void} Listener */
 /**
  * `apply` marks changes to the user's data as not backed up, unless `userChange` is false (the app's
- * own set-up). `userChanges` counts those changes since the page loaded. `replaceAll` writes exactly
- * what it is given.
+ * own set-up). Given a function, it builds the changes from the state when the write's turn comes, so
+ * they include every write before it. `userChanges` counts those changes to the user's data since the
+ * page loaded. `replaceAll` writes exactly what it is given.
  * @typedef {{state: State, userChanges: number,
- *   apply(changes: Changes, options?: {userChange?: boolean}): Promise<void>,
+ *   apply(changes: Changes | ((state: State) => Changes), options?: {userChange?: boolean}): Promise<void>,
  *   replaceAll(changes: Changes): Promise<void>, subscribe(fn: Listener): void}} Store
  */
 /**
@@ -98,23 +100,45 @@ function makeStore(db, state) {
   /** @param {Changes} changes */
   const notify = (changes) => { for (const fn of listeners) fn(changes); };
 
+  /** Settles once every write asked for so far has settled. Never rejects. */
+  let tail = Promise.resolve();
+
+  /**
+   * Run `job` once every write before it has settled. A failed one rejects only its own promise.
+   * The caller gets a promise of its own, not the one the queue handles, so a failure that nobody
+   * handles still reaches the app's error handler.
+   * A job must never wait for another write: that one can't start until the job ends.
+   * @param {() => Promise<void>} job
+   * @returns {Promise<void>}
+   */
+  const enqueue = async (job) => {
+    const run = tail.then(job);
+    tail = run.catch(() => {});
+    await run;
+  };
+
   /** @type {Store} */
   const store = {
     state,
     userChanges: 0,
-    async apply(changes, { userChange = true } = {}) {
-      const marked = userChange ? markUnbacked(store.state, changes) : changes;
-      await write(db, marked);
-      applyToState(store.state, marked);
-      if (userChange && touchesData(changes)) store.userChanges++;
-      notify(marked);
+    apply(changes, { userChange = true } = {}) {
+      return enqueue(async () => {
+        const built = typeof changes === 'function' ? changes(store.state) : changes;
+        const marked = userChange ? markUnbacked(store.state, built) : built;
+        await write(db, marked);
+        applyToState(store.state, marked);
+        if (userChange && touchesData(built)) store.userChanges++;
+        notify(marked);
+      });
     },
-    async replaceAll(changes) {
-      await write(db, changes, STORE_NAMES);
-      // Rebuild in place so anything holding `store.state` sees the new data.
-      Object.assign(store.state, emptyState());
-      applyToState(store.state, changes);
-      notify(changes);
+    replaceAll(changes) {
+      return enqueue(async () => {
+        await write(db, changes, STORE_NAMES);
+        // Rebuild in place so anything holding `store.state` sees the new data.
+        Object.assign(store.state, emptyState());
+        applyToState(store.state, changes);
+        notify(changes);
+      });
     },
     subscribe(fn) { listeners.push(fn); },
   };

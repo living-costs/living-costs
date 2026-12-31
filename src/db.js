@@ -5,7 +5,7 @@ import { compareAccounts } from './accounts.js';
 import { emptyState } from './changes.js';
 
 const DB_NAME = 'living-costs';
-const DB_VERSION = 1;
+const DB_VERSION = 2;
 
 /** @type {Record<StoreName, string>} */
 const KEY_PATHS = {
@@ -28,12 +28,14 @@ export function openDb() {
       for (const name of STORE_NAMES) {
         if (!db.objectStoreNames.contains(name)) db.createObjectStore(name, { keyPath: KEY_PATHS[name] });
       }
+      // Version 1 made indexes that nothing reads.
       const tx = /** @type {IDBTransaction} */ (req.transaction);
-      const transactions = tx.objectStore('transactions');
-      if (!transactions.indexNames.contains('accountId')) transactions.createIndex('accountId', 'accountId');
-      if (!transactions.indexNames.contains('batchId')) transactions.createIndex('batchId', 'batchId');
-      const batches = tx.objectStore('batches');
-      if (!batches.indexNames.contains('fileHash')) batches.createIndex('fileHash', 'fileHash');
+      for (const [name, index] of /** @type {const} */ ([
+        ['transactions', 'accountId'], ['transactions', 'batchId'], ['batches', 'fileHash'],
+      ])) {
+        const store = tx.objectStore(name);
+        if (store.indexNames.contains(index)) store.deleteIndex(index);
+      }
     };
     req.onsuccess = () => {
       const db = req.result;

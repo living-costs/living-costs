@@ -5,7 +5,7 @@ import fs from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import {
   trackCspViolations, importFiles, openScreen, readStore, patchSettings, withExtraDefaults, navButton,
-  expectNoAxeViolations, FIXTURE_ACCOUNTS, openSection, sectionTab,
+  expectNoAxeViolations, FIXTURE_ACCOUNTS, openSection, sectionTab, failSaves,
 } from './helpers.js';
 
 const SCREENS = [
@@ -148,6 +148,110 @@ test('restore and delete all clear the flag', async ({ page }) => {
   await page.getByRole('button', { name: 'Delete…', exact: true }).click();
   await expect(page.getByRole('status').filter({ hasText: 'All data deleted.' })).toBeVisible();
   expect(await flag(page)).toBeUndefined();
+});
+
+test('a settings change saved with a data change keeps the marker', async ({ page }) => {
+  await firstVisit(page);
+  const inMemory = await page.evaluate(async () => {
+    const { openStore } = await import(new URL('src/store.js', document.baseURI).href);
+    const { store } = await openStore();
+    // Not awaited one by one, so the second is asked for before the first is stored.
+    await Promise.all([
+      store.apply({ put: { categories: [{ ...store.state.categories[0], name: 'Renamed' }] } }),
+      store.apply((/** @type {any} */ s) => ({ put: { settings: [{ ...s.settings, helpDismissed: true }] } })),
+    ]);
+    return store.state.settings;
+  });
+  expect(inMemory).toMatchObject({ unbackedChanges: true, helpDismissed: true });
+  expect(await settingsRow(page)).toMatchObject({ unbackedChanges: true, helpDismissed: true });
+  expect((await readStore(page, 'categories')).some((c) => c.name === 'Renamed')).toBe(true);
+});
+
+test("a failed save doesn't stop the next one", async ({ page }) => {
+  await firstVisit(page);
+  const result = await page.evaluate(async () => {
+    const { openStore } = await import(new URL('src/store.js', document.baseURI).href);
+    const { store } = await openStore();
+    let unhandled = 0;
+    window.addEventListener('unhandledrejection', () => { unhandled++; });
+    const settled = await Promise.allSettled([
+      store.apply({ put: { categories: [{ name: 'No id', kind: 'spend', position: 100 }] } }),
+      store.apply({ put: { categories: [{ id: 'good', name: 'Good', kind: 'spend', position: 101 }] } }),
+    ]);
+    // Unhandled rejections are reported in a later task.
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    return {
+      statuses: settled.map((r) => r.status), unhandled,
+      names: store.state.categories.map((/** @type {any} */ c) => c.name),
+    };
+  });
+  expect(result.statuses).toEqual(['rejected', 'fulfilled']);
+  expect(result.unhandled).toBe(0);
+  expect(result.names).toContain('Good');
+  expect(result.names).not.toContain('No id');
+  const stored = (await readStore(page, 'categories')).map((c) => c.name);
+  expect(stored).toContain('Good');
+  expect(stored).not.toContain('No id');
+});
+
+/** A failed save that nothing waits for is still reported, once. @param {Page} page */
+async function expectOneSaveError(page) {
+  const banners = page.locator('#notices .banner');
+  await expect(banners).toHaveText(/Something went wrong saving your changes\. Nothing was saved\./);
+  // Time for a second report to show, if there were one.
+  await page.evaluate(() => new Promise((resolve) => setTimeout(resolve, 100)));
+  await expect(banners).toHaveCount(1);
+}
+
+test("a budget type that can't be saved says so", async ({ page }) => {
+  await firstVisit(page);
+  await openScreen(page, 'Categories');
+  await failSaves(page);
+  await page.getByLabel('Budget type for Insurance').selectOption({ label: 'Variable' });
+  await expectOneSaveError(page);
+});
+
+test("a Got it that can't be saved says so", async ({ page }) => {
+  await firstVisit(page);
+  await failSaves(page);
+  await page.getByRole('button', { name: 'Got it' }).click();
+  await expectOneSaveError(page);
+});
+
+test('a change made while a restore is being stored keeps the flag', async ({ page }) => {
+  // A default the backup lacks, so the restore is followed by a save of its own.
+  await withExtraDefaults(page, [{ id: 'pets', name: 'Pets', kind: 'spend', budgetType: 'variable' }]);
+  await firstVisit(page);
+  const restore = async () => {
+    await openScreen(page, 'Backup');
+    await openSection(page, 'Restore');
+    await page.getByLabel('Restore from backup', { exact: true })
+      .setInputFiles(fileURLToPath(new URL('../fixtures/backups/v4.json', import.meta.url)));
+    await expect(heading(page)).toHaveText('Help');
+    await expect(page.getByRole('status').filter({ hasText: 'Backup restored.' })).toBeVisible();
+  };
+  // Restored once first, so the category changed below has the same id as the backup's.
+  await page.evaluate(() => { window.confirm = () => true; });
+  await restore();
+  expect(await flag(page)).toBeUndefined();
+  await page.evaluate(() => {
+    window.confirm = () => {
+      // Runs once the restore has asked for its write, and before that write has finished.
+      queueMicrotask(() => {
+        const nav = [...document.querySelectorAll('nav button')].find((b) => b.textContent === 'Categories');
+        /** @type {HTMLButtonElement} */ (nav).click();
+        const select = /** @type {HTMLSelectElement} */ (document.querySelector('[aria-label="Budget type for Insurance"]'));
+        select.value = 'variable';
+        select.dispatchEvent(new Event('change', { bubbles: true }));
+      });
+      return true;
+    };
+  });
+  await restore();
+  const categories = await readStore(page, 'categories');
+  expect(categories.find((c) => c.name === 'Insurance')?.budgetType).toBe('variable');
+  expect(categories.some((c) => c.name === 'Pets')).toBe(true);
+  expect(await flag(page)).toBe(true);
 });
 
 /** Today as the Backup screen shows it. @param {Page} page */
