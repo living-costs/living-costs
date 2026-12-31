@@ -30,7 +30,12 @@ test('budgetType is valid for budgeted kinds and absent for transfer and ignore'
   }
 });
 
-test('has the 40-row starting list, first entry Coffee shops', () => {
-  assert.equal(defaults.length, 40);
+test('has the 41-row starting list, first entry Coffee shops', () => {
+  assert.equal(defaults.length, 41);
   assert.deepEqual(defaults[0], { id: 'coffee-shops', name: 'Coffee shops', kind: 'spend', budgetType: 'variable' });
+});
+
+test('Pet care is variable spending', () => {
+  assert.deepEqual(defaults.find((c) => c.id === 'pet-care'),
+    { id: 'pet-care', name: 'Pet care', kind: 'spend', budgetType: 'variable' });
 });
